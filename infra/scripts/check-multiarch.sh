@@ -9,13 +9,16 @@
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-# Candidates for services added later: scraper base (T08) and backend/worker/scraper base.
-CANDIDATES="unclecode/crawl4ai:0.9.6 python:3.12-slim"
+# Check the inputs to the local backend build as well as the future scraper image.
+BACKEND_IMAGES="$(sed -n -e 's/^FROM \([^ ]*\).*/\1/p' -e 's/^COPY --from=\([^ ]*\).*/\1/p' "$ROOT/../backend/Dockerfile")"
+CANDIDATES="unclecode/crawl4ai:0.9.6 $BACKEND_IMAGES"
 
 compose_images="$(docker compose --env-file "$ROOT/.env.example" -f "$ROOT/docker-compose.yml" config --images)"
 
 failed=0
 for image in $compose_images $CANDIDATES "$@"; do
+  # This image is built locally from the Dockerfile inputs checked above.
+  [ "$image" != "literature-monitoring-backend:dev" ] || continue
   if ! raw="$(docker buildx imagetools inspect --raw "$image" 2>&1)"; then
     printf 'FAIL  %-55s cannot inspect: %s\n' "$image" "$(printf '%s' "$raw" | head -n 1)"
     failed=1

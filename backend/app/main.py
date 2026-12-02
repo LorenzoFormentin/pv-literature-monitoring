@@ -1,8 +1,19 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
+from pydantic import ValidationError
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.db import get_session
 
 app = FastAPI(title="Literature Monitoring API")
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health(response: Response) -> dict[str, str]:
+    try:
+        with get_session() as session:
+            session.execute(text("SELECT 1"))
+    except (SQLAlchemyError, ValidationError):
+        response.status_code = 503
+        return {"status": "unavailable"}
     return {"status": "ok"}

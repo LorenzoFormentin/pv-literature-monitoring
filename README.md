@@ -23,12 +23,12 @@ cd scraper  && uv sync && uv run pytest
 cd frontend && npm ci && npm test
 ```
 
-Infrastructure services (postgres, qdrant, redis, ocr):
+DEV stack (PostgreSQL, migrations, FastAPI, Qdrant, Redis and OCR):
 
 ```sh
 cp infra/.env.example infra/.env      # never commit infra/.env
 infra/scripts/init-storage.sh         # creates the ./storage folder tree
-docker compose -f infra/docker-compose.yml up -d --wait
+docker compose -f infra/docker-compose.yml up -d --wait --build
 ```
 
 See [`infra/README.md`](infra/README.md). On Windows run the scripts from WSL.

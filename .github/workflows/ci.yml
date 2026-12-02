@@ -12,7 +12,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [backend, scraper]
+        include:
+          - service: backend
+            postgres: postgres:17
+          - service: scraper
+            postgres: ""
+    services:
+      postgres:
+        image: ${{ matrix.postgres }}
+        env:
+          POSTGRES_DB: literature_monitoring
+          POSTGRES_USER: lm_owner
+          POSTGRES_PASSWORD: ci-owner-password
+          LM_APP_USER: lm_app
+          LM_APP_PASSWORD: ci-app-password
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U lm_owner -d literature_monitoring"
+          --health-interval 2s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: ${{ matrix.service }}
@@ -22,7 +40,21 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - name: Bootstrap PostgreSQL roles
+        if: matrix.service == 'backend'
+        run: docker exec -i ${{ job.services.postgres.id }} bash -s < ../infra/postgres/init/01-roles.sh
       - run: uv run pytest
+        if: matrix.service == 'scraper'
+      - run: uv run pytest
+        if: matrix.service == 'backend'
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ job.services.postgres.ports[5432] }}
+          DB_NAME: literature_monitoring
+          DB_USER: lm_app
+          DB_PASSWORD: ci-app-password
+          TEST_DB_OWNER_USER: lm_owner
+          TEST_DB_OWNER_PASSWORD: ci-owner-password
 
   multiarch:
     name: images are amd64 + arm64
