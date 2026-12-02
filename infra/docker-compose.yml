@@ -1,0 +1,80 @@
+# DEV only. Run from the repo root:
+#   docker compose -f infra/docker-compose.yml up -d
+# Variables come from infra/.env (copy infra/.env.example).
+# Memory limits are provisional until T03 measures them on Windows and macOS.
+# backend, worker, scraper and frontend are added in T04, T07, T08 and T10.
+name: literature-monitoring
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set it in infra/.env}
+      # The image's initial user is the owner role: it runs Alembic migrations.
+      POSTGRES_USER: ${POSTGRES_OWNER_USER:?set it in infra/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set it in infra/.env}
+      # Used by postgres/init/01-roles.sh to create the application role.
+      LM_APP_USER: ${POSTGRES_APP_USER:?set it in infra/.env}
+      LM_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set it in infra/.env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    ports:
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    healthcheck:
+      # The image has no curl/wget: probe /readyz over bash's /dev/tcp.
+      test:
+        - CMD-SHELL
+        - >-
+          bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 &&
+          printf "GET /readyz HTTP/1.0\r\n\r\n" >&3 &&
+          head -n1 <&3 | grep -q " 200 "'
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 256m
+
+  ocr:
+    # docling-serve, CPU variant. Plan B (PyMuPDF + Tesseract) sits behind OcrClient.
+    image: quay.io/docling-project/docling-serve-cpu:v1.41.0
+    ports:
+      - "127.0.0.1:${OCR_PORT:-5001}:5001"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5001/health', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+    mem_limit: ${OCR_MEM_LIMIT:-4g}
+
+volumes:
+  postgres-data:
+  qdrant-data:
+  redis-data:

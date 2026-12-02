@@ -9,19 +9,21 @@ If a request conflicts with the plan, stop and ask.
 
 frontend (React) → backend (FastAPI) → worker (same image, Celery + beat on Redis, runs the LangGraph agent)
 → scraper (Crawl4AI, one adapter per source) → ocr (docling-serve CPU) · postgres 17 · qdrant · redis
-(mailpit only in R3). Storage = bind-mounted local folder, path from `.env`. LLM/embeddings are external
+(mailpit only in R3). Storage = bind-mounted local folder, path from `infra/.env` (`STORAGE_PATH`). LLM/embeddings are external
 (Azure OpenAI). Details: plan §3, §6, §7.
 
 ## Commands
 
 | What | Command |
 |---|---|
-| Start stack | `docker compose -f infra/docker-compose.yml --env-file .env up` *(T02)* |
+| Start stack | `cp infra/.env.example infra/.env` once, then `docker compose -f infra/docker-compose.yml up -d --wait` (T02: postgres, qdrant, redis, ocr) |
+| Stop / reset | `docker compose -f infra/docker-compose.yml down` / `infra/scripts/reset.sh` (asks for confirmation, wipes volumes) |
+| Storage folders | `infra/scripts/init-storage.sh` |
 | Backend lint/test | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest` |
 | Scraper lint/test | `cd scraper && uv run ruff check . && uv run ruff format --check . && uv run pytest` |
 | Frontend lint/test | `cd frontend && npm run lint && npm run typecheck && npm test` |
 | Migrations | `cd backend && uv run alembic upgrade head` *(T04)* |
-| Seed / reset | `infra/scripts/seed.sh`, `infra/scripts/reset.sh` *(TODO)* |
+| Seed | `infra/scripts/seed.sh` *(placeholder until tables exist)* |
 | Hooks | `pre-commit install` once; `pre-commit run --all-files` |
 
 ## Fixed tech choices (do not change without asking)
@@ -47,7 +49,7 @@ per article. Any library not in the plan or here: propose it and wait for approv
 - **Undefined criteria**: screening exclusion criteria and priority rules are not defined. Do NOT default to ICSR
   minimum criteria; use `TODO(info-mancante): ...` placeholders. Case form fields are configurable (`case_schema`).
 - **Auth (demo)**: single passphrase from `.env` + role choice (`user` / `superadmin`); JWT in httpOnly cookie.
-- **Secrets**: never in code or commits. Only `.env` (gitignored), documented in `.env.example`.
+- **Secrets**: never in code or commits. Only `infra/.env` (gitignored), documented in `infra/.env.example`.
 - **Missing info** (case form, criteria, priority rules, source URLs, Figma screens, Azure credentials):
   never invent it; mark `TODO(info-mancante): ...` and ask.
 
