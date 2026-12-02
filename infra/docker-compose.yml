@@ -1,7 +1,7 @@
 # DEV only. Run from the repo root:
 #   docker compose -f infra/docker-compose.yml up -d
 # Variables come from infra/.env (copy infra/.env.example).
-# Memory limits are provisional until T03 measures them on Windows and macOS.
+# Memory limits come from the T03 measurements (docs/adr/0002); macOS still to be measured.
 # backend, worker, scraper and frontend are added in T04, T07, T08 and T10.
 name: literature-monitoring
 
@@ -26,7 +26,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    mem_limit: 1g
+    mem_limit: 512m
 
   qdrant:
     image: qdrant/qdrant:v1.20.3
@@ -45,7 +45,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    mem_limit: 1g
+    mem_limit: 512m
 
   redis:
     image: redis:7-alpine
@@ -59,7 +59,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    mem_limit: 256m
+    mem_limit: 128m
 
   ocr:
     # docling-serve, CPU variant. Plan B (PyMuPDF + Tesseract) sits behind OcrClient.
