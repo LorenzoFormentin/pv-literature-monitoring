@@ -23,7 +23,15 @@ cd scraper  && uv sync && uv run pytest
 cd frontend && npm ci && npm test
 ```
 
-Full stack (`docker compose`) arrives with ticket T02. Copy `.env.example` to `.env`; never commit `.env`.
+Infrastructure services (postgres, qdrant, redis, ocr):
+
+```sh
+cp infra/.env.example infra/.env      # never commit infra/.env
+infra/scripts/init-storage.sh         # creates the ./storage folder tree
+docker compose -f infra/docker-compose.yml up -d --wait
+```
+
+See [`infra/README.md`](infra/README.md). On Windows run the scripts from WSL.
 
 ## Layout
 
