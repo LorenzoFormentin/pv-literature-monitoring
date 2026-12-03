@@ -44,7 +44,7 @@ human-in-the-loop AI agent. Several developers on Windows and macOS, development
 ## Additional libraries (approved 2026-12-03)
 
 Backend: `uvicorn`, `psycopg[binary]`, `pydantic-settings`; dev: `httpx`. Frontend dev: `typescript-eslint`,
-`eslint-plugin-react-hooks`, `eslint-config-prettier`, `globals`.
+`eslint-plugin-react-hooks`, `eslint-config-prettier`, `globals`. T06: `PyJWT`.
 
 ## Out of scope
 

@@ -5,6 +5,7 @@ Everything written here is rolled back, so no event stays in the append-only tab
 
 import os
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from uuid import uuid4
 
@@ -18,6 +19,7 @@ from sqlalchemy import Engine, create_engine, func, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
+from app import auth
 from app.audit import Event, record_event
 from app.config import Settings
 from app.main import app
@@ -189,3 +191,29 @@ def test_rollback_removes_change_and_event_together(engines: tuple[Engine, Engin
         session.rollback()
         assert session.scalar(count) == before
         assert session.get(Case, case_id) is None
+
+
+def test_sign_in_is_stored_in_the_audit_trail(
+    engines: tuple[Engine, Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEMO_PASSPHRASE", "test-passphrase")
+    monkeypatch.setenv("JWT_SECRET", "x" * 32)
+    with engines[1].connect() as connection, connection.begin() as transaction:
+
+        @contextmanager
+        def rolled_back_session() -> Iterator[Session]:
+            with Session(connection, join_transaction_mode="create_savepoint") as session:
+                yield session
+
+        monkeypatch.setattr(auth, "get_session", rolled_back_session)
+        response = TestClient(app).post(
+            "/auth/login", json={"passphrase": "test-passphrase", "role": "superadmin"}
+        )
+        assert response.status_code == 200
+        stored = connection.execute(
+            select(AuditEvent.actor_role, AuditEvent.entity_type)
+            .where(AuditEvent.action == "session.signed_in")
+            .order_by(AuditEvent.id.desc())
+        ).first()
+        assert tuple(stored) == ("superadmin", "session")
+        transaction.rollback()

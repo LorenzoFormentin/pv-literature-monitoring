@@ -86,6 +86,17 @@ The PostgreSQL integration test uses a DEV/test database. From `backend/`, run
 and `TEST_DB_OWNER_USER`, `TEST_DB_OWNER_PASSWORD` set for migrations. Set
 `DB_HOST` and `DB_PORT` when they differ from `localhost:5432`.
 
+## Demo sign-in
+
+Set `DEMO_PASSPHRASE` (same for both roles) and `JWT_SECRET` (at least 32 characters, `openssl rand -hex 32`) in
+`infra/.env`, then recreate the backend: `docker compose -f infra/docker-compose.yml up -d --wait backend`.
+
+```sh
+curl -i -c /tmp/lm.cookies -H 'Content-Type: application/json' \
+  -d '{"passphrase":"<passphrase>","role":"user"}' http://localhost:8000/auth/login
+curl -b /tmp/lm.cookies http://localhost:8000/auth/me
+```
+
 ## Storage
 
 `STORAGE_PATH` (default `../storage`, relative to `infra/`) is the bind-mounted folder with the layout of
