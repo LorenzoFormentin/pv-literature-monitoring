@@ -5,6 +5,12 @@ from pydantic_settings import BaseSettings
 from sqlalchemy import URL
 
 
+class BrokerSettings(BaseSettings):
+    """Needed at import time, so it must not require the database settings."""
+
+    redis_url: str = "redis://localhost:6379/0"
+
+
 class Settings(BaseSettings):
     db_host: str = "localhost"
     db_port: int = 5432

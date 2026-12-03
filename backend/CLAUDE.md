@@ -8,6 +8,8 @@
 - Models in `app/models.py` must match the migrations (tested).
 - Every state-changing endpoint and every agent node writes an audit event with `app.audit.record_event`, then
   commits both together. New actions go into the `Action` enum and `RULES`.
+- Celery tasks live in `app/worker.py`; queue them only after the database commit. State is in PostgreSQL, not in
+  Celery results.
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.
 - Settings from environment (`.env`); no secrets or absolute paths in code.
 - `uv add <pkg>` for deps (commit `uv.lock`); `uv run ruff check . && uv run ruff format . && uv run pytest`.
