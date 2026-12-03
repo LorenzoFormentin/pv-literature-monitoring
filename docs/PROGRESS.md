@@ -10,7 +10,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T04 Backend, database and initial migrations | Done | #4 | Review gaps fixed on the T05 branch: ORM models, blank rejection reason, backend/migrate memory limits, memory script locale, docs |
 | T05 Append-only audit trail | Done | #5 | `journals` entity added (plan v1.2); ADR 0003 and 0004; verified on macOS |
 | T06 Demo sign-in | Done | #6 | Backend only: shared passphrase + role, JWT cookie, audit events; ADR 0005; screen in T10 |
-| T07 Celery worker and beat | In review | see PR | Placeholder search job, scheduled and on demand, one at a time; ADR 0006 |
+| T07 Celery worker and beat | In review | #7 | Placeholder search job, scheduled and on demand, one at a time; ADR 0006 |
 
 ## Open points
 
