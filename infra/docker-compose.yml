@@ -2,7 +2,7 @@
 #   docker compose -f infra/docker-compose.yml up -d
 # Variables come from infra/.env (copy infra/.env.example).
 # Memory limits: docs/adr/0002.
-# Worker, scraper and frontend are added in T07, T08 and T10.
+# Scraper and frontend are added in T08 and T10.
 name: literature-monitoring
 
 services:
@@ -53,10 +53,13 @@ services:
       STORAGE_PATH: /storage
       DEMO_PASSPHRASE: ${DEMO_PASSPHRASE:-}
       JWT_SECRET: ${JWT_SECRET:-}
+      REDIS_URL: redis://redis:6379/0
     mem_limit: 512m
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     volumes:
@@ -70,6 +73,39 @@ services:
       interval: 5s
       timeout: 6s
       retries: 10
+
+  worker:
+    # Same image as the backend: Celery worker with the beat scheduler in the same container (DEV).
+    build: ../backend
+    image: literature-monitoring-backend:dev
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--beat", "--concurrency", "1",
+              "--loglevel", "info", "--schedule", "/tmp/celerybeat-schedule"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_APP_USER}
+      DB_PASSWORD: ${POSTGRES_APP_PASSWORD}
+      STORAGE_PATH: /storage
+      REDIS_URL: redis://redis:6379/0
+    mem_limit: 512m
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ${STORAGE_PATH:-../storage}
+        target: /storage
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping -d celery@$$HOSTNAME --timeout 5"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+      start_interval: 3s
 
   qdrant:
     image: qdrant/qdrant:v1.20.3

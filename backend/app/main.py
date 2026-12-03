@@ -5,9 +5,11 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth import router as auth_router
 from app.db import get_session
+from app.search_run_routes import router as search_run_router
 
 app = FastAPI(title="Literature Monitoring API")
 app.include_router(auth_router)
+app.include_router(search_run_router)
 
 
 @app.get("/health")

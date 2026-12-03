@@ -9,13 +9,14 @@ DEV stack. Run everything from the repo root.
 | postgres | `postgres:17` | 5432 | `pg_isready` | 512m |
 | migrate | Local backend build | — | Exits after Alembic upgrade | 256m |
 | backend | Local backend build | 8000 | `/health` (includes PostgreSQL) | 512m |
+| worker | Local backend build | — | `celery inspect ping` | 512m |
 | qdrant | `qdrant/qdrant:v1.20.3` | 6333 | `/readyz` | 512m |
 | redis | `redis:7-alpine` | 6379 | `redis-cli ping` | 128m |
 | ocr | `quay.io/docling-project/docling-serve-cpu:v1.41.0` | 5001 | `/health` | 4g (`OCR_MEM_LIMIT`) |
 
 All images are multi-arch (amd64 + arm64): `infra/scripts/check-multiarch.sh` verifies it, locally and in CI.
 Ports are bound to `127.0.0.1` only. Memory limits are explained in ADR 0002.
-Worker, scraper and frontend join the compose file in T07, T08 and T10.
+Scraper and frontend join the compose file in T08 and T10.
 
 ## Usage
 
@@ -42,8 +43,8 @@ backend must be able to write to the bind mount from its container user.
 
 ## Machine requirements
 
-Give Docker at least **10 GB of RAM** (host with 16 GB): the limits above add up to about 5.9 GiB and
-worker, scraper and frontend still have to fit. The first start downloads about 8 GB (22 minutes on the test PC).
+Give Docker at least **10 GB of RAM** (host with 16 GB): the limits above add up to about 6.4 GiB and
+scraper and frontend still have to fit. The first start downloads about 8 GB (22 minutes on the test PC).
 
 - **Windows (WSL2):** the default VM gets half of the host RAM. Create `%UserProfile%\.wslconfig` with the lines
   below, then run `wsl --shutdown` and restart Docker Desktop.
@@ -97,10 +98,23 @@ curl -i -c /tmp/lm.cookies -H 'Content-Type: application/json' \
 curl -b /tmp/lm.cookies http://localhost:8000/auth/me
 ```
 
+## Searches
+
+The worker runs searches queued on Redis (for now an empty placeholder job). A scheduled one starts when the interval
+in `app_settings.search_frequency_days` (default 7) has passed, checked at worker start and every hour. A super admin
+can start one by hand, with the cookie from the sign-in above:
+
+```sh
+curl -b /tmp/lm.cookies -X POST http://localhost:8000/search-runs
+curl -b /tmp/lm.cookies http://localhost:8000/search-runs/1
+```
+
+After changing backend code rebuild both services: `docker compose -f infra/docker-compose.yml up -d --wait --build`.
+
 ## Storage
 
 `STORAGE_PATH` (default `../storage`, relative to `infra/`) is the bind-mounted folder with the layout of
-plan section 7.4. `init-storage.sh` creates it. The backend mounts it as `/storage`.
+plan section 7.4. `init-storage.sh` creates it. Backend and worker mount it as `/storage`.
 
 ## Files
 

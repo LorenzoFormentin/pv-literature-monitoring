@@ -65,6 +65,14 @@ class Product(Base):
 
 class SearchRun(Base):
     __tablename__ = "search_runs"
+    __table_args__ = (
+        Index(
+            "uq_search_runs_open",
+            text("(finished_at IS NULL)"),
+            unique=True,
+            postgresql_where=text("finished_at IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = pk()
     trigger: Mapped[str]
