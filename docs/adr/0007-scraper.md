@@ -32,4 +32,5 @@ call 1-3 s. Memory: 50 MiB idle, 646 MiB after the run, peak 974 MiB; limit **2g
   already been made. Addresses are checked before connecting, not pinned (DNS rebinding).
 - Browser sub-resources (scripts, images) are not restricted to the source host.
 - robots.txt is cached until the service restarts.
+- Site metadata may disagree with the document: on the tested article the page declared pages 293-294, the PDF header 296-298.
 - Terms of use of each real source must be checked before adding it (TODO(info-mancante): pilot sources).
