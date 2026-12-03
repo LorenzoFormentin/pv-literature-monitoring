@@ -2,7 +2,7 @@
 
 Prototype (DEV only) that automates monitoring of local pharmacovigilance literature, human-in-the-loop:
 the AI agent searches, fetches, reads, filters, deduplicates and extracts; the operator confirms possible
-duplicates and approves/rejects cases. **Source of truth: `docs/PIANO_IMPLEMENTAZIONE.md` (v1.1).**
+duplicates and approves/rejects cases. **Source of truth: `docs/PIANO_IMPLEMENTAZIONE.md` (v1.2).**
 If a request conflicts with the plan, stop and ask.
 
 ## Architecture (one container per service, docker compose)
@@ -16,14 +16,14 @@ frontend (React) → backend (FastAPI) → worker (same image, Celery + beat on 
 
 | What | Command |
 |---|---|
-| Start stack | `cp infra/.env.example infra/.env` once, then `docker compose -f infra/docker-compose.yml up -d --wait` (T02: postgres, qdrant, redis, ocr) |
+| Start stack | Once: `cp infra/.env.example infra/.env` and `infra/scripts/init-storage.sh`. Then `docker compose -f infra/docker-compose.yml up -d --wait --build` (postgres, migrate, backend, qdrant, redis, ocr) |
 | Stop / reset | `docker compose -f infra/docker-compose.yml down` / `infra/scripts/reset.sh` (asks for confirmation, wipes volumes) |
 | Storage folders | `infra/scripts/init-storage.sh` |
 | Backend lint/test | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest` |
 | Scraper lint/test | `cd scraper && uv run ruff check . && uv run ruff format --check . && uv run pytest` |
 | Frontend lint/test | `cd frontend && npm run lint && npm run typecheck && npm test` |
-| Migrations | `cd backend && uv run alembic upgrade head` *(T04)* |
-| Seed | `infra/scripts/seed.sh` *(placeholder until tables exist)* |
+| Migrations | Run by the `migrate` service at every start; by hand: `docker compose -f infra/docker-compose.yml run --rm migrate` |
+| Seed | `infra/scripts/seed.sh` *(placeholder, nothing to seed yet)* |
 | Hooks | `pre-commit install` once; `pre-commit run --all-files` |
 
 ## Fixed tech choices (do not change without asking)
@@ -64,9 +64,16 @@ Layout, components, colors, typography, spacing and navigation come only from th
 Missing material for a screen → technical structure only (routing, API client, roles) with unstyled
 placeholders, and ask. Do not implement screens until told: the Figma may still change.
 
+## Data model
+
+journal → article (paper) → 0..n cases. A **record** is always a possible adverse case; type and status belong
+to the case, never to the article or journal. `sources` (websites) are distinct from `journals`.
+
 ## Audit trail
 
-Every agent and operator action writes an event to `audit_events` (append-only: never UPDATE/DELETE).
+Every agent and operator action writes an event to `audit_events` (append-only: never UPDATE/DELETE), only through
+`record_event` in `backend/app/audit.py`, in the same transaction as the change. Closed action catalogue (ADR 0003);
+no technical logs in it.
 Two DB roles: **owner** (runs Alembic migrations) and **app** (backend + worker, no UPDATE/DELETE on
 `audit_events`), plus a blocking trigger. Agent events carry `search_run_id`.
 

@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-02
-- Ticket: T02, updated by T03
+- Ticket: T02, updated by T03 and by the T03/T04 review (T05 branch)
 
 ## Decisions
 
@@ -15,7 +15,7 @@
 - **Healthchecks** on every service; consumers will use `depends_on: condition: service_healthy`.
   Qdrant's image has no curl/wget, so its check uses bash `/dev/tcp`.
 - **Ports bound to 127.0.0.1**; the host port of each service is overridable from `.env`.
-- **Memory limits** (`mem_limit`): postgres 512m, qdrant 512m, redis 128m, ocr 4g. See "Measurements (T03)".
+- **Memory limits** (`mem_limit`): backend 512m (idle about 73 MiB), migrate 256m, postgres 512m, qdrant 512m, redis 128m, ocr 4g. See "Measurements (T03)".
 - **Database roles**: the image's initial user is the owner (migrations); `postgres/init/01-roles.sh` creates a
   non-superuser app role with default DML privileges on owner-created tables and no DDL. T05 adds the
   `audit_events` revoke and trigger. Verified: app role can INSERT/UPDATE/DELETE but gets
@@ -41,8 +41,18 @@ images (scanned) and that scan repeated three times (45 pages). The 15-page runs
 Idle: ocr 793 MiB, qdrant 114 MiB, postgres 49 MiB, redis 5 MiB. Only idle use was measured for the last three,
 so their limits are a margin over idle, to be revisited when they carry data.
 
-- `ocr` stays at **4g**: the highest peak is about 75% of it.
-- **Not measured**: macOS Apple Silicon, documents over 45 pages, concurrent conversions, OCR text quality.
+macOS Apple Silicon, Docker Desktop VM with 10 CPUs and 7.7 GiB, same image, script and documents, 4g limit:
+
+| Document | Time | Peak (cgroup) | OOM killed |
+|---|---|---|---|
+| native, 15 pages | 25 s | 2.5 GiB | no |
+| scanned, 15 pages | 55 s | 3.0 GiB | no |
+| scanned, 45 pages | 173 s | 3.4 GiB | no |
+
+Idle: ocr 853 MiB, qdrant 248 MiB, backend 73 MiB, postgres 21 MiB, redis 10 MiB.
+
+- `ocr` stays at **4g**: the highest peak is about 85% of it (macOS).
+- **Not measured**: documents over 45 pages, concurrent conversions, OCR text quality.
 - **For T09**: use the asynchronous API. The 15-page scan took longer than docling-serve's default synchronous wait
   (120 s). Send one document at a time to `ocr`.
 - Multi-arch also verified for the later base images: `unclecode/crawl4ai:0.9.6` and `python:3.12-slim`. T08 can

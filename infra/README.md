@@ -7,8 +7,8 @@ DEV stack. Run everything from the repo root.
 | Service | Image | Host port | Healthcheck | Memory limit |
 |---|---|---|---|---|
 | postgres | `postgres:17` | 5432 | `pg_isready` | 512m |
-| migrate | Local backend build | — | Exits after Alembic upgrade | — |
-| backend | Local backend build | 8000 | `/health` (includes PostgreSQL) | — |
+| migrate | Local backend build | — | Exits after Alembic upgrade | 256m |
+| backend | Local backend build | 8000 | `/health` (includes PostgreSQL) | 512m |
 | qdrant | `qdrant/qdrant:v1.20.3` | 6333 | `/readyz` | 512m |
 | redis | `redis:7-alpine` | 6379 | `redis-cli ping` | 128m |
 | ocr | `quay.io/docling-project/docling-serve-cpu:v1.41.0` | 5001 | `/health` | 4g (`OCR_MEM_LIMIT`) |
@@ -42,7 +42,7 @@ backend must be able to write to the bind mount from its container user.
 
 ## Machine requirements
 
-Give Docker at least **10 GB of RAM** (host with 16 GB): the limits above add up to about 5.1 GiB and backend,
+Give Docker at least **10 GB of RAM** (host with 16 GB): the limits above add up to about 5.9 GiB and
 worker, scraper and frontend still have to fit. The first start downloads about 8 GB (22 minutes on the test PC).
 
 - **Windows (WSL2):** the default VM gets half of the host RAM. Create `%UserProfile%\.wslconfig` with the lines
@@ -66,7 +66,7 @@ Run from Git Bash (Windows) or a terminal (macOS), after the Usage steps above:
 4. `git ls-files --eol infra`: the shell scripts show `i/lf w/lf`.
 5. `storage/` exists at the repo root and you can create and delete a file in it.
 
-Windows 11 + Docker Desktop (WSL2): steps 1-5 passed from Git Bash. macOS: **not run yet**.
+Windows 11 + Docker Desktop (WSL2): steps 1-5 passed from Git Bash. macOS Apple Silicon: passed.
 To check the bind mount as the backend container user, run:
 
 ```sh
@@ -77,7 +77,8 @@ docker compose -f infra/docker-compose.yml exec backend python -c "from tempfile
 
 `postgres/init/01-roles.sh` runs once on an empty volume. `POSTGRES_OWNER_*` is the owner (Alembic
 migrations); `POSTGRES_APP_*` is the application role (backend, worker): not superuser, no DDL, DML on tables
-the owner creates. T05 revokes UPDATE/DELETE on `audit_events` and adds the blocking trigger.
+the owner creates, except `audit_events`, where it can only SELECT and INSERT; triggers block UPDATE, DELETE and
+TRUNCATE for the owner too (ADR 0003).
 Changing the passwords in `.env` after the first start has no effect: run `reset.sh`.
 
 The PostgreSQL integration test uses a DEV/test database. From `backend/`, run
