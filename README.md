@@ -23,7 +23,7 @@ cd scraper  && uv sync && uv run pytest
 cd frontend && npm ci && npm test
 ```
 
-DEV stack (PostgreSQL, migrations, FastAPI, Celery worker, Qdrant, Redis and OCR):
+DEV stack (PostgreSQL, migrations, FastAPI, Celery worker, scraper, Qdrant, Redis and OCR):
 
 ```sh
 cp infra/.env.example infra/.env      # never commit infra/.env

@@ -16,7 +16,7 @@ frontend (React) → backend (FastAPI) → worker (same image, Celery + beat on 
 
 | What | Command |
 |---|---|
-| Start stack | Once: `cp infra/.env.example infra/.env` and `infra/scripts/init-storage.sh`. Then `docker compose -f infra/docker-compose.yml up -d --wait --build` (postgres, migrate, backend, worker, qdrant, redis, ocr) |
+| Start stack | Once: `cp infra/.env.example infra/.env` and `infra/scripts/init-storage.sh`. Then `docker compose -f infra/docker-compose.yml up -d --wait --build` (postgres, migrate, backend, worker, scraper, qdrant, redis, ocr) |
 | Stop / reset | `docker compose -f infra/docker-compose.yml down` / `infra/scripts/reset.sh` (asks for confirmation, wipes volumes) |
 | Storage folders | `infra/scripts/init-storage.sh` |
 | Backend lint/test | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest` |

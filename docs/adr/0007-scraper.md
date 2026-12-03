@@ -1,0 +1,35 @@
+# ADR 0007 – Scraper service and adapter interface
+
+- Status: accepted
+- Date: 2026-12-03
+- Ticket: T08 (pilot source still open)
+
+## Decisions
+
+- **Image:** built on `unclecode/crawl4ai:0.9.6`; our FastAPI service replaces its own server. The versions of
+  FastAPI, uvicorn and httpx are pinned to the image's ones; `crawl4ai` itself is not in `uv.lock` (CI tests need no
+  browser).
+- **Adapters only parse HTML** (`parse_toc`, `parse_article`); fetching, politeness and storage are shared.
+- **Pages** are loaded with Crawl4AI; **PDF files** with httpx, checking every redirect.
+- **Boundaries:** http(s), the host of the configured source only, public IP addresses only, robots.txt (including
+  `Crawl-delay`), one request at a time per host with at least 2 s between them, 50 MB per file, user agent
+  `LiteratureMonitoring/0.1 (DEV prototype)`.
+- **Originals** go to `storage/raw/<source>/<year>/<article_id>.(pdf|html)` and are never overwritten with
+  different content.
+- **No database access:** responses say what was consulted; the worker writes the audit events (T14).
+- **`ojs` adapter:** generic for Open Journal Systems (`citation_*` meta tags), written to exercise the interface.
+  It is not a confirmed pilot source and no journal URL is configured.
+
+## Measurements (macOS Apple Silicon)
+
+Test on the open-access Annali dell'Istituto Superiore di Sanita (OJS 3.3, robots.txt only excludes `/cache/`):
+current issue (15 articles), archive (51 issue links), one article's metadata, its PDF (315 kB) and HTML page, each
+call 1-3 s. Memory: 50 MiB idle, 646 MiB after the run, peak 974 MiB; limit **2g**, `shm_size` 1g.
+
+## Limits
+
+- The browser follows redirects itself: the final host is checked and the content discarded, but the request has
+  already been made. Addresses are checked before connecting, not pinned (DNS rebinding).
+- Browser sub-resources (scripts, images) are not restricted to the source host.
+- robots.txt is cached until the service restarts.
+- Terms of use of each real source must be checked before adding it (TODO(info-mancante): pilot sources).
