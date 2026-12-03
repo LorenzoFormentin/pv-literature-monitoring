@@ -7,6 +7,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T01 Monorepo, CLAUDE.md, CI | Done | #1 | Libraries added beyond the plan: uvicorn, httpx, typescript-eslint, eslint-plugin-react-hooks, eslint-config-prettier, globals (approval pending) |
 | T02 docker-compose base services | Done | #2 | postgres, qdrant, redis, ocr healthy; ADR 0002 |
 | T03 Multi-arch and memory verification | In review | see PR | Images are amd64 + arm64; docling peak 3.0 GiB (limit 4g) on Windows; macOS not measured |
+| T04 Backend, database and initial migrations | Verified locally | — | PostgreSQL 17 role tests, migrations, API health and storage writes passed on Windows |
 
 ## Open points
 

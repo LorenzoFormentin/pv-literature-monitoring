@@ -2,18 +2,20 @@
 
 DEV stack. Run everything from the repo root.
 
-## Services (T02)
+## Services
 
 | Service | Image | Host port | Healthcheck | Memory limit |
 |---|---|---|---|---|
 | postgres | `postgres:17` | 5432 | `pg_isready` | 512m |
+| migrate | Local backend build | — | Exits after Alembic upgrade | — |
+| backend | Local backend build | 8000 | `/health` (includes PostgreSQL) | — |
 | qdrant | `qdrant/qdrant:v1.20.3` | 6333 | `/readyz` | 512m |
 | redis | `redis:7-alpine` | 6379 | `redis-cli ping` | 128m |
 | ocr | `quay.io/docling-project/docling-serve-cpu:v1.41.0` | 5001 | `/health` | 4g (`OCR_MEM_LIMIT`) |
 
 All images are multi-arch (amd64 + arm64): `infra/scripts/check-multiarch.sh` verifies it, locally and in CI.
-Ports are bound to `127.0.0.1` only. Memory limits are explained in ADR 0002. backend, worker, scraper and frontend join the
-compose file in T04, T07, T08 and T10.
+Ports are bound to `127.0.0.1` only. Memory limits are explained in ADR 0002.
+Worker, scraper and frontend join the compose file in T07, T08 and T10.
 
 ## Usage
 
@@ -24,6 +26,19 @@ docker compose -f infra/docker-compose.yml up -d --wait
 docker compose -f infra/docker-compose.yml ps
 infra/scripts/reset.sh          # wipes postgres/qdrant/redis volumes, asks first
 ```
+
+To start only PostgreSQL, migrations and the API from Windows PowerShell, run from
+the repository root. Copy the example only when creating your initial configuration.
+
+```powershell
+Copy-Item infra/.env.example infra/.env
+New-Item -ItemType Directory -Force storage
+docker compose -f infra/docker-compose.yml up -d --wait --build backend
+Invoke-RestMethod http://localhost:8000/health
+```
+
+For a custom `STORAGE_PATH`, create that directory before starting Compose. The
+backend must be able to write to the bind mount from its container user.
 
 ## Machine requirements
 
@@ -44,7 +59,7 @@ worker, scraper and frontend still have to fit. The first start downloads about 
 
 Run from Git Bash (Windows) or a terminal (macOS), after the Usage steps above:
 
-1. `docker compose -f infra/docker-compose.yml ps`: all four services are `healthy`.
+1. `docker compose -f infra/docker-compose.yml ps -a`: all long-running services are `healthy` and `migrate` has exited with code 0.
 2. `infra/scripts/check-multiarch.sh`: every line is `OK`.
 3. `infra/scripts/measure-ocr-memory.sh native.pdf scanned.pdf` with one text PDF and one scanned PDF:
    `status=success` and `oom_killed=false`. Add the figures to ADR 0002.
@@ -52,7 +67,11 @@ Run from Git Bash (Windows) or a terminal (macOS), after the Usage steps above:
 5. `storage/` exists at the repo root and you can create and delete a file in it.
 
 Windows 11 + Docker Desktop (WSL2): steps 1-5 passed from Git Bash. macOS: **not run yet**.
-Bind mount permissions inside a container can only be checked once a service mounts `storage/` (T04/T07).
+To check the bind mount as the backend container user, run:
+
+```sh
+docker compose -f infra/docker-compose.yml exec backend python -c "from tempfile import NamedTemporaryFile; from app.config import Settings; NamedTemporaryFile(dir=Settings().storage_path).close()"
+```
 
 ## Database roles
 
@@ -61,11 +80,15 @@ migrations); `POSTGRES_APP_*` is the application role (backend, worker): not sup
 the owner creates. T05 revokes UPDATE/DELETE on `audit_events` and adds the blocking trigger.
 Changing the passwords in `.env` after the first start has no effect: run `reset.sh`.
 
+The PostgreSQL integration test uses a DEV/test database. From `backend/`, run
+`uv run pytest` with `DB_NAME`, `DB_USER`, `DB_PASSWORD` set for the app connection
+and `TEST_DB_OWNER_USER`, `TEST_DB_OWNER_PASSWORD` set for migrations. Set
+`DB_HOST` and `DB_PORT` when they differ from `localhost:5432`.
+
 ## Storage
 
 `STORAGE_PATH` (default `../storage`, relative to `infra/`) is the bind-mounted folder with the layout of
-plan section 7.4. `init-storage.sh` creates it. backend, worker and scraper mount it as `/storage` when they
-are added; no current service needs it.
+plan section 7.4. `init-storage.sh` creates it. The backend mounts it as `/storage`.
 
 ## Files
 

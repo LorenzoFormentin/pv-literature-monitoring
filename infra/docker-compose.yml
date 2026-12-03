@@ -2,7 +2,7 @@
 #   docker compose -f infra/docker-compose.yml up -d
 # Variables come from infra/.env (copy infra/.env.example).
 # Memory limits come from the T03 measurements (docs/adr/0002); macOS still to be measured.
-# backend, worker, scraper and frontend are added in T04, T07, T08 and T10.
+# Worker, scraper and frontend are added in T07, T08 and T10.
 name: literature-monitoring
 
 services:
@@ -22,11 +22,50 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
     mem_limit: 512m
+
+  migrate:
+    build: ../backend
+    image: literature-monitoring-backend:dev
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_OWNER_USER}
+      DB_PASSWORD: ${POSTGRES_OWNER_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    build: ../backend
+    image: literature-monitoring-backend:dev
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_APP_USER}
+      DB_PASSWORD: ${POSTGRES_APP_PASSWORD}
+      STORAGE_PATH: /storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - type: bind
+        source: ${STORAGE_PATH:-../storage}
+        target: /storage
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 5s
+      timeout: 6s
+      retries: 10
 
   qdrant:
     image: qdrant/qdrant:v1.20.3
