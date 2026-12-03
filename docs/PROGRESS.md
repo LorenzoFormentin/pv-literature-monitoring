@@ -8,13 +8,14 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T02 docker-compose base services | Done | #2 | postgres, qdrant, redis, ocr healthy; ADR 0002 |
 | T03 Multi-arch and memory verification | Done | #3 | Images are amd64 + arm64; docling peak 3.0 GiB on Windows, 3.4 GiB on macOS (limit 4g) |
 | T04 Backend, database and initial migrations | Done | #4 | Review gaps fixed on the T05 branch: ORM models, blank rejection reason, backend/migrate memory limits, memory script locale, docs |
-| T05 Append-only audit trail | In review | #5 | `journals` entity added (plan v1.2); ADR 0003 and 0004; verified on macOS |
+| T05 Append-only audit trail | Done | #5 | `journals` entity added (plan v1.2); ADR 0003 and 0004; verified on macOS |
+| T06 Demo sign-in | In review | see PR | Backend only: shared passphrase + role, JWT cookie, audit events; ADR 0005; screen in T10 |
 
 ## Open points
 
 - `docs/design/`: Figma exports missing (TODO(info-mancante)).
 - Exact Azure OpenAI deployment name and region (TODO(info-mancante)), needed before T13.
 - Exclusion criteria and priority rules still undefined (TODO(info-mancante)).
-- Windows: re-run the stack and the tests after T05 (verified on macOS only).
+- Windows: re-run the stack and the tests after T05 and T06 (verified on macOS only).
 - Duplicate confirmed: final case status `excluded_duplicate` to be confirmed with the team before T23 (plan 12).
 - Language of the source articles to be confirmed, to check the OCR engine settings (TODO(info-mancante)), before T09.

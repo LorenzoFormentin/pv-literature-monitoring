@@ -51,6 +51,8 @@ services:
       DB_USER: ${POSTGRES_APP_USER}
       DB_PASSWORD: ${POSTGRES_APP_PASSWORD}
       STORAGE_PATH: /storage
+      DEMO_PASSPHRASE: ${DEMO_PASSPHRASE:-}
+      JWT_SECRET: ${JWT_SECRET:-}
     mem_limit: 512m
     depends_on:
       migrate:
