@@ -41,6 +41,11 @@ human-in-the-loop AI agent. Several developers on Windows and macOS, development
 | Hooks | pre-commit (ruff, Prettier, ESLint) |
 | CI | GitHub Actions: lint + test of backend, scraper, frontend on every PR |
 
+## Additional libraries (approved 2026-12-03)
+
+Backend: `uvicorn`, `psycopg[binary]`, `pydantic-settings`; dev: `httpx`. Frontend dev: `typescript-eslint`,
+`eslint-plugin-react-hooks`, `eslint-config-prettier`, `globals`.
+
 ## Out of scope
 
 PRD environment, electronic signature, Azure migration, frontend design decisions.

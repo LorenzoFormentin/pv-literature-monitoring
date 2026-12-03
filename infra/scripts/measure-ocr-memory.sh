@@ -9,6 +9,8 @@
 #   stats peak  highest "docker stats" sample (about one every 2 s, can miss short spikes)
 #   cgroup peak kernel high-water mark since the restart (includes file cache; "n/a" if unsupported)
 set -eu
+# awk must read "2.5" as a decimal, also on machines with a comma-decimal locale.
+export LC_ALL=C
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ "$#" -gt 0 ] || { echo "usage: $0 file.pdf [more.pdf ...]" >&2; exit 2; }
 

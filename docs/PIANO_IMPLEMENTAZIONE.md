@@ -5,11 +5,18 @@ con AI agentica
 
 Prototipo locale su Docker – ambiente DEV
 
-Versione 1.1 – 2 dicembre 2026
+Versione 1.2 – 3 dicembre 2026
 
 *Riferimenti: Analisi Funzionale; Diagramma Architetturale v2; design
 Figma "PV Letteratura locale – UI", pagina "v3 · Literature Monitoring"
 (fonte unica per l'interfaccia).*
+
+## Modifiche rispetto alla versione 1.1
+
+| **Sezione** | **Modifica** |
+|-------------|--------------|
+| 7.1 | Nuova tabella `journals`: la rivista è un'entità propria; `articles` la referenzia. Un record è sempre un possibile caso avverso; un articolo può contenerne più di uno |
+| 7.2 | Gli eventi di audit referenziano il caso e l'articolo; catalogo chiuso delle azioni (ADR 0003) |
 
 ## Modifiche rispetto alla versione 1.0
 
@@ -291,9 +298,10 @@ segnaposto marcato `TODO(info-mancante)`.
 |----------------------|------------------------------------------------------------------------------------------------------|
 | sources              | Anagrafica siti e link delle fonti, tipo e accesso, adapter associato, stato attivo/inattivo, esito dell'ultimo controllo |
 | products             | Principi attivi, nomi commerciali, sinonimi da monitorare                                            |
+| journals             | Riviste: nome univoco (senza distinguere maiuscole e spazi); permettono il raggruppamento per rivista. Distinte dalle fonti: un sito può ospitare più riviste |
 | search_runs          | Esecuzioni della ricerca: avvio (orario o manuale, da chi), inizio, fine, fonti, conteggi, esito     |
 | run_exports          | Export di un'esecuzione: report Word strutturato e JSON grezzo, percorso nello storage               |
-| articles             | Metadati (titolo, autori, rivista, anno, volume, pagine, DOI, URL, data di pubblicazione), data di scoperta (day zero), hash, percorso nello storage, stato |
+| articles             | Metadati (titolo, autori, riferimento alla rivista, anno, volume, pagine, DOI, URL, data di pubblicazione), data di scoperta (day zero), hash, percorso nello storage, stato |
 | screening_results    | Esito dello screening e motivazione per articolo                                                     |
 | case_schema          | Definizione configurabile dei campi della scheda (in attesa dei contenuti definitivi)                |
 | cases                | Casi (eventi) legati a un articolo; **tipo**, **stato**, serietà, priorità, day zero (vedi sotto)    |
@@ -332,6 +340,9 @@ basate principalmente sulla serietà.
   esegue le migrazioni Alembic; il ruolo applicativo, usato da backend e
   worker, non ha permessi di UPDATE e DELETE su `audit_events`. Un
   trigger blocca comunque le modifiche.
+
+- Ogni evento che riguarda un caso referenzia il caso e il suo articolo;
+  ogni evento che riguarda un articolo referenzia l'articolo.
 
 - Ogni evento registra: timestamp, attore (agente, utente con ruolo o
   sistema), azione, entità coinvolta, valore precedente e nuovo,

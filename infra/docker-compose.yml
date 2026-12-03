@@ -1,7 +1,7 @@
 # DEV only. Run from the repo root:
 #   docker compose -f infra/docker-compose.yml up -d
 # Variables come from infra/.env (copy infra/.env.example).
-# Memory limits come from the T03 measurements (docs/adr/0002); macOS still to be measured.
+# Memory limits: docs/adr/0002.
 # Worker, scraper and frontend are added in T07, T08 and T10.
 name: literature-monitoring
 
@@ -32,6 +32,7 @@ services:
     build: ../backend
     image: literature-monitoring-backend:dev
     command: ["alembic", "upgrade", "head"]
+    mem_limit: 256m
     environment:
       DB_HOST: postgres
       DB_NAME: ${POSTGRES_DB}
@@ -50,6 +51,7 @@ services:
       DB_USER: ${POSTGRES_APP_USER}
       DB_PASSWORD: ${POSTGRES_APP_PASSWORD}
       STORAGE_PATH: /storage
+    mem_limit: 512m
     depends_on:
       migrate:
         condition: service_completed_successfully

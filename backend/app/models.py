@@ -1,0 +1,186 @@
+"""SQLAlchemy models. The schema is created and changed only by the Alembic migrations;
+tests/test_postgres.py checks that the two stay aligned."""
+
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import (
+    ARRAY,
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Identity,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {
+        int: BigInteger,
+        str: Text,
+        datetime: DateTime(timezone=True),
+        list[str]: ARRAY(Text),
+        list[int]: ARRAY(BigInteger),
+        dict[str, Any]: JSONB(none_as_null=True),
+        Any: JSONB(none_as_null=True),
+    }
+
+
+def pk() -> Mapped[int]:
+    return mapped_column(Identity(), primary_key=True)
+
+
+class Source(Base):
+    __tablename__ = "sources"
+
+    id: Mapped[int] = pk()
+    name: Mapped[str] = mapped_column(unique=True)
+    url: Mapped[str | None]
+    source_type: Mapped[str | None]
+    access_type: Mapped[str | None]
+    adapter: Mapped[str | None]
+    active: Mapped[bool] = mapped_column(server_default=false())
+    last_checked_at: Mapped[datetime | None]
+    last_check_result: Mapped[str | None]
+
+
+class Product(Base):
+    __tablename__ = "products"
+
+    id: Mapped[int] = pk()
+    active_ingredient: Mapped[str] = mapped_column(unique=True)
+    brand_names: Mapped[list[str]] = mapped_column(server_default="{}")
+    synonyms: Mapped[list[str]] = mapped_column(server_default="{}")
+
+
+class SearchRun(Base):
+    __tablename__ = "search_runs"
+
+    id: Mapped[int] = pk()
+    trigger: Mapped[str]
+    requested_by: Mapped[str | None]
+    started_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    finished_at: Mapped[datetime | None]
+    source_ids: Mapped[list[int]] = mapped_column(server_default="{}")
+    counts: Mapped[dict[str, Any] | None]
+    outcome: Mapped[str | None]
+
+
+class Journal(Base):
+    __tablename__ = "journals"
+    __table_args__ = (
+        Index(
+            "uq_journals_name",
+            text(r"lower(btrim(regexp_replace(name, '\s+', ' ', 'g')))"),
+            unique=True,
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    name: Mapped[str]
+
+
+class Article(Base):
+    __tablename__ = "articles"
+
+    id: Mapped[int] = pk()
+    source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), index=True)
+    search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"), index=True)
+    journal_id: Mapped[int | None] = mapped_column(ForeignKey("journals.id"), index=True)
+    title: Mapped[str]
+    authors: Mapped[list[str] | None]
+    publication_year: Mapped[int | None] = mapped_column(Integer)
+    volume: Mapped[str | None]
+    pages: Mapped[str | None]
+    doi: Mapped[str | None]
+    url: Mapped[str | None]
+    publication_date: Mapped[date | None]
+    discovered_at: Mapped[datetime]
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    storage_path: Mapped[str | None]
+    status: Mapped[str]
+
+
+class CaseSchema(Base):
+    __tablename__ = "case_schema"
+
+    id: Mapped[int] = pk()
+    field_key: Mapped[str] = mapped_column(unique=True)
+    definition: Mapped[dict[str, Any]]
+
+
+class Case(Base):
+    """A record: one possible adverse case. An article can hold several."""
+
+    __tablename__ = "cases"
+    __table_args__ = (UniqueConstraint("id", "article_id", name="uq_cases_id_article_id"),)
+
+    id: Mapped[int] = pk()
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id"), index=True)
+    type: Mapped[str]
+    status: Mapped[str] = mapped_column(server_default="to_be_reviewed")
+    seriousness: Mapped[str | None]
+    seriousness_criterion: Mapped[str | None]
+    priority: Mapped[str | None]
+    day_zero: Mapped[date]
+    rejection_reason: Mapped[str | None]
+
+
+class CaseField(Base):
+    __tablename__ = "case_fields"
+
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), primary_key=True)
+    field_id: Mapped[int] = mapped_column(
+        ForeignKey("case_schema.id"), primary_key=True, index=True
+    )
+    ai_value: Mapped[Any | None]
+    operator_value: Mapped[Any | None]
+    passage: Mapped[Any | None]
+    model: Mapped[str | None]
+    prompt_version: Mapped[str | None]
+
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[Any]
+
+
+class AuditEvent(Base):
+    """Append-only. Write it through app.audit.record_event, never directly."""
+
+    __tablename__ = "audit_events"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["case_id", "article_id"],
+            ["cases.id", "cases.article_id"],
+            name="fk_audit_events_case_article",
+        ),
+        Index("ix_audit_events_entity", "entity_type", "entity_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    occurred_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp(), index=True)
+    actor_type: Mapped[str]
+    actor_role: Mapped[str | None]
+    action: Mapped[str]
+    entity_type: Mapped[str]
+    entity_id: Mapped[str]
+    case_id: Mapped[int | None] = mapped_column(ForeignKey("cases.id"), index=True)
+    article_id: Mapped[int | None] = mapped_column(ForeignKey("articles.id"), index=True)
+    search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"), index=True)
+    old_value: Mapped[Any | None]
+    new_value: Mapped[Any | None]
+    reason: Mapped[str | None]
+    agent_details: Mapped[Any | None]
