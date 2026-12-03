@@ -8,7 +8,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T02 docker-compose base services | Done | #2 | postgres, qdrant, redis, ocr healthy; ADR 0002 |
 | T03 Multi-arch and memory verification | Done | #3 | Images are amd64 + arm64; docling peak 3.0 GiB on Windows, 3.4 GiB on macOS (limit 4g) |
 | T04 Backend, database and initial migrations | Done | #4 | Review gaps fixed on the T05 branch: ORM models, blank rejection reason, backend/migrate memory limits, memory script locale, docs |
-| T05 Append-only audit trail | In review | see PR | `journals` entity added (plan v1.2); ADR 0003 and 0004; verified on macOS |
+| T05 Append-only audit trail | In review | #5 | `journals` entity added (plan v1.2); ADR 0003 and 0004; verified on macOS |
 
 ## Open points
 
