@@ -5,7 +5,9 @@
 - Python 3.12, typed code, Pydantic v2 for every API schema and every LLM output.
 - SQLAlchemy 2 style (`select()`, typed `Mapped[...]`); schema changes only via Alembic migrations (owner role).
   The app connects with the app role: never UPDATE/DELETE `audit_events`.
-- Every state-changing endpoint and every agent node writes an audit event.
+- Models in `app/models.py` must match the migrations (tested).
+- Every state-changing endpoint and every agent node writes an audit event with `app.audit.record_event`, then
+  commits both together. New actions go into the `Action` enum and `RULES`.
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.
 - Settings from environment (`.env`); no secrets or absolute paths in code.
 - `uv add <pkg>` for deps (commit `uv.lock`); `uv run ruff check . && uv run ruff format . && uv run pytest`.

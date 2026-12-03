@@ -1,0 +1,66 @@
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from app.audit import RULES, Action, Event
+
+REJECT: dict[str, Any] = {
+    "actor_type": "user",
+    "actor_role": "user",
+    "action": "case.rejected",
+    "case_id": 1,
+    "article_id": 2,
+    "old_value": {"status": "to_be_reviewed"},
+    "new_value": {"status": "excluded_rejected"},
+    "reason": "Not an adverse event",
+}
+
+
+def test_every_action_has_a_rule() -> None:
+    assert set(RULES) == set(Action)
+
+
+def test_valid_rejection() -> None:
+    assert Event(**REJECT).action is Action.CASE_REJECTED
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"reason": None}, "reason is required"),
+        ({"reason": " \n\t"}, "reason"),
+        ({"actor_role": None}, "actor_role"),
+        ({"actor_type": "system", "actor_role": None}, "only be performed by a user"),
+        ({"case_id": None}, "case_id is required"),
+        ({"article_id": None}, "article_id is required"),
+        ({"old_value": None}, "old_value.status"),
+        ({"new_value": {"status": "approved"}}, "new_value.status"),
+        ({"action": "case.invented"}, "action"),
+    ],
+)
+def test_invalid_rejection(change: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        Event(**REJECT | change)
+
+
+def test_agent_screening_requires_run_model_and_prompt_version() -> None:
+    screening: dict[str, Any] = {
+        "actor_type": "agent",
+        "action": "article.screened",
+        "article_id": 2,
+        "search_run_id": 3,
+        "new_value": {"relevant": False},
+        "reason": "No adverse event described",
+        "agent_details": {"model": "m", "prompt_version": "v1"},
+    }
+    Event(**screening)
+    with pytest.raises(ValidationError, match="search_run_id"):
+        Event(**screening | {"search_run_id": None})
+    with pytest.raises(ValidationError, match="prompt_version"):
+        Event(**screening | {"agent_details": {"model": "m"}})
+
+
+def test_discarded_article_requires_a_reason() -> None:
+    with pytest.raises(ValidationError, match="reason is required"):
+        Event(actor_type="agent", action="article.discarded", article_id=1, search_run_id=1)

@@ -1,0 +1,179 @@
+"""Internal API of the append-only audit trail (plan 6.1 and 7.2).
+
+Build an Event, pass it to record_event with the session that makes the change: both are committed
+or rolled back together. The action catalogue is closed; later tickets extend it here.
+"""
+
+from enum import StrEnum
+from typing import Annotated, Literal, NamedTuple, Self
+
+from pydantic import BaseModel, ConfigDict, JsonValue, StringConstraints, model_validator
+from sqlalchemy.orm import Session
+
+from app.models import AuditEvent
+
+
+class Action(StrEnum):
+    SEARCH_RUN_STARTED = "search_run.started"
+    SEARCH_RUN_COMPLETED = "search_run.completed"
+    SOURCE_CONSULTED = "source.consulted"
+    SOURCE_CREATED = "source.created"
+    SOURCE_UPDATED = "source.updated"
+    PRODUCT_CREATED = "product.created"
+    PRODUCT_UPDATED = "product.updated"
+    PRODUCT_DELETED = "product.deleted"
+    SETTINGS_UPDATED = "settings.updated"
+    SESSION_SIGNED_IN = "session.signed_in"
+    SESSION_SIGNED_OUT = "session.signed_out"
+    ARTICLE_DISCOVERED = "article.discovered"
+    ARTICLE_FETCHED = "article.fetched"
+    ARTICLE_TEXT_EXTRACTED = "article.text_extracted"
+    ARTICLE_SELECTED = "article.selected"
+    ARTICLE_DISCARDED = "article.discarded"
+    ARTICLE_SCREENED = "article.screened"
+    ARTICLE_DUPLICATE_DETECTED = "article.duplicate_detected"
+    ARTICLE_DUPLICATE_CONFIRMED = "article.duplicate_confirmed"
+    ARTICLE_DUPLICATE_DISMISSED = "article.duplicate_dismissed"
+    CASE_CREATED = "case.created"
+    CASE_DUPLICATE_DETECTED = "case.duplicate_detected"
+    CASE_DUPLICATE_CONFIRMED = "case.duplicate_confirmed"
+    CASE_DUPLICATE_DISMISSED = "case.duplicate_dismissed"
+    CASE_DRAFT_SAVED = "case.draft_saved"
+    CASE_APPROVED = "case.approved"
+    CASE_REJECTED = "case.rejected"
+    CASE_REPORT_DOWNLOADED = "case.report_downloaded"
+
+
+class Rule(NamedTuple):
+    # "case": case_id + article_id. "article": article_id only. "other": neither, entity_id given.
+    scope: Literal["case", "article", "other"] = "other"
+    required: tuple[str, ...] = ()
+    user_only: bool = False
+    # Case status the action leads to; old_value must then carry the previous status.
+    status: str | None = None
+
+
+_SETTING = Rule(required=("new_value",), user_only=True)
+
+RULES: dict[Action, Rule] = {
+    Action.SEARCH_RUN_STARTED: Rule(required=("search_run_id", "new_value")),
+    Action.SEARCH_RUN_COMPLETED: Rule(required=("search_run_id", "new_value")),
+    Action.SOURCE_CONSULTED: Rule(required=("search_run_id", "new_value", "reason")),
+    Action.SOURCE_CREATED: _SETTING,
+    Action.SOURCE_UPDATED: Rule(required=("old_value", "new_value"), user_only=True),
+    Action.PRODUCT_CREATED: _SETTING,
+    Action.PRODUCT_UPDATED: Rule(required=("old_value", "new_value"), user_only=True),
+    Action.PRODUCT_DELETED: Rule(required=("old_value",), user_only=True),
+    Action.SETTINGS_UPDATED: Rule(required=("old_value", "new_value"), user_only=True),
+    Action.SESSION_SIGNED_IN: Rule(user_only=True),
+    Action.SESSION_SIGNED_OUT: Rule(user_only=True),
+    # Found in a table of contents, not yet registered: entity_id is the article URL.
+    Action.ARTICLE_DISCOVERED: Rule(required=("search_run_id", "new_value")),
+    Action.ARTICLE_FETCHED: Rule("article", ("new_value",)),
+    Action.ARTICLE_TEXT_EXTRACTED: Rule("article", ("new_value",)),
+    Action.ARTICLE_SELECTED: Rule("article", ("new_value", "reason")),
+    Action.ARTICLE_DISCARDED: Rule("article", ("reason",)),
+    Action.ARTICLE_SCREENED: Rule("article", ("new_value", "reason", "llm")),
+    Action.ARTICLE_DUPLICATE_DETECTED: Rule("article", ("new_value",)),
+    Action.ARTICLE_DUPLICATE_CONFIRMED: Rule("article", ("reason",), user_only=True),
+    Action.ARTICLE_DUPLICATE_DISMISSED: Rule("article", ("reason",), user_only=True),
+    Action.CASE_CREATED: Rule("case", ("new_value",)),
+    Action.CASE_DUPLICATE_DETECTED: Rule("case", ("new_value",)),
+    Action.CASE_DUPLICATE_CONFIRMED: Rule(
+        "case", ("reason",), user_only=True, status="excluded_duplicate"
+    ),
+    Action.CASE_DUPLICATE_DISMISSED: Rule(
+        "case", ("reason",), user_only=True, status="to_be_reviewed"
+    ),
+    Action.CASE_DRAFT_SAVED: Rule("case", user_only=True, status="in_progress"),
+    Action.CASE_APPROVED: Rule("case", ("reason",), user_only=True, status="approved"),
+    Action.CASE_REJECTED: Rule("case", ("reason",), user_only=True, status="excluded_rejected"),
+    Action.CASE_REPORT_DOWNLOADED: Rule("case", ("new_value",), user_only=True),
+}
+
+NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class AgentDetails(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model: NonBlank | None = None
+    prompt_version: NonBlank | None = None
+    input_hash: NonBlank | None = None
+    output_hash: NonBlank | None = None
+    duration_ms: int | None = None
+    outcome: NonBlank | None = None
+
+
+class Event(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    actor_type: Literal["agent", "user", "system"]
+    actor_role: Literal["user", "superadmin"] | None = None
+    action: Action
+    entity_id: NonBlank | None = None
+    case_id: int | None = None
+    article_id: int | None = None
+    search_run_id: int | None = None
+    old_value: dict[str, JsonValue] | None = None
+    new_value: dict[str, JsonValue] | None = None
+    reason: NonBlank | None = None
+    agent_details: AgentDetails | None = None
+
+    @model_validator(mode="after")
+    def check_rules(self) -> Self:
+        rule = RULES[self.action]
+        errors = []
+        if (self.actor_type == "user") != (self.actor_role is not None):
+            errors.append("actor_role is required for users and only for them")
+        if self.actor_type == "agent" and self.search_run_id is None:
+            errors.append("agent events require search_run_id")
+        if rule.user_only and self.actor_type != "user":
+            errors.append("this action can only be performed by a user")
+
+        if (self.case_id is not None) != (rule.scope == "case"):
+            errors.append("case_id is required for case actions and only for them")
+        if (self.article_id is not None) != (rule.scope != "other"):
+            errors.append("article_id is required for case and article actions and only for them")
+        if rule.scope == "other" and self.entity_id is None:
+            errors.append("entity_id is required")
+        if rule.scope != "other" and self.entity_id is not None:
+            errors.append("entity_id is derived from case_id or article_id")
+
+        for name in rule.required:
+            if name == "llm":
+                details = self.agent_details
+                if not (details and details.model and details.prompt_version):
+                    errors.append("agent_details.model and .prompt_version are required")
+            elif getattr(self, name) in (None, {}):
+                errors.append(f"{name} is required")
+
+        if rule.status:
+            if not (self.old_value and self.old_value.get("status")):
+                errors.append("old_value.status is required")
+            if not (self.new_value and self.new_value.get("status") == rule.status):
+                errors.append(f"new_value.status must be {rule.status}")
+
+        if errors:
+            raise ValueError(f"{self.action}: " + "; ".join(errors))
+        return self
+
+
+def record_event(session: Session, event: Event) -> AuditEvent:
+    """Add the event to the caller's transaction and flush it. Does not commit."""
+    data = event.model_dump(mode="json", exclude={"entity_id", "agent_details"})
+    scope = RULES[event.action].scope
+    entity_id = {"case": event.case_id, "article": event.article_id, "other": event.entity_id}[
+        scope
+    ]
+    row = AuditEvent(
+        **data,
+        entity_type=event.action.split(".")[0],
+        entity_id=str(entity_id),
+        agent_details=event.agent_details.model_dump(exclude_none=True)
+        if event.agent_details
+        else None,
+    )
+    session.add(row)
+    session.flush()
+    return row
