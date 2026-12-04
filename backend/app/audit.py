@@ -28,6 +28,7 @@ class Action(StrEnum):
     ARTICLE_DISCOVERED = "article.discovered"
     ARTICLE_FETCHED = "article.fetched"
     ARTICLE_TEXT_EXTRACTED = "article.text_extracted"
+    ARTICLE_TEXT_EXTRACTION_FAILED = "article.text_extraction_failed"
     ARTICLE_SELECTED = "article.selected"
     ARTICLE_DISCARDED = "article.discarded"
     ARTICLE_SCREENED = "article.screened"
@@ -71,6 +72,7 @@ RULES: dict[Action, Rule] = {
     Action.ARTICLE_DISCOVERED: Rule(required=("search_run_id", "new_value")),
     Action.ARTICLE_FETCHED: Rule("article", ("new_value",)),
     Action.ARTICLE_TEXT_EXTRACTED: Rule("article", ("new_value",)),
+    Action.ARTICLE_TEXT_EXTRACTION_FAILED: Rule("article", ("reason",)),
     Action.ARTICLE_SELECTED: Rule("article", ("new_value", "reason")),
     Action.ARTICLE_DISCARDED: Rule("article", ("reason",)),
     Action.ARTICLE_SCREENED: Rule("article", ("new_value", "reason", "llm")),

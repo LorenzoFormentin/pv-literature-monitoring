@@ -87,6 +87,7 @@ services:
       DB_PASSWORD: ${POSTGRES_APP_PASSWORD}
       STORAGE_PATH: /storage
       REDIS_URL: redis://redis:6379/0
+      OCR_URL: http://ocr:5001
     mem_limit: 512m
     depends_on:
       migrate:

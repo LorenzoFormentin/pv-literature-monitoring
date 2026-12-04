@@ -112,6 +112,16 @@ curl -b /tmp/lm.cookies http://localhost:8000/search-runs/1
 
 After changing backend code rebuild both services: `docker compose -f infra/docker-compose.yml up -d --wait --build`.
 
+## Text extraction
+
+For an article already in the database with its original under `storage/raw/` (nothing creates them automatically
+until T14):
+
+```sh
+docker compose -f infra/docker-compose.yml exec worker \
+  celery -A app.worker.celery_app call article.extract_text --args='[<article_id>]'
+```
+
 ## Scraper
 
 Internal API on port 8001: `GET /adapters`, `POST /toc`, `POST /article`, `POST /download` (see `scraper/CLAUDE.md`).

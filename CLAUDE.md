@@ -2,7 +2,7 @@
 
 Prototype (DEV only) that automates monitoring of local pharmacovigilance literature, human-in-the-loop:
 the AI agent searches, fetches, reads, filters, deduplicates and extracts; the operator confirms possible
-duplicates and approves/rejects cases. **Source of truth: `docs/PIANO_IMPLEMENTAZIONE.md` (v1.2).**
+duplicates and approves/rejects cases. **Source of truth: `docs/PIANO_IMPLEMENTAZIONE.md` (v1.3).**
 If a request conflicts with the plan, stop and ask.
 
 ## Architecture (one container per service, docker compose)
@@ -91,4 +91,5 @@ Two DB roles: **owner** (runs Alembic migrations) and **app** (backend + worker,
 3. Implement with tests (pytest; frontend tests only on logic).
 4. Verify `docker compose up` starts and tests pass.
 5. Clear commits; PR with `gh` listing the ticket and verified acceptance criteria.
-6. Stop and summarize: done, open points, next ticket.
+6. Stop and summarize: done, open points, next ticket. While the first pilot source is missing (T08b, plan §10),
+   remind the user in every summary; do not start T12 or T14 without it.

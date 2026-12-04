@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     db_user: str
     db_password: SecretStr
     storage_path: Path = Path("storage")
+    ocr_url: str = "http://localhost:5001"
     # Demo auth; empty by default because migrations do not need them.
     demo_passphrase: SecretStr = SecretStr("")
     jwt_secret: SecretStr = SecretStr("")

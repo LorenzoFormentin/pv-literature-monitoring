@@ -1,0 +1,117 @@
+"""Text of one article: storage/raw original -> storage/extracted/<article_id>.json (plan 7.4)."""
+
+import hashlib
+import os
+import time
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from app.audit import AgentDetails, Event, record_event
+from app.models import Article
+from app.ocr import ExtractedText, OcrClient, OcrError, parse_markdown
+
+
+class ExtractedArticle(ExtractedText):
+    article_id: int
+
+
+def _read_original(article: Article, root: Path) -> tuple[Path, str]:
+    """(path, SHA-256) of the stored original, checked against what was recorded at download."""
+    if not article.storage_path:
+        raise OcrError("The article has no stored original")
+    path = (root / article.storage_path).resolve()
+    if not path.is_relative_to((root / "raw").resolve()) or not path.is_file():
+        raise OcrError("The stored original is missing")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if article.sha256 and article.sha256 != digest:
+        raise OcrError("The stored original does not match its recorded hash")
+    return path, digest
+
+
+def _extract(article: Article, root: Path, ocr: OcrClient) -> tuple[ExtractedText, str]:
+    path, digest = _read_original(article, root)
+    if path.suffix == ".pdf":
+        text = ocr.extract(path)
+    elif path.suffix == ".html":
+        markdown = path.with_suffix(".md")  # written by the scraper next to the original
+        if not markdown.is_file():
+            raise OcrError("The Markdown of the HTML original is missing")
+        text = parse_markdown(markdown.read_text(encoding="utf-8"))
+    else:
+        raise OcrError(f"Unsupported original: {path.suffix}")
+    if not text.blocks:
+        raise OcrError("No text found in the original")
+    return text, digest
+
+
+def extract_article(
+    db: Session, article_id: int, root: Path, ocr: OcrClient, search_run_id: int | None = None
+) -> str:
+    """Extract, store and record. Commits. Returns the path relative to the storage root.
+
+    No transaction stays open while the OCR works. A failure is recorded and raised again.
+    """
+    article = db.get(Article, article_id)
+    if article is None:
+        raise ValueError(f"Article {article_id} does not exist")
+    db.expunge(article)
+    db.commit()
+
+    actor = "agent" if search_run_id else "system"
+    started = time.monotonic()
+
+    def record(action: str, status: str, **fields: object) -> None:
+        db.get_one(Article, article_id).status = status
+        record_event(
+            db,
+            Event(
+                actor_type=actor,
+                action=action,
+                article_id=article_id,
+                search_run_id=search_run_id,
+                **fields,
+            ),
+        )
+        db.commit()
+
+    def duration() -> int:
+        return int((time.monotonic() - started) * 1000)
+
+    try:
+        text, input_hash = _extract(article, root, ocr)
+        data = ExtractedArticle(article_id=article_id, **text.model_dump()).model_dump_json()
+        relative = Path("extracted", f"{article_id}.json")
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_name(target.name + ".part")
+        # shortcut: a new extraction replaces the previous one; keep versions once case fields
+        # point to its passages (T16).
+        partial.write_text(data, encoding="utf-8")
+        os.replace(partial, target)
+    except (OcrError, OSError, UnicodeDecodeError) as error:
+        reason = str(error) if isinstance(error, OcrError) else type(error).__name__
+        record(
+            "article.text_extraction_failed",
+            "text_extraction_failed",
+            reason=reason,
+            agent_details=AgentDetails(duration_ms=duration(), outcome="failed"),
+        )
+        raise
+    record(
+        "article.text_extracted",
+        "text_extracted",
+        new_value={
+            "path": relative.as_posix(),
+            "engine": text.engine,
+            "pages": len(text.pages),
+            "blocks": len(text.blocks),
+        },
+        agent_details=AgentDetails(
+            input_hash=input_hash,
+            output_hash=hashlib.sha256(data.encode()).hexdigest(),
+            duration_ms=duration(),
+            outcome="succeeded",
+        ),
+    )
+    return relative.as_posix()

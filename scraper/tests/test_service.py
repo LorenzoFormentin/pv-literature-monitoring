@@ -127,3 +127,22 @@ def test_toc_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
     response = TestClient(app).post("/toc", json=body)
     assert response.json()["articles"] == [f"{SOURCE}/article/view/1"]
     assert response.json()["consulted_url"] == body["url"]
+
+
+def test_html_download_keeps_the_markdown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def render(url: str, host: str) -> tuple[str, str, str]:
+        return url, "<p>Testo</p>", "Testo"
+
+    monkeypatch.setattr(fetch, "render", render)
+    monkeypatch.setenv("STORAGE_PATH", str(tmp_path))
+    body = {
+        "adapter": "ojs",
+        "source_url": SOURCE,
+        "url": f"{SOURCE}/article/view/1",
+        "source": "example",
+        "year": 2026,
+        "article_id": 2,
+        "kind": "html",
+    }
+    assert TestClient(app).post("/download", json=body).status_code == 200
+    assert (tmp_path / "raw/example/2026/2.md").read_text(encoding="utf-8") == "Testo"
