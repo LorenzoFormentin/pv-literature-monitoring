@@ -26,3 +26,8 @@ def save_original(
         partial.write_bytes(data)
         os.replace(partial, target)
     return relative.as_posix(), digest
+
+
+def save_markdown(original: Path, markdown: str) -> None:
+    """Text of an HTML original, next to it. Derived from it, so it may be written again."""
+    original.with_suffix(".md").write_text(markdown, encoding="utf-8")

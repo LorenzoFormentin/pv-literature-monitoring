@@ -4,9 +4,11 @@ so there is no result backend."""
 from celery import Celery
 from celery.signals import worker_ready
 
-from app.config import BrokerSettings
+from app.config import BrokerSettings, Settings
 from app.db import get_session
+from app.extraction import extract_article
 from app.models import SearchRun
+from app.ocr import DoclingClient
 from app.search_runs import (
     RunAlreadyActive,
     close_run,
@@ -71,6 +73,16 @@ def enqueue(run_id: int) -> None:
     except Exception:
         _fail(run_id, "The job could not be queued")
         raise
+
+
+@celery_app.task(name="article.extract_text")
+def extract_text(article_id: int, search_run_id: int | None = None) -> None:
+    """The worker runs one task at a time, so docling gets one document at a time."""
+    settings = Settings()
+    with get_session() as db:
+        extract_article(
+            db, article_id, settings.storage_path, DoclingClient(settings.ocr_url), search_run_id
+        )
 
 
 @celery_app.task(name="search.check_schedule")

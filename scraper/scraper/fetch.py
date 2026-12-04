@@ -11,6 +11,8 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 
+from scraper.clean import to_markdown
+
 USER_AGENT = "LiteratureMonitoring/0.1 (DEV prototype)"
 MIN_DELAY_SECONDS = 2.0
 MAX_BYTES = 50 * 1024 * 1024
@@ -103,7 +105,7 @@ async def get_file(url: str, host: str) -> bytes:
 
 
 async def render(url: str, host: str) -> tuple[str, str, str]:
-    """(final URL, HTML, Markdown) of a page loaded in the headless browser."""
+    """(final URL, HTML, cleaned Markdown) of a page loaded in the headless browser."""
     # Imported here: only the container has the browser, and tests replace this function.
     from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
 
@@ -113,10 +115,11 @@ async def render(url: str, host: str) -> tuple[str, str, str]:
         run = CrawlerRunConfig(cache_mode=CacheMode.BYPASS, page_timeout=TIMEOUT_SECONDS * 1000)
         async with AsyncWebCrawler(config=browser) as crawler:
             result = await crawler.arun(url=url, config=run)
+            markdown = await to_markdown(crawler, result.html) if result.success else ""
     if not result.success or (result.status_code or 200) >= 400:
         raise FetchError(502, f"The page could not be loaded (status {result.status_code})")
     final = result.redirected_url or url
     # shortcut: the browser follows redirects by itself, so the host is checked on arrival and the
     # content discarded; intercept requests if sources ever become untrusted.
     await asyncio.to_thread(check_url, final, host)
-    return final, result.html, str(result.markdown)
+    return final, result.html, markdown

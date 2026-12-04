@@ -38,19 +38,30 @@ for pdf in "$@"; do
   sampler=$!
 
   started=$(date +%s)
-  task="$(curl -sS -F "files=@$pdf;type=application/pdf" -F "to_formats=md" -F "do_ocr=true" \
-    "$base/v1/convert/file/async" | json_field task_id)"
-  status="not_submitted"
-  while [ -n "$task" ]; do
-    status="$(curl -sS "$base/v1/status/poll/$task?wait=5" 2>/dev/null | json_field task_status)" || status=""
-    case "$status" in
-      pending | started) sleep 2 ;;
-      *) break ;;
+  # Same page ranges and options as the backend (backend/app/ocr.py).
+  first=1 chars=0 status="not_submitted"
+  while :; do
+    task="$(curl -sS -F "files=@$pdf;type=application/pdf" -F "to_formats=md" -F "do_ocr=true" \
+      -F "include_images=false" -F "page_range=$first" -F "page_range=$((first + 4))" \
+      "$base/v1/convert/file/async" | json_field task_id)"
+    [ -n "$task" ] || { status="not_submitted"; break; }
+    while :; do
+      status="$(curl -sS "$base/v1/status/poll/$task?wait=5" 2>/dev/null | json_field task_status)" || status=""
+      case "$status" in
+        pending | started) sleep 2 ;;
+        *) break ;;
+      esac
+    done
+    [ "$status" = "success" ] || break
+    result="$(curl -sS "$base/v1/result/$task")"
+    case "$result" in
+      *"fewer than the requested page_range start"*) break ;;
+      *'"status":"success"'*) chars=$((chars + ${#result})) ;;
+      *) status="conversion_failed"; break ;;
     esac
+    first=$((first + 5))
   done
   seconds=$(($(date +%s) - started))
-  chars=0
-  [ "$status" != "success" ] || chars="$(curl -sS "$base/v1/result/$task" | wc -c | tr -d ' ')"
 
   kill "$sampler" 2>/dev/null || true
   wait "$sampler" 2>/dev/null || true

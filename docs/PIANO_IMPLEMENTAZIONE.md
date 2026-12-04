@@ -5,11 +5,18 @@ con AI agentica
 
 Prototipo locale su Docker – ambiente DEV
 
-Versione 1.2 – 3 dicembre 2026
+Versione 1.3 – 4 dicembre 2026
 
 *Riferimenti: Analisi Funzionale; Diagramma Architetturale v2; design
 Figma "PV Letteratura locale – UI", pagina "v3 · Literature Monitoring"
 (fonte unica per l'interfaccia).*
+
+## Modifiche rispetto alla versione 1.2
+
+| **Sezione** | **Modifica** |
+|-------------|--------------|
+| 10 | T08 realizzato senza la fonte pilota; aggiunto il ticket T08b (adapter della prima fonte pilota) con scadenza |
+| 12 | Nuovo punto aperto: fonte pilota |
 
 ## Modifiche rispetto alla versione 1.1
 
@@ -470,6 +477,11 @@ parallelo.
 | T10    | Scheletro frontend React dal Figma, login e navigazione                                        | T06            |
 | T11    | Settings: fonti, link e prodotti (API + UI)                                                    | T06, T10       |
 
+**T08b – Adapter della prima fonte pilota (aperto).** T08 ha consegnato container, interfaccia degli adapter
+e un adapter generico per Open Journal Systems, senza la fonte pilota. T08b va chiuso **prima di iniziare
+T12 e T14**: la pipeline va costruita e provata su una fonte reale concordata. Servono l'URL dell'archivio,
+la verifica delle condizioni d'uso e la lingua degli articoli (`TODO(info-mancante)`).
+
 ## R2 – Pipeline agentica e consultazione
 
 | **ID** | **Ticket**                                                                                    | **Dipende da** |
@@ -527,6 +539,7 @@ parallelo.
 | Identità dell'operatore    | Con passphrase condivisa l'audit trail registra solo il ruolo, non la persona | Accettabile per la demo; da rivedere prima di qualsiasi uso reale                  |
 | Dati personali verso l'LLM | Gli articoli possono contenere dati di pazienti                               | Verificare l'accordo sul trattamento dati e che il deployment Azure OpenAI sia in una regione o Data Zone UE |
 | Risorse delle postazioni   | Docling è pesante in RAM                                                      | Verifica in T03; piano B con Tesseract dietro la stessa interfaccia                |
+| Fonte pilota non indicata  | Manca la prima fonte reale: blocca la chiusura di T08 e diventa critica da T12/T14; senza, restano non verificati struttura del sito, condizioni d'uso, lingua e qualità del testo | Fornire URL e condizioni d'uso prima di T12 e T14 (T08b)                           |
 | Stabilità delle fonti      | I siti possono cambiare struttura                                             | Un adapter per fonte, errori visibili in Dashboard e nelle notifiche               |
 | Costi API                  | Volume di chiamate all'LLM                                                    | Pre-filtro per parole chiave, limite di spesa sulla risorsa condivisa              |
 | Duplicato confermato       | Stato finale del caso duplicato da confermare (`excluded_duplicate`)          | Confermare con il team prima di T23                                                |

@@ -10,6 +10,8 @@
   commits both together. New actions go into the `Action` enum and `RULES`.
 - Celery tasks live in `app/worker.py`; queue them only after the database commit. State is in PostgreSQL, not in
   Celery results.
+- Article text comes from `app/extraction.py` (`storage/extracted/<id>.json`, blocks with page and position,
+  ADR 0008).
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.
 - Settings from environment (`.env`); no secrets or absolute paths in code.
 - `uv add <pkg>` for deps (commit `uv.lock`); `uv run ruff check . && uv run ruff format . && uv run pytest`.

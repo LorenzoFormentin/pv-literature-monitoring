@@ -11,14 +11,22 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T05 Append-only audit trail | Done | #5 | `journals` entity added (plan v1.2); ADR 0003 and 0004; verified on macOS |
 | T06 Demo sign-in | Done | #6 | Backend only: shared passphrase + role, JWT cookie, audit events; ADR 0005; screen in T10 |
 | T07 Celery worker and beat | Done | #7 | Placeholder search job, scheduled and on demand, one at a time; ADR 0006 |
-| T08 Scraper and first adapter | Partial, in review | #8 | Container, adapter interface and generic `ojs` adapter, tried on an open-access test journal; **pilot source adapter still missing**; ADR 0007 |
+| T08 Scraper and first adapter | Partial (see T08b) | #8 | Container, adapter interface and generic `ojs` adapter, tried on an open-access test journal; **pilot source adapter still missing**; ADR 0007 |
+| T08b First pilot source adapter | **Open: waiting for the source** | — | Before T12 and T14 |
+| T09 OCR client and text storage | In review | #9 | Docling behind `OcrClient`, `storage/extracted/<id>.json` with positions, worker job and audit events; PDFs read 5 pages at a time (OCR limit 3g); HTML cleaned; verified on a 187-page report; ADR 0008 |
+
+## Reminder: pilot source (T08b)
+
+**Needed before T12 and T14** (plan §10). Missing: archive URL, terms of use, article language
+(TODO(info-mancante)).
 
 ## Open points
 
-- Pilot sources: archive URLs, terms of use and article language (TODO(info-mancante)), to complete T08.
+- Tables with rotated or merged headers lose their column structure in the extracted text; handle before T16.
+- Scans longer than 45 pages not run to the end under the 3g OCR limit.
+- Related-item lists inside a page's main element survive the HTML cleaning; narrow per source (T08b).
 - `docs/design/`: Figma exports missing (TODO(info-mancante)).
 - Exact Azure OpenAI deployment name and region (TODO(info-mancante)), needed before T13.
 - Exclusion criteria and priority rules still undefined (TODO(info-mancante)).
-- Windows: re-run the stack and the tests after T05 to T08 (verified on macOS only).
+- Windows: re-run the stack and the tests after T05 to T09 (verified on macOS only).
 - Duplicate confirmed: final case status `excluded_duplicate` to be confirmed with the team before T23 (plan 12).
-- Language of the source articles to be confirmed, to check the OCR engine settings (TODO(info-mancante)), before T09.

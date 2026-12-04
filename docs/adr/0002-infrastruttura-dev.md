@@ -58,9 +58,11 @@ Idle: ocr 853 MiB, qdrant 248 MiB, backend 73 MiB, postgres 21 MiB, redis 10 MiB
 - Multi-arch also verified for the later base images: `unclecode/crawl4ai:0.9.6` and `python:3.12-slim`. T08 can
   build the scraper on the official Crawl4AI image.
 
+**Superseded by ADR 0008 (T09):** `ocr` is now limited to 3g and PDFs are converted a few pages at a time.
+
 ## Plan B for OCR (not triggered)
 
-Switch if docling is OOM-killed at 4g on real articles on either platform, or if its time per page is not
+Switch if docling is OOM-killed at its limit on real articles on either platform, or if its time per page is not
 acceptable. The change stays behind `OcrClient`: a second implementation reads the text layer with PyMuPDF and
 sends pages without one to Tesseract; it must return the same page and position references. It drops the layout
 and table models, and needs approval first (new libraries; PyMuPDF is AGPL or commercially licensed).
