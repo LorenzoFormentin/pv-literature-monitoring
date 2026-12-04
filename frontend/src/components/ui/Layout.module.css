@@ -1,0 +1,30 @@
+/* Page building blocks shared by the sections. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Main content with a side column (Figma proportion about 2:1); the side drops below when tight. */
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.split > :first-child {
+  flex: 2.1 1 24rem;
+  min-width: 0;
+}
+
+.split > :last-child {
+  flex: 1 1 16rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

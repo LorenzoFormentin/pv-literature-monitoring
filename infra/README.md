@@ -10,6 +10,7 @@ DEV stack. Run everything from the repo root.
 | migrate | Local backend build | — | Exits after Alembic upgrade | 256m |
 | backend | Local backend build | 8000 | `/health` (includes PostgreSQL) | 512m |
 | worker | Local backend build | — | `celery inspect ping` | 512m |
+| frontend | Local build on `node:22-slim` | 5173 | `/` | 256m |
 | scraper | Local build on `unclecode/crawl4ai:0.9.6` | 8001 | `/health` | 2g |
 | qdrant | `qdrant/qdrant:v1.20.3` | 6333 | `/readyz` | 512m |
 | redis | `redis:7-alpine` | 6379 | `redis-cli ping` | 128m |
@@ -17,7 +18,7 @@ DEV stack. Run everything from the repo root.
 
 All images are multi-arch (amd64 + arm64): `infra/scripts/check-multiarch.sh` verifies it, locally and in CI.
 Ports are bound to `127.0.0.1` only. Memory limits are explained in ADR 0002.
-The frontend joins the compose file in T10. The first scraper build downloads about 2.3 GB more.
+The app is at http://localhost:5173. The first scraper build downloads about 2.3 GB more.
 
 ## Usage
 
@@ -44,8 +45,8 @@ backend must be able to write to the bind mount from its container user.
 
 ## Machine requirements
 
-Give Docker at least **10 GB of RAM** (host with 16 GB): the limits above add up to about 7.4 GiB (they are
-ceilings, not reservations) and the frontend still has to fit. The first start downloads about 8 GB (22 minutes on the test PC).
+Give Docker at least **10 GB of RAM** (host with 16 GB): the limits above add up to about 7.7 GiB (they are
+ceilings, not reservations) and the frontend is included. The first start downloads about 8 GB (22 minutes on the test PC).
 
 - **Windows (WSL2):** the default VM gets half of the host RAM. Create `%UserProfile%\.wslconfig` with the lines
   below, then run `wsl --shutdown` and restart Docker Desktop.

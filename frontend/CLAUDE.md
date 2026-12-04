@@ -1,13 +1,35 @@
 # frontend – conventions
 
-- Vite + React + TypeScript (strict). No design decisions: every screen follows the Figma (see root CLAUDE.md
-  for the source order). No styles, CSS frameworks or UI libraries until the design is applied.
-- Do not implement screens yet; only technical structure (routing, API client, role handling) with
-  unstyled placeholders.
-- API client is generated from the backend OpenAPI schema; section visibility is driven by the role the
-  backend returns.
-- Sign-in (T10) is minimal: one passphrase field and a role dropdown (`user` / `superadmin`), nothing else. Look
-  and layout still come from the Figma. API: `POST /auth/login`, `GET /auth/me`, `POST /auth/logout` (ADR 0005).
-- All UI text in English; app name "Literature Monitoring".
+## Design
+
+- Vite + React + TypeScript (strict). Everything visual follows the Figma (source order in the root CLAUDE.md).
+  Colors, type and spacing come from its variables, kept as CSS custom properties in one tokens file: no
+  hardcoded colors elsewhere.
+- The Figma may still change: build page structure and navigation first, do not treat details as final, and keep
+  every screen easy to rearrange. Missing material → `TODO(info-mancante)` and ask.
+- Sign-in differs from the Figma on purpose: its "company SSO" button is only an example. Keep the card layout and
+  use one passphrase field and a role dropdown (`user` / `superadmin`). API: `POST /auth/login`, `GET /auth/me`,
+  `POST /auth/logout` (ADR 0005).
+
+## Responsive, always
+
+- No fixed sizes: never set widths or heights in px for layout. Keep the Figma proportions with `fr`, `%`, `rem`,
+  `minmax()`, `clamp()`, flex and grid; content decides heights. Hairline borders (1px) are fine.
+- Pages and elements adapt to their content and to the window: grids wrap, side panels drop below, wide tables
+  scroll inside their own box. No dedicated narrow-screen (phone) layout is required.
+- The dashboard will gain more statistics: cards come from a list and the grid takes any number of them.
+
+## Code
+
+- Modular, simple and clean: small, well structured React components, one per file, roughly 120 lines at most.
+  Pages only compose; shared pieces go in `src/components/`, section pieces in `src/features/<section>/`.
+- Build a shared component the second time something repeats; no long files, no copy-paste between screens.
+- Styles are co-located CSS Modules; no CSS framework or UI library. New libraries need approval.
+- Sample data lives only in `src/mocks/`, never inline in components, until the backend endpoint exists.
+- API types are generated from the backend OpenAPI schema: after an API change run, from the repo root,
+  `(cd backend && uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))" > ../frontend/openapi.json)`,
+  then `npm run api:types` here (a backend test fails while they differ); section visibility follows the role the backend returns.
+- All UI text in English; app name "Literature Monitoring"; no country references.
+- Accessible markup: semantic elements, labels on fields, visible focus, keyboard use.
 - Vitest only for logic (`src/lib/**`), not for rendering.
 - `npm run lint` (ESLint + Prettier check), `npm run format`, `npm run typecheck`, `npm test`.

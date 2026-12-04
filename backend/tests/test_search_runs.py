@@ -6,13 +6,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, select, update
+from sqlalchemy import Engine, delete, select, text, update
 from sqlalchemy.orm import Session
 
 from app import auth, search_run_routes, worker
+from app.audit import Event, record_event
 from app.main import app
 from app.models import AppSetting, AuditEvent, SearchRun
-from app.search_runs import FREQUENCY_KEY, scheduled_run_due
+from app.search_runs import FREQUENCY_KEY, open_run, scheduled_run_due
 
 PASSPHRASE = "test-passphrase"
 
@@ -148,3 +149,30 @@ def test_scheduled_search_follows_the_configured_interval(db: Session, queued: l
     db.get(AppSetting, FREQUENCY_KEY).value = "daily"
     with pytest.raises(ValueError):
         scheduled_run_due(db)
+
+
+def test_a_locked_run_can_still_be_referenced(engines: tuple[Engine, Engine]) -> None:
+    """Two real connections: while the worker holds the run, another session records events."""
+    with Session(engines[1]) as setup:
+        run = SearchRun(trigger="manual", finished_at=datetime.now(UTC))
+        setup.add(run)
+        setup.commit()
+        run_id = run.id
+    try:
+        with Session(engines[1]) as holder, Session(engines[1]) as other:
+            open_run(holder, run_id)  # takes the lock
+            other.execute(text("SET LOCAL lock_timeout = '2s'"))
+            record_event(
+                other,
+                Event(
+                    actor_type="system",
+                    action="search_run.completed",
+                    entity_id=str(run_id),
+                    search_run_id=run_id,
+                    new_value={"outcome": "succeeded"},
+                ),
+            )  # rolled back with the session
+    finally:
+        with Session(engines[1]) as cleanup:
+            cleanup.execute(delete(SearchRun).where(SearchRun.id == run_id))
+            cleanup.commit()

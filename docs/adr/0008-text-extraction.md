@@ -17,7 +17,11 @@
 - **Integrity:** the original must be under `storage/raw` and match the recorded SHA-256. A partial conversion or an
   empty result is a failure.
 - **Audit:** `article.text_extracted` with hashes and duration, or `article.text_extraction_failed` (new action)
-  with the reason; the article status follows. Actor `agent` within a search run, else `system`.
+  with the reason; the article status follows. Actor `agent` within a search run, else `system`. Any error is
+  recorded. `input_hash` is the hash of the file the text was read from: the PDF, or the Markdown for HTML (the
+  hash of the HTML original is in `articles.sha256`). The scraper writes both files all or nothing.
+- **Time limit:** the extraction task has a soft limit of 6 hours (recorded as a failure) and a hard limit 5
+  minutes later; the other tasks keep the 1 hour hard limit.
 - **OCR settings:** default engine and language settings, no picture images.
 - **Light OCR:** docling's memory grows with the pages of one conversion, so the client sends 5 pages at a time and
   joins the results. The service runs one engine with shared models, one page per batch and `MALLOC_ARENA_MAX=2`;

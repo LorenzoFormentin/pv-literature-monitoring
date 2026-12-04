@@ -1,4 +1,14 @@
-// Unstyled placeholder: screens come from the Figma design (see CLAUDE.md).
+import { createBrowserRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
+import { AuthProvider } from "./auth/AuthProvider";
+import { routes } from "./routes";
+
+const router = createBrowserRouter(routes);
+
 export default function App() {
-  return <h1>Literature Monitoring</h1>;
+  return (
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  );
 }

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from scraper import fetch
 from scraper.main import app
-from scraper.storage import save_original
+from scraper.storage import save_markdown, save_original
 
 HOST = "journal.example.org"
 SOURCE = f"https://{HOST}/index.php/j"
@@ -94,6 +94,21 @@ def test_original_is_stored_once_and_never_overwritten(tmp_path: Path) -> None:
         save_original(tmp_path, "s", 2026, 7, "pdf", PDF + b"x")
     with pytest.raises(fetch.FetchError, match="not a PDF"):
         save_original(tmp_path, "s", 2026, 8, "pdf", b"<html>")
+
+
+def test_interrupted_markdown_write_keeps_the_previous_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = tmp_path / "1.html"
+    save_markdown(original, "complete")
+
+    def interrupted(*_: object) -> None:
+        raise OSError
+
+    monkeypatch.setattr("os.replace", interrupted)
+    with pytest.raises(OSError):
+        save_markdown(original, "half")
+    assert (tmp_path / "1.md").read_text(encoding="utf-8") == "complete"
 
 
 def test_download_endpoint(
