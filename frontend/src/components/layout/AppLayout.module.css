@@ -1,0 +1,19 @@
+/* The sidebar takes what its content needs; the page takes the rest. */
+.shell {
+  display: grid;
+  grid-template-columns: minmax(max-content, 17%) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}

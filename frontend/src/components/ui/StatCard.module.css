@@ -1,0 +1,26 @@
+/* Any number of cards: they share the row and wrap onto new ones. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+
+.item {
+  display: grid;
+}
+
+.item > * {
+  gap: var(--space-1);
+}
+
+.label {
+  color: var(--text-secondary);
+  font-size: var(--font-label);
+  font-weight: 500;
+}
+
+.value {
+  font-size: var(--font-stat);
+  font-weight: 600;
+  line-height: 1.2;
+}

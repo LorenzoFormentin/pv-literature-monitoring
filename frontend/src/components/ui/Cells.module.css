@@ -1,0 +1,23 @@
+.two {
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+}
+
+.main {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.action {
+  display: inline-flex;
+  padding: var(--space-1);
+  color: var(--text-secondary);
+}
+
+.external {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}

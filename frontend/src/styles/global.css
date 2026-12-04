@@ -1,0 +1,65 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: "Inter Variable", system-ui, sans-serif;
+  font-size: var(--font-body);
+  line-height: 1.43;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  font-size: var(--font-title);
+}
+
+h2,
+h3 {
+  font-size: var(--font-body);
+}
+
+ul {
+  list-style: none;
+}
+
+a {
+  color: var(--text-accent);
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--border-primary);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.caption {
+  color: var(--text-muted);
+  font-size: var(--font-caption);
+}

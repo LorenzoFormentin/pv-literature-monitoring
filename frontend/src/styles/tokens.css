@@ -1,0 +1,42 @@
+:root {
+  /* Figma variables ("v3 · Literature Monitoring"). Colors live only here. */
+  --bg-surface: #ffffff;
+  --bg-subtle: #f8fafc;
+  --bg-primary: #0278bd;
+  --bg-accent: #e0f2fe;
+  --bg-info: #eef2ff;
+  --bg-warning: #fffbeb;
+  --bg-highlight: #fcecb3;
+  --bg-danger: #fef2f2;
+  --bg-success: #ecfdf5;
+  --bg-danger-solid: #dc2626;
+  --bg-overlay: rgb(15 23 42 / 40%);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-on-primary: #ffffff;
+  --text-accent: #075985;
+  --text-info: #4338ca;
+  --text-warning: #b45309;
+  --text-danger: #b91c1c;
+  --text-success: #047857;
+  --border-default: #e2e8f0;
+  --border-primary: #0278bd;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 2rem;
+
+  --font-caption: 0.75rem;
+  --font-label: 0.8125rem;
+  --font-body: 0.875rem;
+  --font-title: 1.375rem;
+  --font-stat: 1.75rem;
+}

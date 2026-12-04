@@ -9,9 +9,9 @@
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-# Check the inputs to the local builds (backend, scraper).
+# Check the inputs to the local builds (backend, scraper, frontend).
 BUILD_IMAGES="$(sed -n -e 's/^FROM \([^ ]*\).*/\1/p' -e 's/^COPY --from=\([^ ]*\).*/\1/p' \
-  "$ROOT/../backend/Dockerfile" "$ROOT/../scraper/Dockerfile")"
+  "$ROOT/../backend/Dockerfile" "$ROOT/../scraper/Dockerfile" "$ROOT/../frontend/Dockerfile")"
 
 compose_images="$(docker compose --env-file "$ROOT/.env.example" -f "$ROOT/docker-compose.yml" config --images)"
 

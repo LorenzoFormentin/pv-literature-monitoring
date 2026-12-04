@@ -1,0 +1,43 @@
+.bell {
+  position: relative;
+  display: inline-flex;
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.dot,
+.unread {
+  width: 0.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--bg-danger-solid);
+}
+
+.dot {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.item {
+  display: flex;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.title {
+  font-weight: 500;
+}
+
+.unread {
+  flex: none;
+  align-self: flex-start;
+  margin-inline-start: auto;
+}

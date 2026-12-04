@@ -16,7 +16,7 @@ frontend (React) → backend (FastAPI) → worker (same image, Celery + beat on 
 
 | What | Command |
 |---|---|
-| Start stack | Once: `cp infra/.env.example infra/.env` and `infra/scripts/init-storage.sh`. Then `docker compose -f infra/docker-compose.yml up -d --wait --build` (postgres, migrate, backend, worker, scraper, qdrant, redis, ocr) |
+| Start stack | Once: `cp infra/.env.example infra/.env` and `infra/scripts/init-storage.sh`. Then `docker compose -f infra/docker-compose.yml up -d --wait --build` (postgres, migrate, backend, frontend on http://localhost:5173, worker, scraper, qdrant, redis, ocr) |
 | Stop / reset | `docker compose -f infra/docker-compose.yml down` / `infra/scripts/reset.sh` (asks for confirmation, wipes volumes) |
 | Storage folders | `infra/scripts/init-storage.sh` |
 | Backend lint/test | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest` |
@@ -61,8 +61,10 @@ Layout, components, colors, typography, spacing and navigation come only from th
    (https://www.figma.com/design/IipRmESwuAr3K75UWxJs4w) via Figma MCP — low rate limit, only for details the
    exports lack.
 
-Missing material for a screen → technical structure only (routing, API client, roles) with unstyled
-placeholders, and ask. Do not implement screens until told: the Figma may still change.
+Screens are being built from T10 on. The Figma may still change: structure and navigation first, details not final.
+Missing material for a screen → technical structure only with plain placeholders, and ask.
+Always responsive (no fixed sizes, Figma proportions) and modular (small, structured React components, short files):
+rules in `frontend/CLAUDE.md`.
 
 ## Data model
 
