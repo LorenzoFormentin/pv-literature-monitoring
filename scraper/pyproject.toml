@@ -3,7 +3,12 @@ name = "lm-scraper"
 version = "0.1.0"
 description = "Literature Monitoring – source scraper (Crawl4AI, one adapter per source)"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+# Same versions as the Crawl4AI base image (see Dockerfile).
+dependencies = [
+    "fastapi==0.136.3",
+    "httpx==0.28.1",
+    "uvicorn==0.54.0",
+]
 
 [dependency-groups]
 dev = ["pytest", "ruff"]

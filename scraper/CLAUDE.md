@@ -1,5 +1,10 @@
 # scraper – conventions
 
+- API: `/toc` (issue and article links), `/article` (metadata), `/download` (original into storage, SHA-256;
+  Markdown for HTML). An adapter (`scraper/adapters/`) only parses HTML; register it in `ADAPTERS`.
+- All access goes through `scraper/fetch.py`: source host only, public addresses, robots.txt, 2 s between requests.
+  No database access: the worker records what was consulted (audit trail).
+- Runtime packages come from the Crawl4AI base image; keep the pins in `pyproject.toml` equal to its versions.
 - Small Python service using Crawl4AI. One adapter per source (archive URL, table-of-contents selectors,
   rules to find article PDF/HTML); sources are configured in Settings, not hardcoded.
 - Downloads go to the bind-mounted storage: `storage/raw/<source>/<year>/<article_id>.(pdf|html)`.

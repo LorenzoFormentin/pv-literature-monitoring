@@ -2,7 +2,7 @@
 #   docker compose -f infra/docker-compose.yml up -d
 # Variables come from infra/.env (copy infra/.env.example).
 # Memory limits: docs/adr/0002.
-# Scraper and frontend are added in T08 and T10.
+# The frontend is added in T10.
 name: literature-monitoring
 
 services:
@@ -106,6 +106,28 @@ services:
       retries: 3
       start_period: 30s
       start_interval: 3s
+
+  scraper:
+    build: ../scraper
+    image: literature-monitoring-scraper:dev
+    environment:
+      STORAGE_PATH: /storage
+    ports:
+      - "127.0.0.1:${SCRAPER_PORT:-8001}:8001"
+    volumes:
+      - type: bind
+        source: ${STORAGE_PATH:-../storage}
+        target: /storage
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=5)"]
+      interval: 5s
+      timeout: 6s
+      retries: 10
+    # The headless browser needs more shared memory than the 64 MB default.
+    shm_size: 1g
+    mem_limit: 2g
 
   qdrant:
     image: qdrant/qdrant:v1.20.3
