@@ -5,6 +5,38 @@ the AI agent searches, fetches, reads, filters, deduplicates and extracts; the o
 duplicates and approves/rejects cases. **Source of truth: `docs/PIANO_IMPLEMENTAZIONE.md` (v1.3).**
 If a request conflicts with the plan, stop and ask.
 
+## Start here (new developer or new Claude session)
+
+1. Read this file, then `docs/PROGRESS.md` (ticket status, PRs, open points), then the plan (tickets in §10).
+2. Read the `CLAUDE.md` of the folder you work in (`backend/`, `frontend/`, `scraper/`), `infra/README.md` and the
+   ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
+3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
+
+**State on 2026-12-04:** T01–T07 and T09 done; T08 partial; T10 in PR #10. Works today: stack, database with
+append-only audit, demo sign-in, scheduled/manual search (the job is an empty placeholder), generic `ojs` scraper
+adapter, PDF/HTML text extraction (started by hand), frontend structure on **sample data**. No agent, LLM,
+screening, deduplication or case extraction yet (`backend/agent/` is empty).
+**Next:** T11 (settings: sources, links, products). **Blocked:** T12 and T14 by T08b (first pilot source).
+
+| Missing information | Needed before |
+|---|---|
+| Pilot source: archive URL, terms of use, article language (T08b) | T12, T14 |
+| Azure OpenAI deployment name, region, credentials | T13 |
+| Screening exclusion criteria | T15 |
+| Case form fields, priority rules | T16 |
+| Confirmation of status `excluded_duplicate` | T23 |
+| Help guide content | T27 |
+
+## How to work with the team
+
+- The team may write in Italian: answer in their language. Everything in the repo stays in English.
+- Propose a plan and **wait for an explicit OK** before starting a ticket or making a choice the plan does not cover.
+- Keep documentation current in the same PR: `docs/PROGRESS.md`, ADRs, the `CLAUDE.md` files, `infra/README.md`.
+- Smallest complete change: reuse before adding, no unrequested features, a small test for non-trivial logic. A
+  deliberate limit gets a `shortcut: <limit>, <when to upgrade>` comment. Never cut validation at trust boundaries,
+  data-loss handling, security or accessibility.
+- End each summary with what was not checked and the risks.
+
 ## Architecture (one container per service, docker compose)
 
 frontend (React) → backend (FastAPI) → worker (same image, Celery + beat on Redis, runs the LangGraph agent)
@@ -25,6 +57,38 @@ frontend (React) → backend (FastAPI) → worker (same image, Celery + beat on 
 | Migrations | Run by the `migrate` service at every start; by hand: `docker compose -f infra/docker-compose.yml run --rm migrate` |
 | Seed | `infra/scripts/seed.sh` *(placeholder, nothing to seed yet)* |
 | Hooks | `pre-commit install` once; `pre-commit run --all-files` |
+
+### Full backend tests
+
+Without a database the integration tests are **skipped**, so a plain `uv run pytest` can pass while they would fail.
+This runs everything on a throwaway database (repo root; on Windows from WSL; the stack may stay up):
+
+```sh
+export POSTGRES_PORT=55432
+verify() { docker compose -p lm-verify --env-file infra/.env.example -f infra/docker-compose.yml "$@"; }
+verify up -d --wait postgres
+docker run --rm --network lm-verify_default -v "$PWD:/repo:ro" -w /repo/backend \
+  -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e RUFF_CACHE_DIR=/tmp/ruff -e PYTHONDONTWRITEBYTECODE=1 \
+  -e DB_HOST=postgres -e DB_NAME=literature_monitoring -e DB_USER=lm_app -e DB_PASSWORD=change-me \
+  -e TEST_DB_OWNER_USER=lm_owner -e TEST_DB_OWNER_PASSWORD=change-me \
+  ghcr.io/astral-sh/uv:python3.12-bookworm-slim \
+  sh -c 'uv sync --locked -q && uv run ruff check . && uv run ruff format --check . && uv run pytest -p no:cacheprovider'
+verify down -v          # removes only the lm-verify project, never the DEV data
+unset POSTGRES_PORT
+```
+
+## Pitfalls
+
+- `infra/.env` is not in git: each machine creates its own. Sign-in stays disabled until `JWT_SECRET` has at least
+  32 characters. Changing database passwords after the first start needs `reset.sh` (wipes the data).
+- After changing code, rebuild: `up -d --wait --build`. Docker needs about 10 GB of RAM.
+- Audit events written during manual tests on the DEV database are permanent (only a reset removes them).
+- Never edit a migration that is already merged: add a new one.
+- `backend/.dockerignore` is an allowlist: a new folder (e.g. `agent/` once imported) must be added there and in
+  the `Dockerfile`. CI does not build the images.
+- After an API change regenerate `frontend/openapi.json` and the types (`frontend/CLAUDE.md`), or a test fails.
+- OCR is kept light on purpose (3g, 5 pages at a time, ADR 0008): do not raise its memory without asking.
+- Known unfixed problems are listed under "Open points" in `docs/PROGRESS.md`.
 
 ## Fixed tech choices (do not change without asking)
 
@@ -92,6 +156,13 @@ Two DB roles: **owner** (runs Alembic migrations) and **app** (backend + worker,
 2. Branch `feat/Txx-short-description`.
 3. Implement with tests (pytest; frontend tests only on logic).
 4. Verify `docker compose up` starts and tests pass.
-5. Clear commits; PR with `gh` listing the ticket and verified acceptance criteria.
+5. Clear commits; PR with `gh` listing the ticket and verified acceptance criteria. Update `docs/PROGRESS.md`.
+   - Branch from an up-to-date `main`, push to `origin`, open with `gh pr create --base main`. Never commit to
+     `main` directly; a person reviews and merges.
+   - A pushed branch is **not** a pull request: the `.../pull/new/<branch>` link printed by `git push` only opens
+     the form. Verify with `gh pr view --json url,state,isDraft,baseRefName` (expect `OPEN`, base `main`) and give
+     that `url`. If it is missing from the web list, compare `git remote -v` with this repository and check the
+     list filters (merged PRs are under "Closed").
+   - The repository is public: nothing confidential or personal in code, docs, commits or PR text.
 6. Stop and summarize: done, open points, next ticket. While the first pilot source is missing (T08b, plan §10),
    remind the user in every summary; do not start T12 or T14 without it.

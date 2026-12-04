@@ -8,6 +8,9 @@
 - Models in `app/models.py` must match the migrations (tested).
 - Every state-changing endpoint and every agent node writes an audit event with `app.audit.record_event`, then
   commits both together. New actions go into the `Action` enum and `RULES`.
+- Lock a row others reference with `with_for_update(key_share=True)`: a plain `FOR UPDATE` blocks their inserts.
+- Celery has a 1 hour hard limit that records nothing; long tasks set their own soft limit (see `extract_text`).
+- Database tests are skipped without PostgreSQL: run them as in the root `CLAUDE.md`.
 - Celery tasks live in `app/worker.py`; queue them only after the database commit. State is in PostgreSQL, not in
   Celery results.
 - Article text comes from `app/extraction.py` (`storage/extracted/<id>.json`, blocks with page and position,
