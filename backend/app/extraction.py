@@ -30,6 +30,7 @@ def _read_original(article: Article, root: Path) -> tuple[Path, str]:
 
 
 def _extract(article: Article, root: Path, ocr: OcrClient) -> tuple[ExtractedText, str]:
+    """(text, SHA-256 of the file the text was read from)."""
     path, digest = _read_original(article, root)
     if path.suffix == ".pdf":
         text = ocr.extract(path)
@@ -37,7 +38,9 @@ def _extract(article: Article, root: Path, ocr: OcrClient) -> tuple[ExtractedTex
         markdown = path.with_suffix(".md")  # written by the scraper next to the original
         if not markdown.is_file():
             raise OcrError("The Markdown of the HTML original is missing")
-        text = parse_markdown(markdown.read_text(encoding="utf-8"))
+        data = markdown.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        text = parse_markdown(data.decode("utf-8"))
     else:
         raise OcrError(f"Unsupported original: {path.suffix}")
     if not text.blocks:
@@ -89,7 +92,7 @@ def extract_article(
         # point to its passages (T16).
         partial.write_text(data, encoding="utf-8")
         os.replace(partial, target)
-    except (OcrError, OSError, UnicodeDecodeError) as error:
+    except Exception as error:  # whatever stopped it, a time limit included, is recorded
         reason = str(error) if isinstance(error, OcrError) else type(error).__name__
         record(
             "article.text_extraction_failed",

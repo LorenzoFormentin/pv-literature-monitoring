@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { filterRows } from "../lib/table";
+import { filterOptions, filterRows } from "../lib/table";
 
 type Spec<T> = { label: string; of: (row: T) => string };
 
@@ -23,9 +23,9 @@ export function useFilters<T>(
       filters: specs.map((spec) => ({
         label: spec.label,
         value: values[spec.label] ?? "",
-        options: [...new Set(rows.map(spec.of))]
-          .sort()
-          .map((value) => ({ value, label: value })),
+        options: filterOptions(rows.map(spec.of), values[spec.label] ?? "").map(
+          (value) => ({ value, label: value }),
+        ),
         onChange: (value: string) =>
           setValues((current) => ({ ...current, [spec.label]: value })),
       })),

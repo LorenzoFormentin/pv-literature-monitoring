@@ -19,6 +19,10 @@ from app.search_runs import (
 )
 
 SCHEDULE_CHECK_SECONDS = 3600
+# A long scan outlasts the one hour of the other tasks. The soft limit raises inside the task, so
+# the failure is recorded; the hard limit kills the process and records nothing.
+# shortcut: fixed limits, measure long scans and revisit when extraction runs by itself (T14).
+EXTRACTION_SOFT_LIMIT_SECONDS = 6 * 3600
 
 celery_app = Celery("literature_monitoring")
 celery_app.conf.update(
@@ -75,7 +79,11 @@ def enqueue(run_id: int) -> None:
         raise
 
 
-@celery_app.task(name="article.extract_text")
+@celery_app.task(
+    name="article.extract_text",
+    soft_time_limit=EXTRACTION_SOFT_LIMIT_SECONDS,
+    time_limit=EXTRACTION_SOFT_LIMIT_SECONDS + 300,
+)
 def extract_text(article_id: int, search_run_id: int | None = None) -> None:
     """The worker runs one task at a time, so docling gets one document at a time."""
     settings = Settings()

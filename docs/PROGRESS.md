@@ -30,4 +30,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - Exact Azure OpenAI deployment name and region (TODO(info-mancante)), needed before T13.
 - Exclusion criteria and priority rules still undefined (TODO(info-mancante)).
 - Windows: re-run the stack and the tests after T05 to T09 (verified on macOS only).
+- Repository audit (2026-12-04): fixed on the T10 branch the unrecorded long extraction, the search run lock, the
+  hidden active filter, lint after a build and the Markdown write and hash. Still open: scraper (uid 999) writing to
+  storage on Windows/WSL (to verify), unreachable `robots.txt` answering 500, silent sign-out failure, absolute
+  `STORAGE_PATH` in `init-storage.sh`, no image build in CI, `apiUrl` helper to remove.
 - Duplicate confirmed: final case status `excluded_duplicate` to be confirmed with the team before T23 (plan 12).

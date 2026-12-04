@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
@@ -86,10 +87,25 @@ def test_pdf_text_is_stored_and_recorded(db: Session, tmp_path: Path) -> None:
 
 def test_html_uses_the_markdown_of_the_scraper(db: Session, tmp_path: Path) -> None:
     article_id = new_article(db, tmp_path, "2.html", b"<p>x</p>")
-    (tmp_path / "raw/s/2026/2.md").write_text("One.\n\nTwo.", encoding="utf-8")
+    markdown = b"One.\n\nTwo."
+    (tmp_path / "raw/s/2026/2.md").write_bytes(markdown)
     path = extract_article(db, article_id, tmp_path, FakeOcr("must not be called"))
     assert len(json.loads((tmp_path / path).read_text())["blocks"]) == 2
-    assert last_event(db, article_id).actor_type == "system"
+    event = last_event(db, article_id)
+    assert event.actor_type == "system"
+    assert event.agent_details["input_hash"] == hashlib.sha256(markdown).hexdigest()
+
+
+def test_time_limit_is_recorded(db: Session, tmp_path: Path) -> None:
+    class SlowOcr:
+        def extract(self, pdf: Path) -> ExtractedText:
+            raise SoftTimeLimitExceeded()
+
+    article_id = new_article(db, tmp_path, "8.pdf", PDF)
+    with pytest.raises(SoftTimeLimitExceeded):
+        extract_article(db, article_id, tmp_path, SlowOcr())
+    assert db.get(Article, article_id).status == "text_extraction_failed"
+    assert last_event(db, article_id).reason == "SoftTimeLimitExceeded"
 
 
 @pytest.mark.parametrize(

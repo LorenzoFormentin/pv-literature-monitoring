@@ -14,6 +14,12 @@ export function sortRows<T>(
   });
 }
 
+/** The values to offer: those in the rows plus the chosen one, so an active filter is never shown
+ * as "All" when the rows no longer contain it. */
+export function filterOptions(values: string[], chosen: string): string[] {
+  return [...new Set([...values, chosen])].filter(Boolean).sort();
+}
+
 /** Keep the rows that contain the query and match every chosen filter ("" means all). */
 export function filterRows<T>(
   rows: T[],

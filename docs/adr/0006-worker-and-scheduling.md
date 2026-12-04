@@ -20,7 +20,8 @@
 
 ## Limits
 
-- The job is a placeholder that consults no source; T14 replaces it. It currently keeps the run row locked while it
-  works and must not do so once the work takes real time.
+- The job is a placeholder that consults no source; T14 replaces it. It keeps the run row locked and its
+  transaction open while it works: T14 should shorten that once the work takes real time. The lock is
+  `FOR NO KEY UPDATE`, so other sessions can still insert articles and audit events that reference the run.
 - The one hour limit has to be revisited when real searches are measured.
 - Beat inside the worker is fine for a single DEV worker only: a second worker would duplicate the checks.

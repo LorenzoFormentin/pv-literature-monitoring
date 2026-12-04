@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterRows, sortRows } from "./table";
+import { filterOptions, filterRows, sortRows } from "./table";
 
 const rows = [
   { id: "AE-10", n: 2, status: "approved" },
@@ -25,5 +25,13 @@ describe("filterRows", () => {
     ]);
     expect(filterRows(rows, "ae-10", (r) => r.id, status("open"))).toEqual([]);
     expect(filterRows(rows, "", (r) => r.id, status(""))).toHaveLength(2);
+  });
+});
+
+describe("filterOptions", () => {
+  it("lists each value once and keeps a chosen one that left the rows", () => {
+    expect(filterOptions(["b", "a", "b"], "")).toEqual(["a", "b"]);
+    expect(filterOptions(["a"], "b")).toEqual(["a", "b"]);
+    expect(filterOptions([], "b")).toEqual(["b"]);
   });
 });

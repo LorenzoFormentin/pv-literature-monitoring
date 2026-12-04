@@ -22,12 +22,17 @@ def save_original(
             raise FetchError(409, f"{relative} already exists with different content")
     else:
         target.parent.mkdir(parents=True, exist_ok=True)
-        partial = target.with_name(target.name + ".part")
-        partial.write_bytes(data)
-        os.replace(partial, target)
+        _write(target, data)
     return relative.as_posix(), digest
 
 
 def save_markdown(original: Path, markdown: str) -> None:
     """Text of an HTML original, next to it. Derived from it, so it may be written again."""
-    original.with_suffix(".md").write_text(markdown, encoding="utf-8")
+    _write(original.with_suffix(".md"), markdown.encode("utf-8"))
+
+
+def _write(target: Path, data: bytes) -> None:
+    """All or nothing: an interrupted write never leaves a shorter file that looks complete."""
+    partial = target.with_name(target.name + ".part")
+    partial.write_bytes(data)
+    os.replace(partial, target)

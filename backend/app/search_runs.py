@@ -49,7 +49,9 @@ def create_run(db: Session, trigger: Literal["manual", "scheduled"], role: str |
 
 def open_run(db: Session, run_id: int) -> SearchRun | None:
     """The run, locked, if it is still in progress."""
-    run = db.get(SearchRun, run_id, with_for_update=True, populate_existing=True)
+    # key_share: FOR NO KEY UPDATE. A plain FOR UPDATE would block every other session that inserts
+    # a row referencing this run (articles, audit events).
+    run = db.get(SearchRun, run_id, with_for_update={"key_share": True}, populate_existing=True)
     return run if run and run.finished_at is None else None
 
 
@@ -82,7 +84,7 @@ def expire_stale_runs(db: Session) -> None:
         select(SearchRun)
         .where(SearchRun.finished_at.is_(None))
         .where(SearchRun.started_at < datetime.now(UTC) - STALE_AFTER)
-        .with_for_update()
+        .with_for_update(key_share=True)
     ).all()
     for run in stale:
         close_run(db, run, "failed", reason="No result within one hour")
