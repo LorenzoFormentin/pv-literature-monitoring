@@ -13,7 +13,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T07 Celery worker and beat | Done | #7 | Placeholder search job, scheduled and on demand, one at a time; ADR 0006 |
 | T08 Scraper and first adapter | Partial (see T08b) | #8 | Container, adapter interface and generic `ojs` adapter, tried on an open-access test journal; **pilot source adapter still missing**; ADR 0007 |
 | T08b First pilot source adapter | **Open: waiting for the source** | — | Before T12 and T14 |
-| T09 OCR client and text storage | In review | see PR | Docling behind `OcrClient`, `storage/extracted/<id>.json` with positions, worker job and audit events; ADR 0008 |
+| T09 OCR client and text storage | In review | #9 | Docling behind `OcrClient`, `storage/extracted/<id>.json` with positions, worker job and audit events; ADR 0008 |
 
 ## Reminder: pilot source (T08b)
 
