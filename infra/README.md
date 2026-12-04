@@ -13,7 +13,7 @@ DEV stack. Run everything from the repo root.
 | scraper | Local build on `unclecode/crawl4ai:0.9.6` | 8001 | `/health` | 2g |
 | qdrant | `qdrant/qdrant:v1.20.3` | 6333 | `/readyz` | 512m |
 | redis | `redis:7-alpine` | 6379 | `redis-cli ping` | 128m |
-| ocr | `quay.io/docling-project/docling-serve-cpu:v1.41.0` | 5001 | `/health` | 4g (`OCR_MEM_LIMIT`) |
+| ocr | `quay.io/docling-project/docling-serve-cpu:v1.41.0` | 5001 | `/health` | 3g (`OCR_MEM_LIMIT`) |
 
 All images are multi-arch (amd64 + arm64): `infra/scripts/check-multiarch.sh` verifies it, locally and in CI.
 Ports are bound to `127.0.0.1` only. Memory limits are explained in ADR 0002.
@@ -44,7 +44,7 @@ backend must be able to write to the bind mount from its container user.
 
 ## Machine requirements
 
-Give Docker at least **10 GB of RAM** (host with 16 GB): the limits above add up to about 8.4 GiB (they are
+Give Docker at least **10 GB of RAM** (host with 16 GB): the limits above add up to about 7.4 GiB (they are
 ceilings, not reservations) and the frontend still has to fit. The first start downloads about 8 GB (22 minutes on the test PC).
 
 - **Windows (WSL2):** the default VM gets half of the host RAM. Create `%UserProfile%\.wslconfig` with the lines

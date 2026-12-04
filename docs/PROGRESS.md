@@ -13,7 +13,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T07 Celery worker and beat | Done | #7 | Placeholder search job, scheduled and on demand, one at a time; ADR 0006 |
 | T08 Scraper and first adapter | Partial (see T08b) | #8 | Container, adapter interface and generic `ojs` adapter, tried on an open-access test journal; **pilot source adapter still missing**; ADR 0007 |
 | T08b First pilot source adapter | **Open: waiting for the source** | — | Before T12 and T14 |
-| T09 OCR client and text storage | In review | #9 | Docling behind `OcrClient`, `storage/extracted/<id>.json` with positions, worker job and audit events; ADR 0008 |
+| T09 OCR client and text storage | In review | #9 | Docling behind `OcrClient`, `storage/extracted/<id>.json` with positions, worker job and audit events; PDFs read 5 pages at a time (OCR limit 3g); HTML cleaned; verified on a 187-page report; ADR 0008 |
 
 ## Reminder: pilot source (T08b)
 
@@ -22,8 +22,9 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 
 ## Open points
 
-- HTML articles: the scraper Markdown includes menus and other page chrome; decide how to filter it before T14/T15
-  without losing article text.
+- Tables with rotated or merged headers lose their column structure in the extracted text; handle before T16.
+- Scans longer than 45 pages not run to the end under the 3g OCR limit.
+- Related-item lists inside a page's main element survive the HTML cleaning; narrow per source (T08b).
 - `docs/design/`: Figma exports missing (TODO(info-mancante)).
 - Exact Azure OpenAI deployment name and region (TODO(info-mancante)), needed before T13.
 - Exclusion criteria and priority rules still undefined (TODO(info-mancante)).

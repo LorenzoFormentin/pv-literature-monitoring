@@ -1,7 +1,7 @@
 # scraper – conventions
 
 - API: `/toc` (issue and article links), `/article` (metadata), `/download` (original into storage, SHA-256;
-  Markdown for HTML, also saved next to the original as `.md`). An adapter (`scraper/adapters/`) only parses HTML; register it in `ADAPTERS`.
+  Markdown for HTML, cleaned of page chrome by `scraper/clean.py` and saved next to the original as `.md`). An adapter (`scraper/adapters/`) only parses HTML; register it in `ADAPTERS`.
 - All access goes through `scraper/fetch.py`: source host only, public addresses, robots.txt, 2 s between requests.
   No database access: the worker records what was consulted (audit trail).
 - Runtime packages come from the Crawl4AI base image; keep the pins in `pyproject.toml` equal to its versions.

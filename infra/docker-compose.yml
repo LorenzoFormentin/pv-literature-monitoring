@@ -174,7 +174,16 @@ services:
       timeout: 10s
       retries: 12
       start_period: 60s
-    mem_limit: ${OCR_MEM_LIMIT:-4g}
+    environment:
+      # Keep it light (ADR 0008): one engine, shared models, one page at a time. The backend also
+      # sends PDFs a few pages at a time.
+      DOCLING_SERVE_ENG_LOC_NUM_WORKERS: "1"
+      DOCLING_SERVE_ENG_LOC_SHARE_MODELS: "true"
+      DOCLING_PERF_PAGE_BATCH_SIZE: "1"
+      MALLOC_ARENA_MAX: "2"
+    # Come back by itself if the memory limit is ever hit.
+    restart: unless-stopped
+    mem_limit: ${OCR_MEM_LIMIT:-3g}
 
 volumes:
   postgres-data:

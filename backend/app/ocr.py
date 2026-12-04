@@ -9,8 +9,10 @@ from typing import Any, Protocol
 import httpx
 from pydantic import BaseModel
 
-# The first conversion loads the models and long scans take minutes (ADR 0002).
-DEADLINE_SECONDS = 1800
+# Docling's memory grows with the pages of one conversion, so a PDF is sent in small ranges.
+CHUNK_PAGES = 5
+# Per range: the first conversion loads the models and scans are slow (ADR 0002, 0008).
+DEADLINE_SECONDS = 600
 
 
 class OcrError(Exception):
@@ -58,36 +60,66 @@ class DoclingClient:
         self.transport = transport
 
     def extract(self, pdf: Path) -> ExtractedText:
-        deadline = time.monotonic() + DEADLINE_SECONDS
+        pages: list[Page] = []
+        blocks: list[Block] = []
         try:
             with httpx.Client(base_url=self.base_url, timeout=60, transport=self.transport) as http:
-                with pdf.open("rb") as file:
-                    task = _json(
-                        http.post(
-                            "/v1/convert/file/async",
-                            files={"files": (pdf.name, file, "application/pdf")},
-                            data={"to_formats": "json", "do_ocr": "true"},
-                        )
-                    )["task_id"]
-                status = "pending"
-                while status in ("pending", "started"):
-                    if time.monotonic() > deadline:
-                        raise OcrError("OCR did not finish in time")
-                    poll = http.get(f"/v1/status/poll/{task}", params={"wait": 5})
-                    status = _json(poll)["task_status"]
-                    if status in ("pending", "started"):
-                        time.sleep(1)
-                if status != "success":
-                    raise OcrError(f"OCR task ended as {status}")
-                result = _json(http.get(f"/v1/result/{task}"))
-            if result["status"] != "success":
-                # A partially read article could hide a case: treat it as a failure.
-                raise OcrError(f"OCR conversion ended as {result['status']}")
-            return parse_docling(result["document"]["json_content"])
+                first = 1
+                while True:
+                    result = self._convert(http, pdf, first, first + CHUNK_PAGES - 1)
+                    if first > 1 and _past_the_end(result):
+                        break  # the page count is a multiple of the range
+                    if result["status"] != "success":
+                        # A partially read article could hide a case: treat it as a failure.
+                        raise OcrError(f"OCR conversion ended as {result['status']}")
+                    part = parse_docling(result["document"]["json_content"])
+                    pages += part.pages
+                    blocks += [
+                        block.model_copy(update={"index": len(blocks) + block.index})
+                        for block in part.blocks
+                    ]
+                    if len(part.pages) < CHUNK_PAGES:
+                        break
+                    first += CHUNK_PAGES
         except httpx.HTTPError as error:
             raise OcrError(f"OCR service unreachable: {type(error).__name__}") from error
         except (KeyError, TypeError, IndexError, ValueError) as error:
             raise OcrError(f"Unexpected OCR response: {type(error).__name__}") from error
+        return ExtractedText(engine="docling", pages=pages, blocks=blocks)
+
+    def _convert(self, http: httpx.Client, pdf: Path, first: int, last: int) -> dict[str, Any]:
+        deadline = time.monotonic() + DEADLINE_SECONDS
+        with pdf.open("rb") as file:
+            task = _json(
+                http.post(
+                    "/v1/convert/file/async",
+                    files={"files": (pdf.name, file, "application/pdf")},
+                    data={
+                        "to_formats": "json",
+                        "do_ocr": "true",
+                        "include_images": "false",  # only text is used
+                        "page_range": [str(first), str(last)],
+                    },
+                )
+            )["task_id"]
+        status = "pending"
+        while status in ("pending", "started"):
+            if time.monotonic() > deadline:
+                raise OcrError("OCR did not finish in time")
+            status = _json(http.get(f"/v1/status/poll/{task}", params={"wait": 5}))["task_status"]
+            if status in ("pending", "started"):
+                time.sleep(1)
+        if status != "success":
+            raise OcrError(f"OCR task ended as {status}")
+        return _json(http.get(f"/v1/result/{task}"))
+
+
+def _past_the_end(result: dict[str, Any]) -> bool:
+    """How docling-serve 1.41.0 answers a range that starts after the last page."""
+    return result["status"] == "failure" and any(
+        "fewer than the requested page_range start" in error.get("error_message", "")
+        for error in result.get("errors", [])
+    )
 
 
 def _json(response: httpx.Response) -> Any:
