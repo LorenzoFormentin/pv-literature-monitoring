@@ -64,3 +64,18 @@ def test_agent_screening_requires_run_model_and_prompt_version() -> None:
 def test_discarded_article_requires_a_reason() -> None:
     with pytest.raises(ValidationError, match="reason is required"):
         Event(actor_type="agent", action="article.discarded", article_id=1, search_run_id=1)
+
+
+def test_failed_fetch_requires_a_reason_and_an_article() -> None:
+    failed: dict[str, Any] = {
+        "actor_type": "agent",
+        "action": "article.fetch_failed",
+        "article_id": 1,
+        "search_run_id": 1,
+        "reason": "502 Download failed",
+    }
+    assert Event(**failed).action is Action.ARTICLE_FETCH_FAILED
+    with pytest.raises(ValidationError, match="reason is required"):
+        Event(**failed | {"reason": None})
+    with pytest.raises(ValidationError, match="article_id is required"):
+        Event(**failed | {"article_id": None})
