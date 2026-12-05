@@ -35,6 +35,8 @@
 - "Last check" shows "Never" until T14 writes `last_checked_at`.
 - The 12 month search window is not configurable yet (T14).
 - The search job is still a placeholder (ADR 0006).
+- Since T14 the search is real and writes "Last check"; the window is `app_settings.search_window_months`, still
+  without a screen (ADR 0013).
 - Activation checks the adapter, not that the site answers or that its terms of use allow crawling.
 - Migration 0006 fails on a database that already holds names differing only in case or spaces (possible only if
   rows were inserted by hand).

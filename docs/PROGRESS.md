@@ -18,6 +18,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T11 Settings: sources, links and products | Done | #11 | API and screens for sources, products, search frequency and manual start; ADR 0010; verified on Windows (stack, tests, browser); not run on macOS |
 | T12 Remaining pilot source adapters | Deferred: waiting for more pilot sources; does not block T14 | — | T14 depends on T07, T09 and T13; ADR 0011 |
 | T13 LLM and embedding providers, prompt registry | Done, not verified against Azure | #14 | v1 API behind `LLMProvider` / `EmbeddingProvider`, strict structured output, versioned prompts, manual check script; tested with a simulated service; verified on Windows (stack, tests); ADR 0012 |
+| T14 Agent graph: discover, fetch, extract_text, keyword_prefilter | In review, not verified on a real source | — | The search job runs the graph with a PostgreSQL checkpointer, one thread per article; `discover` runs outside the graph (deviation from plan §6, node 1); no model called; tested with simulated scraper and OCR, and in containers with real OCR on an invented PDF; verified on Windows; ADR 0013 |
 
 ## Open points
 
@@ -28,17 +29,23 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - Pilot source: **a person must confirm the terms of use** before it is activated (pages declare CC BY-NC-ND 4.0).
 - Only one pilot source (plan §1 asks for 3–5): pipeline and golden set are tested on a single OJS source with HTML
   and PDF.
-- T14, dates: the 12-month window must choose the date to use; the pilot gives only a year (2025) while the articles
-  went online in July 2026 (ADR 0011).
-- T14, same page twice: HTML originals change at every load and give 409; compare the Markdown hash or treat the 409
-  as "already saved" (ADR 0011).
-- T14, first check: download the pilot PDF twice and compare the SHA-256; if the bytes differ, handle it like the 409
-  of the HTML (ADR 0011).
+- **Before T15, first real search** (T14 never ran on a real source): only after the written confirmation of the pilot
+  terms of use and with the monitored products. First check: download the pilot PDF twice and compare the SHA-256; a
+  PDF whose bytes change keeps the first copy ("already saved", ADR 0007).
+- **First search in 2027:** from 1 January 2027 the 12-month window excludes articles carrying only the year 2025, as
+  the pilot source does for articles that went online in July 2026: they would never be registered (ADR 0013).
+- **Reassess discarded articles when the products change: decide before real use.** Each judgement records a hash of
+  the product list used (ADR 0013).
+- `discover` runs outside the graph: deviation from plan §6, node 1; the plan is not changed (ADR 0013).
+- Scheduled searches with no monitored products fail at every hourly check, adding permanent audit events: skip them or
+  leave them visible, to decide (ADR 0013). The DEV database has no products today.
+- T14 limits: no retry cap for broken articles, checkpoints never deleted, plurals and derived adjectives not matched
+  by the pre-filter (ADR 0013).
 - T14 and T15: the declared article language is unreliable, do not decide anything from it (ADR 0011).
 - Scraper: only the first page of an OJS archive is read; change it if the search window goes back further.
 - Settings: source dialog, monitored products and search card have no Figma screen: provisional structure (ADR 0010).
 - Source type and access values are provisional (ADR 0010): to confirm with the team.
-- macOS: run the stack and the tests after T11, T08b and T13 (verified on Windows only).
+- macOS: run the stack and the tests after T11, T08b, T13 and T14 (verified on Windows only).
 - Frontend: apart from sign-in and Settings (sources, products, search), pages show sample data; guide texts (T27), real case form fields and criteria are TODO(info-mancante).
 - Exact Azure OpenAI deployment name and region, and credentials (TODO(info-mancante)): not verified against Azure.
 - **Before T15** (first model call, `llm_screening`; T14 calls no model): run `python -m agent.check_azure` and confirm that structured output works with gpt-6-luna; if it does
