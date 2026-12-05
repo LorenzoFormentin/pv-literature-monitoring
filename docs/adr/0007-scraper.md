@@ -3,6 +3,8 @@
 - Status: accepted
 - Date: 2026-12-03
 - Ticket: T08 (pilot source still open)
+- Update 2026-12-05 (T08b): the first pilot source is chosen and uses the `ojs` adapter, see ADR 0011. The statements
+  below about a missing pilot source describe the state at T08. Its terms of use are still not confirmed.
 
 ## Decisions
 

@@ -43,6 +43,23 @@ Dated 2026-12-05. This comes from a **cursory check** and must be verified again
   - "© Zadig", no licence and no terms of use: a **written authorization is needed before activating it**.
   - `robots.txt` of the English host: crawl delay 10 s. The one of the Italian host was not checked.
 
+## How the adapter reads the source
+
+Plan 4.2, with the existing `ojs` rules (no CSS selectors, nothing specific to this journal):
+
+| What | Rule | On this source |
+|---|---|---|
+| Archive | the access link of the source | `/issue/archive`, redirected to `/issue/archivio` |
+| Issues | links of the page whose path ends in `/issue/view/<id>` | the PDF of a whole issue (`/issue/view/<id>/<file>`) is not taken |
+| Articles | links of an issue page whose path ends in `/article/view/<id>` | |
+| Metadata | `citation_*` meta tags of the article page; no `citation_title` means not an article | |
+| PDF | `citation_pdf_url` | `/article/download/<id>/<file>` |
+| HTML | the article page itself | it holds the full text |
+
+Only the host of the access link is visited (keep `www.`). `robots.txt` sets no crawl delay, so the 2 s pause of
+ADR 0007 applies. The folder name under `storage/raw/` is given by the caller of `/download` and is not decided yet
+(T14); the chain check used `aiporassegna`.
+
 ## What was observed (2026-12-05)
 
 Pages read through the scraper's limits: archive (both pages), the latest issue (V. 40, issue 4, 9 articles), articles
@@ -54,6 +71,8 @@ Pages read through the scraper's limits: archive (both pages), the latest issue 
 - **Metadata:** title, authors, journal, ISSN, year, volume, `citation_language`, `citation_pdf_url`. **No** DOI, page
   numbers or issue number.
 - **Formats:** the only galley is a PDF; the full text is also in the article page.
+- **Article language:** mainly Italian, some English. Judging by the titles, V. 40 issue 4 has 7 articles in Italian
+  and 2 in English; the three articles opened all declare `it`.
 
 ### Dates
 
@@ -86,8 +105,12 @@ Throwaway stack and storage, article 825, no change to the code:
 
 The HTML result confirms decision 4: its positions are too coarse to point at a passage.
 
+On Windows 11 (Docker Desktop, WSL2) the extraction took about 15 s for the PDF and under 1 s for the HTML page.
+
 ## Limits
 
 - One source, one issue and three articles read; older issues may use another markup.
 - Only article 825 went through download and extraction; the text was spot-checked, not compared line by line.
 - No golden set yet; one OJS source does not show how other platforms behave.
+- Scraper memory was not measured on this source (ADR 0007 has the figures on the test journal), and nothing was run on
+  macOS.
