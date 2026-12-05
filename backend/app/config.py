@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
 from sqlalchemy import URL
 
@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     storage_path: Path = Path("storage")
     ocr_url: str = "http://localhost:5001"
     scraper_url: str = "http://localhost:8001"
+    # Azure OpenAI; empty by default: the stack starts without, and a call then says so.
+    azure_openai_endpoint: str = ""
+    azure_openai_api_key: SecretStr = SecretStr("")
+    azure_openai_api_version: str = ""  # the v1 API needs none
+    azure_openai_llm_deployment: str = ""
+    azure_openai_embedding_deployment: str = ""
+    azure_openai_timeout_seconds: float = Field(120, gt=0)
     # Demo auth; empty by default because migrations do not need them.
     demo_passphrase: SecretStr = SecretStr("")
     jwt_secret: SecretStr = SecretStr("")

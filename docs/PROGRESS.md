@@ -17,6 +17,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T10 Frontend skeleton, sign-in and navigation | Done | #10 | Every Figma screen as a route with sample data; sign-in and roles work against the API; `frontend` container on 5173; ADR 0009 |
 | T11 Settings: sources, links and products | Done | #11 | API and screens for sources, products, search frequency and manual start; ADR 0010; verified on Windows (stack, tests, browser); not run on macOS |
 | T12 Remaining pilot source adapters | Deferred: waiting for more pilot sources; does not block T14 | — | T14 depends on T07, T09 and T13; ADR 0011 |
+| T13 LLM and embedding providers, prompt registry | In review, **not verified against Azure** | #14 | v1 API behind `LLMProvider` / `EmbeddingProvider`, strict structured output, versioned prompts, manual check script; tested with a simulated service; verified on Windows (stack, tests); ADR 0012 |
 
 ## Open points
 
@@ -37,9 +38,17 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - Scraper: only the first page of an OJS archive is read; change it if the search window goes back further.
 - Settings: source dialog, monitored products and search card have no Figma screen: provisional structure (ADR 0010).
 - Source type and access values are provisional (ADR 0010): to confirm with the team.
-- macOS: run the stack and the tests after T11 and T08b (verified on Windows only).
+- macOS: run the stack and the tests after T11, T08b and T13 (verified on Windows only).
 - Frontend: apart from sign-in and Settings (sources, products, search), pages show sample data; guide texts (T27), real case form fields and criteria are TODO(info-mancante).
-- Exact Azure OpenAI deployment name and region (TODO(info-mancante)), needed before T13.
+- Exact Azure OpenAI deployment name and region, and credentials (TODO(info-mancante)): not verified against Azure.
+- **Before T15** (first model call, `llm_screening`; T14 calls no model): run `python -m agent.check_azure` and confirm that structured output works with gpt-6-luna; if it does
+  not, plan B (Chat Completions) stays isolated in the adapter (`backend/agent/azure.py`, ADR 0012).
+- From T15, before real articles reach the model (plan 12): data processing agreement, and a deployment in an EU region or Data
+  Zone, **to be confirmed by whoever creates the deployment**.
+- T15: time limits of the tasks that call a model, the first being `llm_screening` (one call can take 16 minutes in the
+  worst case, ADR 0012).
+- T15: AI model parameters in `app_settings` (plan 7.1) are not built yet.
+- T15: `temperature` and `reasoning_effort` are not sent (model defaults apply): to decide (ADR 0012).
 - Exclusion criteria and priority rules still undefined (TODO(info-mancante)).
 - Windows: stack and backend tests re-run on 2026-12-05 (after T05 to T11, all passed). Text extraction with real
   documents and the OCR memory measurement were not repeated.

@@ -7,4 +7,6 @@
 !migrations/**
 !app/
 !app/**
+!agent/
+!agent/**
 **/__pycache__

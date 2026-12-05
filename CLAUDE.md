@@ -12,18 +12,20 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-05:** T01–T11 done except T12 (deferred); T08b done, the pilot source stays inactive until its
+**State on 2026-12-05:** T01–T11 and T13 done except T12 (deferred); T13 **not verified against Azure**; T08b done, the pilot source stays inactive until its
 terms of use are confirmed. Works today: stack, database with append-only audit, demo sign-in, scheduled/manual search
 (the job is an empty placeholder), generic `ojs` scraper adapter (used by the first pilot source, ADR 0011), PDF/HTML
-text extraction (started by hand), Settings for sources, products and search frequency; the other pages show
-**sample data**. No agent, LLM, screening, deduplication or case extraction yet (`backend/agent/` is empty).
-**Next:** T13 (LLM providers; needs the Azure OpenAI details), then T14. **Deferred:** T12 (more pilot sources).
+text extraction (started by hand), LLM and embedding providers with versioned prompts (tested with a simulated service
+only, ADR 0012), Settings for sources, products and search frequency; the other pages show
+**sample data**. No agent graph, screening, deduplication or case extraction yet: nothing calls a model apart from the
+manual check `python -m agent.check_azure`.
+**Next:** T14; run that check, with the Azure details in `infra/.env`, before T15. **Deferred:** T12 (more pilot sources).
 
 | Missing information | Needed before |
 |---|---|
 | Confirmation of the pilot source terms of use (ADR 0011) | Activating the source (T14 on real data) |
 | Other pilot sources (plan §1 asks for 3–5) | T12 |
-| Azure OpenAI deployment name, region, credentials | T13 |
+| Azure OpenAI deployment name, region, credentials, then a successful `check_azure` | T15 |
 | Screening exclusion criteria | T15 |
 | Case form fields, priority rules | T16 |
 | Confirmation of status `excluded_duplicate` | T23 |
@@ -34,6 +36,7 @@ text extraction (started by hand), Settings for sources, products and search fre
 - The team may write in Italian: answer in their language. Everything in the repo stays in English.
 - Propose a plan and **wait for an explicit OK** before starting a ticket or making a choice the plan does not cover.
 - Keep documentation current in the same PR: `docs/PROGRESS.md`, ADRs, the `CLAUDE.md` files, `infra/README.md`.
+  Always write down in the corresponding files **what was done and why**, later corrections included.
 - Smallest complete change: reuse before adding, no unrequested features, a small test for non-trivial logic. A
   deliberate limit gets a `shortcut: <limit>, <when to upgrade>` comment. Never cut validation at trust boundaries,
   data-loss handling, security or accessibility.

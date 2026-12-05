@@ -18,5 +18,8 @@
 - Article text comes from `app/extraction.py` (`storage/extracted/<id>.json`, blocks with page and position,
   ADR 0008).
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.
+- Models are used only through `agent/providers.py` (adapter in `agent/azure.py`). Outputs subclass `LLMOutput`;
+  prompts are loaded by exact version (`agent/prompt_registry.py`): a released prompt gets a new `v<N>.md`, not an edit.
+  A failed call means "not judged", never "no case" (ADR 0012). Tests use `tests/fakes.py`.
 - Settings from environment (`.env`); no secrets or absolute paths in code.
 - `uv add <pkg>` for deps (commit `uv.lock`); `uv run ruff check . && uv run ruff format . && uv run pytest`.
