@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, HttpUrl
 from scraper import fetch
 from scraper.adapters import ADAPTERS, SourceAdapter
 from scraper.adapters.base import ArticleMetadata, ParseError, Toc
-from scraper.storage import save_markdown, save_original
+from scraper.storage import save_original
 
 app = FastAPI(title="Literature Monitoring scraper")
 
@@ -54,6 +54,7 @@ class DownloadResponse(BaseModel):
     path: str
     sha256: str
     size: int
+    already_saved: bool = False
     markdown: str | None = None
 
 
@@ -94,9 +95,14 @@ async def download(body: DownloadRequest) -> DownloadResponse:
         url, html, markdown = await fetch.render(url, body.host)
         data = html.encode()
     root = Path(os.environ.get("STORAGE_PATH", "storage"))
-    path, digest = save_original(root, body.source, body.year, body.article_id, body.kind, data)
-    if markdown is not None:
-        save_markdown(root / path, markdown)
-    return DownloadResponse(
-        consulted_url=url, path=path, sha256=digest, size=len(data), markdown=markdown
+    stored = save_original(
+        root,
+        body.source,
+        body.year,
+        body.article_id,
+        body.kind,
+        data,
+        str(body.url),  # as asked, not as redirected
+        markdown,
     )
+    return DownloadResponse(consulted_url=url, **stored._asdict())

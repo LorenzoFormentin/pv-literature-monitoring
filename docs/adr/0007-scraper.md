@@ -18,6 +18,11 @@
   `LiteratureMonitoring/0.1 (DEV prototype)`.
 - **Originals** go to `storage/raw/<source>/<year>/<article_id>.(pdf|html)` and are never overwritten with
   different content.
+- **Provenance (T14, 2026-12-05):** `<article_id>.<kind>.url` next to the original holds the requested URL. A later
+  download from the same URL answers `already_saved` with the stored file and hash, whatever the new bytes are; different
+  content from another URL, or a file of unknown origin, is 409. Why: web pages change at every load (CSRF token, ADR
+  0011), and accepting any existing file could give an article the document of another, e.g. after a database reset that
+  keeps the storage. The worker uses `storage/raw/source-<id>/`.
 - **No database access:** responses say what was consulted; the worker writes the audit events (T14).
 - **`ojs` adapter:** generic for Open Journal Systems (`citation_*` meta tags), written to exercise the interface.
   It is not a confirmed pilot source and no journal URL is configured.
