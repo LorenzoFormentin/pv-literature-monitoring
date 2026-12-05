@@ -12,18 +12,20 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-05:** T01–T11 done except T12 (deferred); T08b done, the pilot source stays inactive until its
+**State on 2026-12-05:** T01–T11 and T13 done except T12 (deferred); T13 **not verified against Azure**; T08b done, the pilot source stays inactive until its
 terms of use are confirmed. Works today: stack, database with append-only audit, demo sign-in, scheduled/manual search
 (the job is an empty placeholder), generic `ojs` scraper adapter (used by the first pilot source, ADR 0011), PDF/HTML
-text extraction (started by hand), Settings for sources, products and search frequency; the other pages show
-**sample data**. No agent, LLM, screening, deduplication or case extraction yet (`backend/agent/` is empty).
-**Next:** T13 (LLM providers; needs the Azure OpenAI details), then T14. **Deferred:** T12 (more pilot sources).
+text extraction (started by hand), LLM and embedding providers with versioned prompts (tested with a simulated service
+only, ADR 0012), Settings for sources, products and search frequency; the other pages show
+**sample data**. No agent graph, screening, deduplication or case extraction yet: nothing calls a model apart from the
+manual check `python -m agent.check_azure`.
+**Next:** run that check once the Azure details are in `infra/.env`, then T14. **Deferred:** T12 (more pilot sources).
 
 | Missing information | Needed before |
 |---|---|
 | Confirmation of the pilot source terms of use (ADR 0011) | Activating the source (T14 on real data) |
 | Other pilot sources (plan §1 asks for 3–5) | T12 |
-| Azure OpenAI deployment name, region, credentials | T13 |
+| Azure OpenAI deployment name, region, credentials, then a successful `check_azure` | T14 |
 | Screening exclusion criteria | T15 |
 | Case form fields, priority rules | T16 |
 | Confirmation of status `excluded_duplicate` | T23 |

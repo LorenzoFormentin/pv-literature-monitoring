@@ -135,6 +135,21 @@ curl -b /tmp/lm.cookies http://localhost:8000/search-runs/1
 
 After changing backend code rebuild both services: `docker compose -f infra/docker-compose.yml up -d --wait --build`.
 
+## Azure OpenAI
+
+Optional until T14: without it the stack runs and a model call fails with `not_configured`. Fill the `AZURE_OPENAI_*`
+variables of `infra/.env` (see `.env.example`; endpoint, key and deployment names are never committed), then recreate
+the services and run the check:
+
+```sh
+docker compose -f infra/docker-compose.yml up -d --wait
+docker compose -f infra/docker-compose.yml run --rm --no-deps worker python -m agent.check_azure
+```
+
+It makes one LLM call and one embeddings call on invented text (more if a request has to be retried), prints no
+endpoint, key or deployment name, and exits with 1 on failure. Never put article text or patient data in it. Run it by
+hand only: it costs money and is not part of CI (ADR 0012).
+
 ## Text extraction
 
 For an article already in the database with its original under `storage/raw/` (nothing creates them automatically
