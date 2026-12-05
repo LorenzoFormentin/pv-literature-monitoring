@@ -37,7 +37,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - Scraper: only the first page of an OJS archive is read; change it if the search window goes back further.
 - Settings: source dialog, monitored products and search card have no Figma screen: provisional structure (ADR 0010).
 - Source type and access values are provisional (ADR 0010): to confirm with the team.
-- macOS: run the stack and the tests after T11 (verified on Windows only).
+- macOS: run the stack and the tests after T11 and T08b (verified on Windows only).
 - Frontend: apart from sign-in and Settings (sources, products, search), pages show sample data; guide texts (T27), real case form fields and criteria are TODO(info-mancante).
 - Exact Azure OpenAI deployment name and region (TODO(info-mancante)), needed before T13.
 - Exclusion criteria and priority rules still undefined (TODO(info-mancante)).
