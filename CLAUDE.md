@@ -36,6 +36,7 @@ manual check `python -m agent.check_azure`.
 - The team may write in Italian: answer in their language. Everything in the repo stays in English.
 - Propose a plan and **wait for an explicit OK** before starting a ticket or making a choice the plan does not cover.
 - Keep documentation current in the same PR: `docs/PROGRESS.md`, ADRs, the `CLAUDE.md` files, `infra/README.md`.
+  Always write down in the corresponding files **what was done and why**, later corrections included.
 - Smallest complete change: reuse before adding, no unrequested features, a small test for non-trivial logic. A
   deliberate limit gets a `shortcut: <limit>, <when to upgrade>` comment. Never cut validation at trust boundaries,
   data-loss handling, security or accessibility.

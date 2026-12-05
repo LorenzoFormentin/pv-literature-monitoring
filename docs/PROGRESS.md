@@ -45,7 +45,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
   not, plan B (Chat Completions) stays isolated in the adapter (`backend/agent/azure.py`, ADR 0012).
 - From T15, before real articles reach the model (plan 12): data processing agreement, and a deployment in an EU region or Data
   Zone, **to be confirmed by whoever creates the deployment**.
-- T14: time limits of the tasks that call a model (one call can take 16 minutes in the worst case, ADR 0012).
+- T15: time limits of the tasks that call a model, the first being `llm_screening` (one call can take 16 minutes in the
+  worst case, ADR 0012).
 - T15: AI model parameters in `app_settings` (plan 7.1) are not built yet.
 - T15: `temperature` and `reasoning_effort` are not sent (model defaults apply): to decide (ADR 0012).
 - Exclusion criteria and priority rules still undefined (TODO(info-mancante)).

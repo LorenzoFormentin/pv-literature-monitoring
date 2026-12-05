@@ -41,12 +41,12 @@ The timeout is `AZURE_OPENAI_TIMEOUT_SECONDS` (default 120).
 **Worst case with the default:** one `generate` call is 2 answers × (3 requests × 120 s + 2 waits × 60 s) =
 **960 s (16 minutes)**. One embeddings batch is 480 s, times the number of batches. The timeout bounds each step of a
 request (connect, send, each read), not its total duration, so this is not a hard wall-clock limit. The Celery hard
-limit is 1 hour: **T14 must set the time limits of its tasks with these figures in mind**.
+limit is 1 hour: **T15 must set the time limits of its tasks with these figures in mind**.
 
 A failure is `LLMError`, with `outcome`, the call information and `agent_details`. Neither its message nor the logs
 hold what was sent or received, the key or the endpoint.
 
-## Vocabulary of `outcome` for T14
+## Vocabulary of `outcome` for T14 and later
 
 `agent_details.outcome` of an AI call is one of `agent.providers.Outcome`:
 `succeeded`, `not_configured`, `unavailable`, `rejected`, `refused`, `filtered`, `incomplete`, `invalid_output`.
@@ -71,6 +71,18 @@ On Windows 11 (Docker Desktop, WSL2), with a simulated service:
 - Whether `store: false` is enough for data protection has not been assessed.
 - **Before real articles** (plan 12): data processing agreement, and a deployment in an EU region or Data Zone.
   **To be confirmed by whoever creates the deployment.**
+
+## Changes after the first version
+
+**2026-12-05 – the first model call is in T15, not T14.** T14 builds discover, fetch, extract_text and
+keyword_prefilter (plan 6 and 10), and none of them calls a model: the first one is `llm_screening` in T15. Therefore:
+
+- the real check (`python -m agent.check_azure`) and the data protection conditions (plan 12) are needed before T15,
+  not before T14 (`PROGRESS.md`, `CLAUDE.md`, `infra/README.md`);
+- the time limits of the tasks that call a model are a T15 job;
+- the `outcome` vocabulary is for T14 and later: it is defined now so that the graph can be built on it, and is first
+  written by T15;
+- the section "Verified" was added, to record what was measured and what could not be observed.
 
 ## Sources
 
