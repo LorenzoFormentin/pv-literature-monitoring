@@ -7,6 +7,14 @@ const SECTIONS: Record<string, string> = {
   help: "Help",
 };
 
+// Pages that read everything from the API, or flag their own sample parts.
+const REAL_PAGES = ["/settings/sources", "/settings/criteria"];
+
+/** Whether the whole page must be flagged as sample data (ADR 0009). */
+export function showsSampleData(pathname: string): boolean {
+  return !REAL_PAGES.includes(pathname.replace(/\/$/, ""));
+}
+
 /** The page name shown after "Home". */
 export function pageName(pathname: string): string {
   const [section = "", id, step] = pathname.split("/").filter(Boolean);

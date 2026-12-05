@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router";
-import { pageName } from "../../lib/breadcrumbs";
+import { pageName, showsSampleData } from "../../lib/breadcrumbs";
 import { Badge } from "../ui/Badge";
 import { Icon } from "../ui/Icon";
 import { Notifications } from "./Notifications";
@@ -19,7 +19,7 @@ export function TopBar() {
       </nav>
       <div className={styles.actions}>
         {/* Remove when every page reads from the API. */}
-        <Badge tone="warning">Sample data</Badge>
+        {showsSampleData(pathname) && <Badge tone="warning">Sample data</Badge>}
         {/* Keys close the panels when the page changes. */}
         <Notifications key={`n${pathname}`} />
         <UserMenu key={`u${pathname}`} />

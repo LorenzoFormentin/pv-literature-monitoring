@@ -11,6 +11,8 @@
 - Lock a row others reference with `with_for_update(key_share=True)`: a plain `FOR UPDATE` blocks their inserts.
 - Celery has a 1 hour hard limit that records nothing; long tasks set their own soft limit (see `extract_text`).
 - Database tests are skipped without PostgreSQL: run them as in the root `CLAUDE.md`.
+- Settings endpoints are super admin only (`app/settings_common.py`); the scraper is reached through
+  `app/scraper_client.py` (ADR 0010).
 - Celery tasks live in `app/worker.py`; queue them only after the database commit. State is in PostgreSQL, not in
   Celery results.
 - Article text comes from `app/extraction.py` (`storage/extracted/<id>.json`, blocks with page and position,

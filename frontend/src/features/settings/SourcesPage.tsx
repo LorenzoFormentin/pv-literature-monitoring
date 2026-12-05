@@ -1,70 +1,71 @@
-import { Badge } from "../../components/ui/Badge";
-import { PendingButton } from "../../components/ui/Button";
-import { ExternalLink } from "../../components/ui/Cells";
-import { DataTable, type Column } from "../../components/ui/DataTable";
+import { useState } from "react";
+import { api, type SourceInfo } from "../../api/client";
+import { Button } from "../../components/ui/Button";
+import { DataTable } from "../../components/ui/DataTable";
+import { ErrorText } from "../../components/ui/ErrorText";
 import layout from "../../components/ui/Layout.module.css";
 import { Toolbar } from "../../components/ui/Toolbar";
 import { useFilters } from "../../components/useFilters";
-import { SOURCES } from "../../mocks/settings";
+import { useResource } from "../../components/useResource";
+import {
+  ACCESS_TYPE_LABELS,
+  labelOf,
+  lastCheck,
+  SOURCE_TYPE_LABELS,
+} from "../../lib/settings";
+import { sourceColumns } from "./sourceColumns";
+import { SourceDialog } from "./SourceDialog";
 
-type Source = (typeof SOURCES)[number];
-
-const COLUMNS: Column<Source>[] = [
-  {
-    header: "Source",
-    sort: (s) => s.name,
-    cell: (s) => <strong>{s.name}</strong>,
-  },
-  { header: "Type", sort: (s) => s.type, cell: (s) => s.type },
-  {
-    header: "Access link",
-    cell: (s) => (
-      <ExternalLink href={`https://${s.link}`}>{s.link}</ExternalLink>
-    ),
-  },
-  {
-    header: "Access",
-    sort: (s) => s.access,
-    cell: (s) => <Badge dot={false}>{s.access}</Badge>,
-  },
-  {
-    header: "Last check",
-    cell: (s) => (
-      <Badge
-        tone={s.ok ? "success" : "danger"}
-      >{`${s.ok ? "OK" : "Failed"} · ${s.day}`}</Badge>
-    ),
-  },
-];
-
+// TODO(info-mancante): no Figma screen for adding or editing a source; provisional structure.
 export function SourcesPage() {
+  const { data, error, reload } = useResource(api.sources);
+  // undefined: closed. null: a new source.
+  const [editing, setEditing] = useState<SourceInfo | null>();
+  const sources = data ?? [];
   const { rows, toolbar } = useFilters(
-    SOURCES,
+    sources,
     "Search sources…",
-    (s) => `${s.name} ${s.link}`,
+    (s) => `${s.name} ${s.url ?? ""}`,
     [
-      { label: "Type", of: (s) => s.type },
-      { label: "Access", of: (s) => s.access },
+      { label: "Type", of: (s) => labelOf(SOURCE_TYPE_LABELS, s.source_type) },
+      {
+        label: "Access",
+        of: (s) => labelOf(ACCESS_TYPE_LABELS, s.access_type),
+      },
+      { label: "Last check", of: (s) => lastCheck(s.last_checked_at) },
     ],
   );
+  const saved = () => {
+    setEditing(undefined);
+    void reload();
+  };
   return (
     <>
       <div className={layout.actions}>
-        <PendingButton variant="primary" icon="plus">
+        <Button variant="primary" icon="plus" onClick={() => setEditing(null)}>
           Add source
-        </PendingButton>
+        </Button>
       </div>
+      <ErrorText>{error}</ErrorText>
       <Toolbar {...toolbar} />
       <DataTable
-        columns={COLUMNS}
+        columns={sourceColumns(setEditing)}
         rows={rows}
-        rowKey={(s) => s.name}
-        summary={`Showing ${rows.length} of ${SOURCES.length} sources`}
+        rowKey={(s) => String(s.id)}
+        empty={data ? "No sources to show." : "Loading…"}
+        summary={`Showing ${rows.length} of ${sources.length} sources`}
       />
       <p className="caption">
-        Each source is checked at every crawler run. Licence terms are recorded
-        per source.
+        Only active sources are searched. A source is never deleted: deactivate
+        it instead. Source checks arrive with a later release.
       </p>
+      {editing !== undefined && (
+        <SourceDialog
+          source={editing}
+          onSaved={saved}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </>
   );
 }

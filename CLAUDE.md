@@ -12,11 +12,11 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-04:** T01–T07 and T09 done; T08 partial; T10 in PR #10. Works today: stack, database with
+**State on 2026-12-05:** T01–T07 and T09–T10 done; T08 partial; T11 in review. Works today: stack, database with
 append-only audit, demo sign-in, scheduled/manual search (the job is an empty placeholder), generic `ojs` scraper
-adapter, PDF/HTML text extraction (started by hand), frontend structure on **sample data**. No agent, LLM,
-screening, deduplication or case extraction yet (`backend/agent/` is empty).
-**Next:** T11 (settings: sources, links, products). **Blocked:** T12 and T14 by T08b (first pilot source).
+adapter, PDF/HTML text extraction (started by hand), Settings for sources, products and search frequency; the other
+pages show **sample data**. No agent, LLM, screening, deduplication or case extraction yet (`backend/agent/` is empty).
+**Next:** T13 (LLM providers; needs the Azure OpenAI details). **Blocked:** T12 and T14 by T08b (first pilot source).
 
 | Missing information | Needed before |
 |---|---|
@@ -61,7 +61,8 @@ frontend (React) → backend (FastAPI) → worker (same image, Celery + beat on 
 ### Full backend tests
 
 Without a database the integration tests are **skipped**, so a plain `uv run pytest` can pass while they would fail.
-This runs everything on a throwaway database (repo root; on Windows from WSL; the stack may stay up):
+This runs everything on a throwaway database (repo root; the stack may stay up). On Windows use WSL, or Git Bash
+after `export MSYS_NO_PATHCONV=1` with `$(pwd -W)` in place of `$PWD`:
 
 ```sh
 export POSTGRES_PORT=55432
