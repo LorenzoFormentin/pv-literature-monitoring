@@ -24,7 +24,8 @@ class _Page(HTMLParser):
         if tag == "a" and values.get("href"):
             self.links.append(values["href"])
         elif tag == "meta" and values.get("name") and (values.get("content") or "").strip():
-            self.meta.setdefault(values["name"].lower(), []).append(values["content"].strip())
+            content = " ".join(values["content"].split())  # sites leave double spaces
+            self.meta.setdefault(values["name"].lower(), []).append(content)
 
 
 def _date(value: str | None) -> date | None:

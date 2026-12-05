@@ -30,6 +30,15 @@ def test_article_metadata() -> None:
     assert article.pdf_url == f"{BASE}/article/download/101/55"
 
 
+def test_repeated_spaces_are_removed_from_metadata() -> None:
+    html = (
+        '<meta name="citation_title" content="  A  spaced&#10; title ">'
+        '<meta name="citation_author" content="Ada&nbsp;  Example">'
+    )
+    article = ADAPTERS["ojs"].parse_article(html, f"{BASE}/article/view/1")
+    assert (article.title, article.authors) == ("A spaced title", ["Ada Example"])
+
+
 def test_a_page_that_is_not_an_article() -> None:
     with pytest.raises(ParseError):
         ADAPTERS["ojs"].parse_article(fixture("ojs_issue.html"), BASE)
