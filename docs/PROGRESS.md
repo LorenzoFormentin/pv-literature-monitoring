@@ -12,7 +12,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T06 Demo sign-in | Done | #6 | Backend only: shared passphrase + role, JWT cookie, audit events; ADR 0005; screen in T10 |
 | T07 Celery worker and beat | Done | #7 | Placeholder search job, scheduled and on demand, one at a time; ADR 0006 |
 | T08 Scraper and first adapter | Done (pilot source in T08b) | #8 | Container, adapter interface and generic `ojs` adapter, tried on an open-access test journal; ADR 0007 |
-| T08b First pilot source adapter | Done, activation waiting for the terms of use | — | AIPO journal with the `ojs` adapter, registered by hand and inactive; download and extraction checked on one article; verified on Windows; ADR 0011 |
+| T08b First pilot source adapter | Done, activation waiting for the terms of use | #12 | AIPO journal with the `ojs` adapter, registered by hand and inactive; download and extraction checked on one article; verified on Windows; ADR 0011 |
 | T09 OCR client and text storage | Done | #9 | Docling behind `OcrClient`, `storage/extracted/<id>.json` with positions, worker job and audit events; PDFs read 5 pages at a time (OCR limit 3g); HTML cleaned; verified on a 187-page report; ADR 0008 |
 | T10 Frontend skeleton, sign-in and navigation | Done | #10 | Every Figma screen as a route with sample data; sign-in and roles work against the API; `frontend` container on 5173; ADR 0009 |
 | T11 Settings: sources, links and products | Done | #11 | API and screens for sources, products, search frequency and manual start; ADR 0010; verified on Windows (stack, tests, browser); not run on macOS |
