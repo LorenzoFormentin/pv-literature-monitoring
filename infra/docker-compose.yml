@@ -53,6 +53,7 @@ services:
       DEMO_PASSPHRASE: ${DEMO_PASSPHRASE:-}
       JWT_SECRET: ${JWT_SECRET:-}
       REDIS_URL: redis://redis:6379/0
+      SCRAPER_URL: http://scraper:8001
     mem_limit: 512m
     depends_on:
       migrate:

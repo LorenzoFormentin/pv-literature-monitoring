@@ -13,11 +13,7 @@ export const NOTIFICATION_PREFERENCES = [
   { label: "Weekly summary", channel: "Email, every Monday", on: false },
 ];
 
-export const CRITERIA = [
-  ["Monitored active substances", "cardioxetan, neurovaline, ostevadronate"],
-  ["Languages", "Italian, English"],
-  ["Crawler schedule", "Daily at 07:00 (CET)"],
-];
+export const CRITERIA = [["Languages", "Italian, English"]];
 
 export const VERSIONS: {
   name: string;
@@ -38,56 +34,4 @@ export const VERSIONS: {
     tone: "success",
   },
   { name: "v1.2", note: "Retired 28 Nov", state: "Retired", tone: "neutral" },
-];
-
-const s = (
-  name: string,
-  type: string,
-  link: string,
-  access: string,
-  ok: boolean,
-  day: string,
-) => ({ name, type, link, access, ok, day });
-
-export const SOURCES = [
-  s(
-    "Journal A",
-    "Journal",
-    "journala.example/archive",
-    "Subscription",
-    true,
-    "30 Nov",
-  ),
-  s(
-    "Journal B",
-    "Journal",
-    "journalb.example/issues",
-    "Subscription",
-    false,
-    "30 Nov",
-  ),
-  s(
-    "Congress C proceedings",
-    "Congress proceedings",
-    "congressc.example/abstracts",
-    "Open access",
-    true,
-    "30 Nov",
-  ),
-  s(
-    "Journal D",
-    "Journal",
-    "journald.example/current",
-    "Subscription",
-    true,
-    "30 Nov",
-  ),
-  s(
-    "Regional PV bulletin",
-    "Bulletin",
-    "bulletin.example/pv",
-    "Open access",
-    true,
-    "29 Nov",
-  ),
 ];

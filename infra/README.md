@@ -100,6 +100,13 @@ curl -i -c /tmp/lm.cookies -H 'Content-Type: application/json' \
 curl -b /tmp/lm.cookies http://localhost:8000/auth/me
 ```
 
+## Settings
+
+Sources, monitored products and the search frequency are managed by a super admin at
+http://localhost:5173/settings (ADR 0010). The backend asks the scraper which adapters exist (`SCRAPER_URL`, set in
+the compose file). Sources cannot be deleted and every change stays in the audit trail: try things out on a
+throwaway project (`docker compose -p lm-ui ...`, then `down -v`), not on your DEV data.
+
 ## Searches
 
 The worker runs searches queued on Redis (for now an empty placeholder job). A scheduled one starts when the interval

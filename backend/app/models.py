@@ -42,6 +42,13 @@ def pk() -> Mapped[int]:
 
 class Source(Base):
     __tablename__ = "sources"
+    __table_args__ = (
+        Index(
+            "uq_sources_name_normalized",
+            text(r"lower(btrim(regexp_replace(name, '\s+', ' ', 'g')))"),
+            unique=True,
+        ),
+    )
 
     id: Mapped[int] = pk()
     name: Mapped[str] = mapped_column(unique=True)
@@ -56,6 +63,13 @@ class Source(Base):
 
 class Product(Base):
     __tablename__ = "products"
+    __table_args__ = (
+        Index(
+            "uq_products_active_ingredient_normalized",
+            text(r"lower(btrim(regexp_replace(active_ingredient, '\s+', ' ', 'g')))"),
+            unique=True,
+        ),
+    )
 
     id: Mapped[int] = pk()
     active_ingredient: Mapped[str] = mapped_column(unique=True)
