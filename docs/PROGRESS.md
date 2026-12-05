@@ -41,9 +41,9 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - macOS: run the stack and the tests after T11, T08b and T13 (verified on Windows only).
 - Frontend: apart from sign-in and Settings (sources, products, search), pages show sample data; guide texts (T27), real case form fields and criteria are TODO(info-mancante).
 - Exact Azure OpenAI deployment name and region, and credentials (TODO(info-mancante)): not verified against Azure.
-- **Before T14:** run `python -m agent.check_azure` and confirm that structured output works with gpt-6-luna; if it does
+- **Before T15** (first model call, `llm_screening`; T14 calls no model): run `python -m agent.check_azure` and confirm that structured output works with gpt-6-luna; if it does
   not, plan B (Chat Completions) stays isolated in the adapter (`backend/agent/azure.py`, ADR 0012).
-- Before real articles reach the model (plan 12): data processing agreement, and a deployment in an EU region or Data
+- From T15, before real articles reach the model (plan 12): data processing agreement, and a deployment in an EU region or Data
   Zone, **to be confirmed by whoever creates the deployment**.
 - T14: time limits of the tasks that call a model (one call can take 16 minutes in the worst case, ADR 0012).
 - T15: AI model parameters in `app_settings` (plan 7.1) are not built yet.

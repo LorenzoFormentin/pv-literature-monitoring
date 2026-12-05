@@ -137,7 +137,7 @@ After changing backend code rebuild both services: `docker compose -f infra/dock
 
 ## Azure OpenAI
 
-Optional until T14: without it the stack runs and a model call fails with `not_configured`. Fill the `AZURE_OPENAI_*`
+Optional until T15: without it the stack runs and a model call fails with `not_configured`. Fill the `AZURE_OPENAI_*`
 variables of `infra/.env` (see `.env.example`; endpoint, key and deployment names are never committed), then recreate
 the services and run the check:
 

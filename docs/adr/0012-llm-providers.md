@@ -54,6 +54,14 @@ hold what was sent or received, the key or the endpoint.
 Everything but `succeeded` means **the article has not been judged**. `filtered` or `refused` in particular must never
 be read as "no case": medical text can trigger a content filter. The error has to be visible (plan 6.1).
 
+## Verified
+
+On Windows 11 (Docker Desktop, WSL2), with a simulated service:
+
+- 138 backend tests on a throwaway database.
+- Memory **at rest**: worker 191 MiB and backend 82 MiB of 512 MiB. Not measured with real calls.
+- Token counts have not been seen in the worker logs: nothing calls a model inside the worker yet.
+
 ## Not verified
 
 - Nothing was run against Azure: no deployment or credentials yet.

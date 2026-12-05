@@ -19,13 +19,13 @@ text extraction (started by hand), LLM and embedding providers with versioned pr
 only, ADR 0012), Settings for sources, products and search frequency; the other pages show
 **sample data**. No agent graph, screening, deduplication or case extraction yet: nothing calls a model apart from the
 manual check `python -m agent.check_azure`.
-**Next:** run that check once the Azure details are in `infra/.env`, then T14. **Deferred:** T12 (more pilot sources).
+**Next:** T14; run that check, with the Azure details in `infra/.env`, before T15. **Deferred:** T12 (more pilot sources).
 
 | Missing information | Needed before |
 |---|---|
 | Confirmation of the pilot source terms of use (ADR 0011) | Activating the source (T14 on real data) |
 | Other pilot sources (plan §1 asks for 3–5) | T12 |
-| Azure OpenAI deployment name, region, credentials, then a successful `check_azure` | T14 |
+| Azure OpenAI deployment name, region, credentials, then a successful `check_azure` | T15 |
 | Screening exclusion criteria | T15 |
 | Case form fields, priority rules | T16 |
 | Confirmation of status `excluded_duplicate` | T23 |
