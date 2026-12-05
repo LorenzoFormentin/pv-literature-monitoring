@@ -16,6 +16,7 @@
 | 6 | **Only the first archive page** is read. | It lists 35 issues, 2018 to 2025, far more than 12 months. | Follow `/issue/archive/<n>` in `parse_toc` (see the `shortcut:` comment there). |
 | 7 | Repeated **spaces are collapsed** in OJS metadata. | Clean titles and author names (deduplication already normalizes titles, plan 8.1). | Revert the commit "collapse repeated spaces". |
 | 8 | The source is registered by hand (`infra/README.md`), **inactive**; no seed. | A person confirms the terms of use first. | Activate it in Settings after the confirmation. |
+| 9 | **T12 is deferred** until there are more pilot sources; it does not block T14, which depends on T07, T09 and T13. The plan document is not changed. | Only one pilot source is known. | Start T12 when other sources are given. |
 
 **Terms of use: not confirmed.** The article pages declare CC BY-NC-ND 4.0 and the site says open access. Nobody has
 yet confirmed that this allows our use.

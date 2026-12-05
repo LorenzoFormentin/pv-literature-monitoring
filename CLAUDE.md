@@ -12,12 +12,12 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-05:** T01–T11 done; T08b done, the pilot source
+**State on 2026-12-05:** T01–T11 done except T12 (deferred); T08b done, the pilot source
 stays inactive until its terms of use are confirmed. Works today: stack, database with
 append-only audit, demo sign-in, scheduled/manual search (the job is an empty placeholder), generic `ojs` scraper
 adapter (used by the first pilot source, ADR 0011), PDF/HTML text extraction (started by hand), Settings for sources, products and search frequency; the other
 pages show **sample data**. No agent, LLM, screening, deduplication or case extraction yet (`backend/agent/` is empty).
-**Next:** T13 (LLM providers; needs the Azure OpenAI details), then T14.
+**Next:** T13 (LLM providers; needs the Azure OpenAI details), then T14. **Deferred:** T12 (more pilot sources).
 
 | Missing information | Needed before |
 |---|---|
