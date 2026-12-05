@@ -28,7 +28,7 @@ undo it: a second graph per source, with its own thread naming.
 | 7 | Soft limits: `search.run` 50 minutes, `article.process` 6 hours. No transaction stays open during network or OCR work. | Large scans (ADR 0008). | Constants in `app/worker.py`; measure on a real source. |
 | 8 | A run is **stale after 7 hours without a new audit event** (before: 1 hour after its start). | One article may keep the OCR busy for 6 hours. | `STALE_AFTER` in `app/search_runs.py`. |
 | 9 | At worker start every open run is closed with outcome **`interrupted`**, including one queued and not yet picked up. Interrupted and failed runs do not count for the schedule. | With a single worker nothing can still be working on them; only real hangs wait 7 hours. | `close_interrupted_runs`. |
-| 10 | Without monitored products the run **fails immediately and no source is contacted**. | Every article would be discarded. | `start_search`. See "Limits". |
+| 10 | Without monitored products a search started by hand **fails immediately and no source is contacted**; a **scheduled one is not created**: a log warning, no audit event. | Every article would be discarded. A failed scheduled run is retried every hour, so creating it would add two permanent audit events each time (decided in review of PR #15). | `start_search`, `check_schedule`. |
 | 11 | Window: `app_settings.search_window_months`, default 12, no screen. Date used: `publication_date`; if only the year is known, 31 December **for the comparison only** (never stored); no date: included. | A missed case costs more than noise; no invented dates (ADR 0011). | `agent/discover.py`. |
 | 12 | Issues are read in the order of the page, **stopping after two in a row with nothing inside the window**. Only the first archive page is read. | Supplements and issues out of order. | `ISSUES_OUTSIDE_BEFORE_STOPPING` (`shortcut:` comment). |
 | 13 | Articles outside the window are only counted, not registered. | They are not part of the monitoring. | Their metadata is read again at every search. |
@@ -48,13 +48,13 @@ consulted sources without a judgement, earlier searches included).
 
 ## Limits
 
-- **First search in 2027 or later:** from 1 January 2027 a 12-month window excludes articles that carry only the year
-  2025. The pilot source does this for articles that went online in July 2026 (ADR 0011): they would never be
-  registered. Run the first real search before then, or decide another date for that source.
+- **Deadline: first real search by 31 December 2026.** From 1 January 2027 a 12-month window excludes articles that
+  carry only the year 2025. The pilot source does this for articles that went online in July 2026 (ADR 0011): they
+  would never be registered. If the date cannot be met, decide before the first search another date for that source or
+  a longer window.
 - **Discarded articles are not judged again** when products are added. To decide before real use.
-- **Scheduled searches without products** fail at every hourly check, adding two permanent audit events each time,
-  once the interval since the last successful scheduled search has passed. Open point: skip the scheduled search while
-  there are no products, or leave it visible.
+- With no monitored products, scheduled searches stop **without any trace in the application**: only the worker log
+  says why (decision 10).
 - A permanently broken article is retried at every search, with no cap.
 - An unexpected error outside the handled ones (database, disk) leaves no article event; the article counts as
   `not_judged`.

@@ -32,13 +32,15 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - **Before T15, first real search** (T14 never ran on a real source): only after the written confirmation of the pilot
   terms of use and with the monitored products. First check: download the pilot PDF twice and compare the SHA-256; a
   PDF whose bytes change keeps the first copy ("already saved", ADR 0007).
-- **First search in 2027:** from 1 January 2027 the 12-month window excludes articles carrying only the year 2025, as
-  the pilot source does for articles that went online in July 2026: they would never be registered (ADR 0013).
+- **Deadline: first real search by 31 December 2026.** From 1 January 2027 the 12-month window excludes articles
+  carrying only the year 2025, as the pilot source does for articles that went online in July 2026: they would never be
+  registered (ADR 0013).
 - **Reassess discarded articles when the products change: decide before real use.** Each judgement records a hash of
   the product list used (ADR 0013).
 - `discover` runs outside the graph: deviation from plan §6, node 1; the plan is not changed (ADR 0013).
-- Scheduled searches with no monitored products fail at every hourly check, adding permanent audit events: skip them or
-  leave them visible, to decide (ADR 0013). The DEV database has no products today.
+- With no monitored products no scheduled search is created (log warning, no audit event; before, it would have failed
+  every hour and filled the audit trail). A search started by hand still fails with the reason (ADR 0013). The DEV
+  database has no products today.
 - T14 limits: no retry cap for broken articles, checkpoints never deleted, plurals and derived adjectives not matched
   by the pre-filter (ADR 0013).
 - T14 and T15: the declared article language is unreliable, do not decide anything from it (ADR 0011).

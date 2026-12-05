@@ -5,7 +5,7 @@ import logging
 
 from celery import Celery
 from celery.signals import worker_init, worker_ready
-from sqlalchemy import NullPool, create_engine
+from sqlalchemy import NullPool, create_engine, select
 from sqlalchemy.orm import Session
 
 from agent.deps import Deps
@@ -14,6 +14,7 @@ from agent.search import finish_search, start_search
 from app.config import BrokerSettings, Settings
 from app.db import get_session
 from app.extraction import extract_article
+from app.models import Product
 from app.ocr import DoclingClient
 from app.scraper_client import ScraperClient
 from app.search_runs import (
@@ -139,7 +140,11 @@ def check_schedule() -> None:
     with get_session() as db:
         expire_stale_runs(db)
         run_id = None
-        if scheduled_run_due(db):
+        due = scheduled_run_due(db)
+        if due and db.scalar(select(Product.id).limit(1)) is None:
+            # No run and no audit event: it would fail, and be tried again every hour (ADR 0013).
+            logger.warning("Scheduled search not started: no monitored products are configured")
+        elif due:
             try:
                 run_id = create_run(db, "scheduled", None).id
             except RunAlreadyActive:

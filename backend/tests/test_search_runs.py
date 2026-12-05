@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, delete, select, text, update
+from sqlalchemy import Engine, delete, func, select, text, update
 from sqlalchemy.orm import Session
 
 from app import auth, search_run_routes, search_runs, worker
@@ -153,6 +153,27 @@ def test_scheduled_search_follows_the_configured_interval(db: Session, queued: l
     db.get(AppSetting, FREQUENCY_KEY).value = "daily"
     with pytest.raises(ValueError):
         scheduled_run_due(db)
+
+
+def test_no_scheduled_search_without_monitored_products(
+    db: Session, queued: list[int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db.execute(delete(Product))
+    db.commit()
+    warnings: list[str] = []
+    monkeypatch.setattr(worker.logger, "warning", warnings.append)
+    before = db.scalar(select(func.count()).select_from(AuditEvent))
+
+    worker.check_schedule()
+
+    assert queued == []
+    assert db.scalar(select(func.count()).select_from(AuditEvent)) == before
+    assert warnings == ["Scheduled search not started: no monitored products are configured"]
+
+    db.add(Product(active_ingredient="examplamine", brand_names=[], synonyms=[]))
+    db.commit()
+    worker.check_schedule()  # still due: nothing was counted as done
+    assert len(queued) == 1
 
 
 def test_a_locked_run_can_still_be_referenced(engines: tuple[Engine, Engine]) -> None:

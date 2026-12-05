@@ -126,12 +126,12 @@ The link must keep the `www.` host: the scraper only visits the host of the conf
 ## Searches
 
 The worker runs searches queued on Redis (ADR 0013): it reads the active sources, registers the new articles of the
-last `app_settings.search_window_months` months (default 12), then for each article downloads it, extracts the text and
-keeps it if a monitored product is named. No model is called. Without products a search fails at once. A scheduled
-one starts when the interval in `app_settings.search_frequency_days` (default 7) has passed, checked at worker start
-and every hour. Restarting the worker closes an open search as `interrupted`. **Activate a real source only after its
-terms of use are confirmed** (ADR 0011). A super admin can start a search by hand, with the cookie from the sign-in
-above:
+last `app_settings.search_window_months` months (default 12), then for each article downloads it, extracts the text
+and keeps it if a monitored product is named. No model is called. Without products a search started by hand fails at
+once and no scheduled one is created (warning in the worker log). A scheduled one starts when the interval in
+`app_settings.search_frequency_days` (default 7) has passed, checked at worker start and every hour. Restarting the
+worker closes an open search as `interrupted`. **Activate a real source only after its terms of use are confirmed**
+(ADR 0011). A super admin can start a search by hand, with the cookie from the sign-in above:
 
 ```sh
 curl -b /tmp/lm.cookies -X POST http://localhost:8000/search-runs
