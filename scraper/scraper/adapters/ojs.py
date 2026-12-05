@@ -41,6 +41,8 @@ class OjsAdapter(SourceAdapter):
     name = "ojs"
 
     def parse_toc(self, html: str, url: str) -> Toc:
+        # shortcut: only the first page of the archive is read (/issue/archive/<n> is not followed),
+        # change it when the search window goes back further than the issues on that page.
         host = urlsplit(url).hostname
         links = [urljoin(url, link).split("#")[0] for link in _Page(html).links]
         links = [link for link in dict.fromkeys(links) if urlsplit(link).hostname == host]
