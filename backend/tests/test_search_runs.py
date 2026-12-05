@@ -9,10 +9,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, delete, select, text, update
 from sqlalchemy.orm import Session
 
-from app import auth, search_run_routes, worker
+from app import auth, search_run_routes, search_runs, worker
 from app.audit import Event, record_event
 from app.main import app
-from app.models import AppSetting, AuditEvent, SearchRun
+from app.models import AppSetting, AuditEvent, Product, SearchRun, Source
 from app.search_runs import FREQUENCY_KEY, open_run, scheduled_run_due
 
 PASSPHRASE = "test-passphrase"
@@ -35,6 +35,9 @@ def db(engines: tuple[Engine, Engine], monkeypatch: pytest.MonkeyPatch) -> Itera
         with rolled_back_session() as session:
             session.execute(update(SearchRun).values(finished_at=datetime.now(UTC)))
             session.execute(update(SearchRun).values(trigger="manual"))
+            # A search with a product and no source: nothing is contacted (test_agent_search).
+            session.execute(update(Source).values(active=False))
+            session.add(Product(active_ingredient="examplamine", brand_names=[], synonyms=[]))
             session.commit()
             yield session
         transaction.rollback()
@@ -44,6 +47,7 @@ def db(engines: tuple[Engine, Engine], monkeypatch: pytest.MonkeyPatch) -> Itera
 def queued(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     jobs: list[int] = []
     monkeypatch.setattr(worker.run_search, "delay", jobs.append)
+    monkeypatch.setattr(worker.finish, "delay", worker.finish)
     return jobs
 
 
@@ -95,10 +99,10 @@ def test_failing_job_closes_the_run(
 ) -> None:
     run_id = client("superadmin").post("/search-runs").json()["id"]
 
-    def broken(run: SearchRun) -> dict[str, int]:
+    def broken(*_: object) -> None:
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(worker, "search", broken)
+    monkeypatch.setattr(worker, "start_search", broken)
     with pytest.raises(RuntimeError):
         worker.run_search(run_id)
     assert events(db, run_id)[-1] == ("search_run.completed", "system", "Job failed: RuntimeError")
@@ -114,17 +118,17 @@ def test_unreachable_queue_closes_the_run(db: Session, monkeypatch: pytest.Monke
     assert admin.post("/search-runs").status_code == 503  # not 409: nothing was left open
 
 
-def test_stale_run_is_closed_and_replaced(db: Session, queued: list[int]) -> None:
+def test_stale_run_is_closed_and_replaced(
+    db: Session, queued: list[int], monkeypatch: pytest.MonkeyPatch
+) -> None:
     admin = client("superadmin")
     first = admin.post("/search-runs").json()["id"]
-    db.execute(
-        update(SearchRun)
-        .where(SearchRun.id == first)
-        .values(started_at=datetime.now(UTC) - timedelta(hours=2))
-    )
-    db.commit()
+    # Event times are set by the database, so the limit moves instead of the clock.
+    monkeypatch.setattr(search_runs, "STALE_AFTER", timedelta(seconds=-60))
     assert admin.post("/search-runs").status_code == 202
-    assert events(db, first)[-1] == ("search_run.completed", "system", "No result within one hour")
+    action, actor, reason = events(db, first)[-1]
+    assert (action, actor) == ("search_run.completed", "system")
+    assert reason.startswith("No progress for")
 
 
 def test_scheduled_search_follows_the_configured_interval(db: Session, queued: list[int]) -> None:

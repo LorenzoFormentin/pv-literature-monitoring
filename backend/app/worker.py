@@ -1,16 +1,24 @@
 """Celery worker and beat (same image as the backend). The state of a run lives in PostgreSQL,
 so there is no result backend."""
 
-from celery import Celery
-from celery.signals import worker_ready
+import logging
 
+from celery import Celery
+from celery.signals import worker_init, worker_ready
+from sqlalchemy import NullPool, create_engine
+from sqlalchemy.orm import Session
+
+from agent.deps import Deps
+from agent.graph import process_article
+from agent.search import finish_search, start_search
 from app.config import BrokerSettings, Settings
 from app.db import get_session
 from app.extraction import extract_article
-from app.models import SearchRun
 from app.ocr import DoclingClient
+from app.scraper_client import ScraperClient
 from app.search_runs import (
     RunAlreadyActive,
+    close_interrupted_runs,
     close_run,
     create_run,
     expire_stale_runs,
@@ -18,17 +26,27 @@ from app.search_runs import (
     scheduled_run_due,
 )
 
+logger = logging.getLogger(__name__)
+
 SCHEDULE_CHECK_SECONDS = 3600
 # A long scan outlasts the one hour of the other tasks. The soft limit raises inside the task, so
 # the failure is recorded; the hard limit kills the process and records nothing.
-# shortcut: fixed limits, measure long scans and revisit when extraction runs by itself (T14).
+# shortcut: fixed limits, no long scan measured on a real source yet; revisit after the first one.
 EXTRACTION_SOFT_LIMIT_SECONDS = 6 * 3600
+# Discovery asks one page at a time, 2 seconds apart: below the hour of the hard limit.
+SEARCH_SOFT_LIMIT_SECONDS = 3000
+# A task reserved behind a long one is not acknowledged yet: Redis must not hand it out again.
+VISIBILITY_TIMEOUT_SECONDS = 12 * 3600
 
 celery_app = Celery("literature_monitoring")
 celery_app.conf.update(
     broker_url=BrokerSettings().redis_url,
     broker_connection_retry_on_startup=True,
-    broker_transport_options={"socket_connect_timeout": 3},
+    broker_transport_options={
+        "socket_connect_timeout": 3,
+        "visibility_timeout": VISIBILITY_TIMEOUT_SECONDS,
+    },
+    worker_prefetch_multiplier=1,
     task_publish_retry_policy={"max_retries": 1},
     task_ignore_result=True,
     task_time_limit=3600,
@@ -42,25 +60,48 @@ celery_app.conf.update(
 )
 
 
-def search(run: SearchRun) -> dict[str, int]:
-    """Placeholder job: no source is consulted yet. T14 plugs the agent graph in here."""
-    return {"sources": 0, "articles": 0}
+def _deps() -> Deps:
+    settings = Settings()
+    return Deps(
+        get_session,
+        ScraperClient(settings.scraper_url),
+        DoclingClient(settings.ocr_url),
+        settings.storage_path,
+    )
 
 
-@celery_app.task(name="search.run")
+@celery_app.task(
+    name="search.run",
+    soft_time_limit=SEARCH_SOFT_LIMIT_SECONDS,
+    time_limit=SEARCH_SOFT_LIMIT_SECONDS + 300,
+)
 def run_search(run_id: int) -> None:
-    with get_session() as db:
-        run = open_run(db, run_id)
-        if run is None:
-            return  # already closed, e.g. expired before the job was picked up
-        try:
-            counts = search(run)
-        except Exception as error:
-            db.rollback()
-            _fail(run_id, f"Job failed: {type(error).__name__}")
-            raise
-        close_run(db, run, "succeeded", counts)
-        db.commit()
+    """Discover, then one task per article and a last one that closes the run. The queue is first
+    in, first out and the worker runs one task at a time, so the last one runs last (ADR 0013)."""
+    try:
+        articles = start_search(_deps(), run_id)
+        if articles is None:
+            return
+        for article_id, pdf_url in articles:
+            process.delay(article_id, run_id, pdf_url)
+        finish.delay(run_id)
+    except Exception as error:
+        _fail(run_id, f"Job failed: {type(error).__name__}")
+        raise
+
+
+@celery_app.task(
+    name="article.process",
+    soft_time_limit=EXTRACTION_SOFT_LIMIT_SECONDS,
+    time_limit=EXTRACTION_SOFT_LIMIT_SECONDS + 300,
+)
+def process(article_id: int, search_run_id: int, pdf_url: str | None = None) -> None:
+    process_article(_deps(), article_id, search_run_id, pdf_url)
+
+
+@celery_app.task(name="search.finish")
+def finish(run_id: int) -> None:
+    finish_search(_deps(), run_id)
 
 
 def _fail(run_id: int, reason: str) -> None:
@@ -112,3 +153,19 @@ def check_schedule() -> None:
 def _check_at_startup(**_: object) -> None:
     # Developer machines are often up for less than one interval.
     check_schedule.delay()
+
+
+@worker_init.connect
+def _close_interrupted_at_startup(**_: object) -> None:
+    """Before any task is taken. Its own connection: the cached engine must not cross the fork."""
+    engine = create_engine(
+        Settings().database_url, poolclass=NullPool, connect_args={"connect_timeout": 3}
+    )
+    try:
+        with Session(engine) as db:
+            close_interrupted_runs(db)
+            db.commit()
+    except Exception as error:  # the worker still starts; the stale rule closes them later
+        logger.error("Could not close interrupted searches: %s", type(error).__name__)
+    finally:
+        engine.dispose()

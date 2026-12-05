@@ -1,0 +1,93 @@
+"""A search run around the per-article graph: discover first, close when every article is done."""
+
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from agent.deps import Deps
+from agent.discover import discover_source, window_start
+from agent.graph import FINAL_STATUSES, monitored_products
+from app.models import Article, AuditEvent, SearchRun, Source
+from app.scraper_client import SourceRef
+from app.search_runs import close_run, open_run
+
+
+def active_sources(db: Session) -> list[SourceRef]:
+    rows = db.scalars(
+        select(Source)
+        .where(Source.active, Source.url.is_not(None), Source.adapter.is_not(None))
+        .order_by(Source.id)
+    )
+    return [SourceRef(id=row.id, url=row.url, adapter=row.adapter) for row in rows]
+
+
+def start_search(deps: Deps, run_id: int) -> list[tuple[int, str | None]] | None:
+    """Discover, then return the articles to process as (id, PDF URL or None if not known): the new
+    ones and those an earlier search left unfinished. None: there is nothing to continue."""
+    with deps.session() as db:
+        run = db.get(SearchRun, run_id)
+        if run is None or run.finished_at is not None:
+            return None  # already closed, e.g. expired before the job was picked up
+    has_products = bool(monitored_products(deps))
+    with deps.session() as db:
+        if not (run := open_run(db, run_id)):
+            return None
+        if not has_products:
+            # Without products every article would be discarded: no source is contacted.
+            close_run(db, run, "failed", reason="No monitored products are configured")
+            db.commit()
+            return None
+        sources = active_sources(db)
+        run.source_ids = [source.id for source in sources]
+        trigger = run.trigger
+        start = window_start(db, datetime.now(UTC).date())
+        db.commit()  # the run stays open, but nothing stays locked while the search works
+
+    new: dict[int, str] = {}
+    for source in sources:
+        new |= discover_source(deps, source, run_id, trigger, start)
+
+    with deps.session() as db:
+        pending = db.scalars(
+            select(Article.id)
+            .where(Article.source_id.in_([source.id for source in sources]))
+            .where(Article.status.not_in(FINAL_STATUSES))
+            .order_by(Article.id)
+        ).all()
+    return [(article_id, new.get(article_id)) for article_id in pending]
+
+
+def finish_search(deps: Deps, run_id: int) -> None:
+    """Close the run with its counts. Queued after the last article of the run."""
+    with deps.session() as db:
+        if not (run := open_run(db, run_id)):
+            return
+        events = (
+            select(func.count()).select_from(AuditEvent).where(AuditEvent.search_run_id == run_id)
+        )
+
+        def count(action: str, *conditions) -> int:
+            return db.scalar(events.where(AuditEvent.action == action, *conditions))
+
+        counts = {
+            "sources": len(run.source_ids),
+            "sources_failed": count(
+                "source.consulted", AuditEvent.new_value["outcome"].astext == "failed"
+            ),
+            "new_articles": count("article.discovered"),
+            "selected": count("article.selected"),
+            "discarded": count("article.discarded"),
+            # Failed or never reached: they hold no judgement and the next search takes them again.
+            "not_judged": db.scalar(
+                select(func.count())
+                .select_from(Article)
+                .where(Article.source_id.in_(run.source_ids))
+                .where(Article.status.not_in(FINAL_STATUSES))
+            ),
+        }
+        if counts["sources"] and counts["sources_failed"] == counts["sources"]:
+            close_run(db, run, "failed", counts, reason="No source could be consulted")
+        else:
+            close_run(db, run, "succeeded", counts)
+        db.commit()
