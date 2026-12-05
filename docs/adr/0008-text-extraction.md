@@ -66,6 +66,7 @@ Web pages: on the ARS publication page the Markdown went from 12.5k to 7.2k char
 - A paragraph that crosses a range of 5 pages is split into two blocks.
 - Scans longer than 45 pages have not been run to the end under 3g.
 - Lists of related items inside `main` survive the cleaning; a pilot source adapter can narrow the content (T08b).
+  Update 2026-12-05: T08b added no narrowing; on the pilot source the PDF is the primary text (ADR 0011).
 
 - Not tested on real Italian scans (noise, skew, columns).
 - A new extraction replaces the file; keep versions once case fields point to its passages (T16).
