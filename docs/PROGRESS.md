@@ -31,6 +31,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
   went online in July 2026 (ADR 0011).
 - T14, same page twice: HTML originals change at every load and give 409; compare the Markdown hash or treat the 409
   as "already saved" (ADR 0011).
+- T14, first check: download the pilot PDF twice and compare the SHA-256; if the bytes differ, handle it like the 409
+  of the HTML (ADR 0011).
 - T14 and T15: the declared article language is unreliable, do not decide anything from it (ADR 0011).
 - Scraper: only the first page of an OJS archive is read; change it if the search window goes back further.
 - Settings: source dialog, monitored products and search card have no Figma screen: provisional structure (ADR 0010).
