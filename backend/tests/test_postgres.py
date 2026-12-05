@@ -76,8 +76,13 @@ def test_health_with_application_role(engines: tuple[Engine, Engine]) -> None:
 
 
 def test_models_match_migrations(engines: tuple[Engine, Engine]) -> None:
+    def ours(name: str | None, kind: str, parents: dict) -> bool:
+        # The checkpointer's tables (migration 0007) belong to the library and have no model.
+        return not (kind == "table" and name and name.startswith("checkpoint"))
+
     with engines[0].connect() as connection:
-        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+        context = MigrationContext.configure(connection, opts={"include_name": ours})
+        assert compare_metadata(context, Base.metadata) == []
 
 
 def test_application_role_cannot_change_the_schema(session: Session) -> None:
