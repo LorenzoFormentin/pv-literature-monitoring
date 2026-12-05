@@ -82,7 +82,8 @@ docker compose -f infra/docker-compose.yml exec backend python -c "from tempfile
 migrations); `POSTGRES_APP_*` is the application role (backend, worker): not superuser, no DDL, DML on tables
 the owner creates, except `audit_events`, where it can only SELECT and INSERT; triggers block UPDATE, DELETE and
 TRUNCATE for the owner too (ADR 0003).
-Changing the passwords in `.env` after the first start has no effect: run `reset.sh`.
+Changing the passwords in `.env` after the first start has no effect: run `reset.sh`. After a reset, empty
+`storage/raw/` and `storage/extracted/` too: article ids start again and old files would block new downloads (ADR 0013).
 
 The PostgreSQL integration test uses a DEV/test database. From `backend/`, run
 `uv run pytest` with `DB_NAME`, `DB_USER`, `DB_PASSWORD` set for the app connection
@@ -124,9 +125,13 @@ The link must keep the `www.` host: the scraper only visits the host of the conf
 
 ## Searches
 
-The worker runs searches queued on Redis (for now an empty placeholder job). A scheduled one starts when the interval
-in `app_settings.search_frequency_days` (default 7) has passed, checked at worker start and every hour. A super admin
-can start one by hand, with the cookie from the sign-in above:
+The worker runs searches queued on Redis (ADR 0013): it reads the active sources, registers the new articles of the
+last `app_settings.search_window_months` months (default 12), then for each article downloads it, extracts the text
+and keeps it if a monitored product is named. No model is called. Without products a search started by hand fails at
+once and no scheduled one is created (warning in the worker log). A scheduled one starts when the interval in
+`app_settings.search_frequency_days` (default 7) has passed, checked at worker start and every hour. Restarting the
+worker closes an open search as `interrupted`. **Activate a real source only after its terms of use are confirmed**
+(ADR 0011). A super admin can start a search by hand, with the cookie from the sign-in above:
 
 ```sh
 curl -b /tmp/lm.cookies -X POST http://localhost:8000/search-runs
@@ -152,8 +157,7 @@ hand only: it costs money and is not part of CI (ADR 0012).
 
 ## Text extraction
 
-For an article already in the database with its original under `storage/raw/` (nothing creates them automatically
-until T14):
+A search does this by itself. By hand, for an article already in the database with its original under `storage/raw/`:
 
 ```sh
 docker compose -f infra/docker-compose.yml exec worker \

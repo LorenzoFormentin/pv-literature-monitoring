@@ -111,6 +111,7 @@ services:
       STORAGE_PATH: /storage
       REDIS_URL: redis://redis:6379/0
       OCR_URL: http://ocr:5001
+      SCRAPER_URL: http://scraper:8001
       AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
       AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
       AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-}

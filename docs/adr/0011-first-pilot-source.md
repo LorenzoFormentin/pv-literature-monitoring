@@ -114,3 +114,8 @@ On Windows 11 (Docker Desktop, WSL2) the extraction took about 15 s for the PDF 
 - No golden set yet; one OJS source does not show how other platforms behave.
 - Scraper memory was not measured on this source (ADR 0007 has the figures on the test journal), and nothing was run on
   macOS.
+
+## After T14
+
+How T14 chose the date, the document to download and what to do with a changed page: ADR 0013 and ADR 0007. T14 made
+no request to this source.

@@ -87,13 +87,35 @@ def test_size_limit(site: dict[str, httpx.Response], monkeypatch: pytest.MonkeyP
 
 
 def test_original_is_stored_once_and_never_overwritten(tmp_path: Path) -> None:
-    path, digest = save_original(tmp_path, "s", 2026, 7, "pdf", PDF)
-    assert path == "raw/s/2026/7.pdf" and (tmp_path / path).read_bytes() == PDF
-    assert save_original(tmp_path, "s", 2026, 7, "pdf", PDF) == (path, digest)
-    with pytest.raises(fetch.FetchError, match="different content"):
-        save_original(tmp_path, "s", 2026, 7, "pdf", PDF + b"x")
+    url = f"{SOURCE}/article/download/7/1"
+    first = save_original(tmp_path, "s", 2026, 7, "pdf", PDF, url)
+    assert first.path == "raw/s/2026/7.pdf" and not first.already_saved
+    assert (tmp_path / first.path).read_bytes() == PDF
+    # Same URL, changed bytes: the stored original is kept and reported.
+    again = save_original(tmp_path, "s", 2026, 7, "pdf", PDF + b"x", url)
+    assert again == first._replace(already_saved=True)
+    assert (tmp_path / first.path).read_bytes() == PDF
+    # Another URL under the same id is another document.
+    with pytest.raises(fetch.FetchError, match="different content") as error:
+        save_original(tmp_path, "s", 2026, 7, "pdf", PDF + b"x", url + "0")
+    assert error.value.status == 409
     with pytest.raises(fetch.FetchError, match="not a PDF"):
-        save_original(tmp_path, "s", 2026, 8, "pdf", b"<html>")
+        save_original(tmp_path, "s", 2026, 8, "pdf", b"<html>", url)
+
+
+def test_an_html_page_saved_again_keeps_its_first_text(tmp_path: Path) -> None:
+    url = f"{SOURCE}/article/view/1"
+    first = save_original(tmp_path, "s", 2026, 9, "html", b"<p>a</p>", url, "a")
+    again = save_original(tmp_path, "s", 2026, 9, "html", b"<p>b</p>", url, "b")
+    assert (again.markdown, again.sha256) == ("a", first.sha256)
+    assert (tmp_path / "raw/s/2026/9.md").read_text(encoding="utf-8") == "a"
+
+
+def test_a_file_of_unknown_origin_is_not_taken_over(tmp_path: Path) -> None:
+    (tmp_path / "raw/s/2026").mkdir(parents=True)
+    (tmp_path / "raw/s/2026/7.pdf").write_bytes(PDF)
+    with pytest.raises(fetch.FetchError, match="different content"):
+        save_original(tmp_path, "s", 2026, 7, "pdf", PDF + b"x", f"{SOURCE}/x")
 
 
 def test_interrupted_markdown_write_keeps_the_previous_text(

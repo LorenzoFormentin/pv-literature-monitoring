@@ -18,6 +18,11 @@
 - **Stale runs:** a run still open after one hour is closed as failed at the next check or start request.
 - **Audit:** `search_run.started` (operator or system) and `search_run.completed` (system).
 
+## Replaced in T14 (ADR 0013)
+
+The placeholder job, the one hour stale rule and the long transaction below are gone; a run can also end as
+`interrupted`, which like `failed` does not count for the schedule.
+
 ## Limits
 
 - The job is a placeholder that consults no source; T14 replaces it. It keeps the run row locked and its

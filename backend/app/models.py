@@ -114,6 +114,7 @@ class Journal(Base):
 
 class Article(Base):
     __tablename__ = "articles"
+    __table_args__ = (Index("uq_articles_source_url", "source_id", "url", unique=True),)
 
     id: Mapped[int] = pk()
     source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), index=True)

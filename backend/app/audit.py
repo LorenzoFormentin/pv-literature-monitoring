@@ -27,6 +27,7 @@ class Action(StrEnum):
     SESSION_SIGNED_OUT = "session.signed_out"
     ARTICLE_DISCOVERED = "article.discovered"
     ARTICLE_FETCHED = "article.fetched"
+    ARTICLE_FETCH_FAILED = "article.fetch_failed"
     ARTICLE_TEXT_EXTRACTED = "article.text_extracted"
     ARTICLE_TEXT_EXTRACTION_FAILED = "article.text_extraction_failed"
     ARTICLE_SELECTED = "article.selected"
@@ -71,6 +72,7 @@ RULES: dict[Action, Rule] = {
     # Found in a table of contents, not yet registered: entity_id is the article URL.
     Action.ARTICLE_DISCOVERED: Rule(required=("search_run_id", "new_value")),
     Action.ARTICLE_FETCHED: Rule("article", ("new_value",)),
+    Action.ARTICLE_FETCH_FAILED: Rule("article", ("reason",)),
     Action.ARTICLE_TEXT_EXTRACTED: Rule("article", ("new_value",)),
     Action.ARTICLE_TEXT_EXTRACTION_FAILED: Rule("article", ("reason",)),
     Action.ARTICLE_SELECTED: Rule("article", ("new_value", "reason")),

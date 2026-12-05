@@ -9,12 +9,15 @@
 - Every state-changing endpoint and every agent node writes an audit event with `app.audit.record_event`, then
   commits both together. New actions go into the `Action` enum and `RULES`.
 - Lock a row others reference with `with_for_update(key_share=True)`: a plain `FOR UPDATE` blocks their inserts.
-- Celery has a 1 hour hard limit that records nothing; long tasks set their own soft limit (see `extract_text`).
+- Celery has a 1 hour hard limit that records nothing; long tasks set their own soft limit (see `process`).
 - Database tests are skipped without PostgreSQL: run them as in the root `CLAUDE.md`.
 - Settings endpoints are super admin only (`app/settings_common.py`); the scraper is reached through
   `app/scraper_client.py` (ADR 0010).
 - Celery tasks live in `app/worker.py`; queue them only after the database commit. State is in PostgreSQL, not in
   Celery results.
+- A search = `agent/search.py` (discover, closing) + `agent/graph.py` (per-article nodes); tasks in `app/worker.py`
+  (ADR 0013). Graph state holds ids and flags only, never article text. Import LangGraph only after the `agent`
+  package (it turns tracing off). A checkpointer upgrade with new library migrations needs an Alembic migration.
 - Article text comes from `app/extraction.py` (`storage/extracted/<id>.json`, blocks with page and position,
   ADR 0008).
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.

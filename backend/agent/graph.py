@@ -1,0 +1,217 @@
+"""The per-article graph (plan 6, nodes 2, 3 and 5): fetch -> extract_text -> keyword_prefilter.
+
+One thread per article (thread id = article id), checkpointed in PostgreSQL. The state holds only
+ids and flags: documents and text stay in the storage and the database. Every node can run again:
+what is already done is not repeated. No node calls a model (the first one is llm_screening, T15).
+"""
+
+import hashlib
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import TypedDict
+
+import psycopg
+from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.graph import END, START, StateGraph
+from psycopg.rows import dict_row
+from sqlalchemy import select
+
+from agent.deps import Deps
+from agent.prefilter import ProductTerms, find_products, products_hash
+from app.audit import AgentDetails, Event, record_event
+from app.config import Settings
+from app.extraction import ExtractedArticle, extract_article
+from app.models import Article, Product, SearchRun, Source
+from app.scraper_client import ScraperError, SourceRef
+
+FINAL_STATUSES = ("selected", "discarded")
+
+
+class ArticleState(TypedDict):
+    article_id: int
+    search_run_id: int
+    pdf_url: str | None  # "": the article has no PDF; None: not known, read it again
+    stop: bool  # a step failed: the article is not judged and is tried again later
+
+
+def monitored_products(deps: Deps) -> list[ProductTerms]:
+    with deps.session() as db:
+        return [
+            ProductTerms(p.id, (p.active_ingredient, *p.brand_names, *p.synonyms))
+            for p in db.scalars(select(Product).order_by(Product.id))
+        ]
+
+
+def _fetch(deps: Deps, state: ArticleState) -> dict:
+    started = time.monotonic()
+    article_id, run_id = state["article_id"], state["search_run_id"]
+    # No transaction stays open while the scraper works.
+    with deps.session() as db:
+        article = db.get_one(Article, article_id)
+        if article.storage_path and (deps.storage_path / article.storage_path).is_file():
+            return {"stop": False}
+        source = db.get_one(Source, article.source_id)
+        ref = SourceRef(id=source.id, url=source.url or "", adapter=source.adapter or "")
+        url = article.url or ""
+        year = min(max(article.publication_year or article.discovered_at.year, 1900), 2100)
+
+    def duration() -> int:
+        return int((time.monotonic() - started) * 1000)
+
+    try:
+        pdf_url = state["pdf_url"]
+        if pdf_url is None:
+            pdf_url = deps.scraper.article(ref, url).pdf_url or ""
+        # PDF first: only it gives pages and positions (ADR 0011).
+        kind = "pdf" if pdf_url else "html"
+        folder = f"source-{ref.id}"  # source names are not unique or path safe (ADR 0007)
+        download = deps.scraper.download(ref, pdf_url or url, folder, year, article_id, kind)
+        # The year of the folder may differ when an earlier attempt computed another one.
+        parts = download.path.split("/")
+        if parts[:2] != ["raw", folder] or parts[-1] != f"{article_id}.{kind}" or len(parts) != 4:
+            raise ScraperError("Unexpected storage path from the scraper")
+    except ScraperError as error:
+        with deps.session() as db:
+            db.get_one(Article, article_id).status = "fetch_failed"
+            record_event(
+                db,
+                Event(
+                    actor_type="agent",
+                    action="article.fetch_failed",
+                    article_id=article_id,
+                    search_run_id=run_id,
+                    reason=str(error),
+                    agent_details=AgentDetails(duration_ms=duration(), outcome="failed"),
+                ),
+            )
+            db.commit()
+        return {"stop": True}
+
+    with deps.session() as db:
+        article = db.get_one(Article, article_id)
+        article.storage_path, article.sha256 = download.path, download.sha256
+        article.status = "fetched"
+        record_event(
+            db,
+            Event(
+                actor_type="agent",
+                action="article.fetched",
+                article_id=article_id,
+                search_run_id=run_id,
+                new_value={
+                    "path": download.path,
+                    "url": download.consulted_url,
+                    "size": download.size,
+                    "already_saved": download.already_saved,
+                },
+                agent_details=AgentDetails(
+                    output_hash=download.sha256, duration_ms=duration(), outcome="succeeded"
+                ),
+            ),
+        )
+        db.commit()
+    return {"stop": False}
+
+
+def _extract_text(deps: Deps, state: ArticleState) -> dict:
+    article_id = state["article_id"]
+    with deps.session() as db:
+        status = db.get_one(Article, article_id).status
+    if status == "text_extracted" and _extracted(deps, article_id).is_file():
+        return {"stop": False}
+    with deps.session() as db:
+        try:
+            extract_article(db, article_id, deps.storage_path, deps.ocr, state["search_run_id"])
+        except Exception:
+            db.rollback()
+            # extract_article records its failures; anything it could not record goes up.
+            if db.get_one(Article, article_id).status != "text_extraction_failed":
+                raise
+            return {"stop": True}
+    return {"stop": False}
+
+
+def _extracted(deps: Deps, article_id: int):
+    return deps.storage_path / "extracted" / f"{article_id}.json"
+
+
+def _keyword_prefilter(deps: Deps, state: ArticleState) -> dict:
+    started = time.monotonic()
+    article_id = state["article_id"]
+    products = monitored_products(deps)
+    if not products:  # deleted while the search ran: judge nothing, discard nothing
+        return {"stop": True}
+    data = _extracted(deps, article_id).read_bytes()
+    text = ExtractedArticle.model_validate_json(data)
+    with deps.session() as db:
+        article = db.get_one(Article, article_id)
+        matches = find_products(
+            "\n".join([article.title, *(block.text for block in text.blocks)]), products
+        )
+        article.status = "selected" if matches else "discarded"
+        terms = ", ".join(sorted({str(match["term"]) for match in matches}))
+        record_event(
+            db,
+            Event(
+                actor_type="agent",
+                action=f"article.{article.status}",
+                article_id=article_id,
+                search_run_id=state["search_run_id"],
+                new_value={"matches": matches, "products_hash": products_hash(products)},
+                reason=f"Monitored products named: {terms}"
+                if matches
+                else "No monitored product, brand name or synonym is named",
+                agent_details=AgentDetails(
+                    input_hash=hashlib.sha256(data).hexdigest(),
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    outcome="succeeded",
+                ),
+            ),
+        )
+        db.commit()
+    return {"stop": False}
+
+
+def build_graph(deps: Deps) -> StateGraph:
+    graph = StateGraph(ArticleState)
+    graph.add_node("fetch", lambda state: _fetch(deps, state))
+    graph.add_node("extract_text", lambda state: _extract_text(deps, state))
+    graph.add_node("keyword_prefilter", lambda state: _keyword_prefilter(deps, state))
+    graph.add_edge(START, "fetch")
+    for node, following in (("fetch", "extract_text"), ("extract_text", "keyword_prefilter")):
+        graph.add_conditional_edges(
+            node,
+            lambda state, following=following: END if state["stop"] else following,
+            [following, END],
+        )
+    graph.add_edge("keyword_prefilter", END)
+    return graph
+
+
+@contextmanager
+def checkpointer() -> Iterator[PostgresSaver]:
+    """On its own connection, with the application role. The tables come from migration 0007."""
+    url = Settings().database_url.set(drivername="postgresql")
+    with psycopg.connect(
+        url.render_as_string(hide_password=False),
+        autocommit=True,
+        prepare_threshold=0,
+        row_factory=dict_row,
+    ) as connection:
+        yield PostgresSaver(connection)
+
+
+def process_article(deps: Deps, article_id: int, run_id: int, pdf_url: str | None) -> None:
+    with deps.session() as db:
+        run = db.get(SearchRun, run_id)
+        article = db.get(Article, article_id)
+        if run is None or run.finished_at is not None:
+            return  # closed as failed or interrupted: the next search takes the article again
+        if article is None or article.status in FINAL_STATUSES:
+            return
+    state = ArticleState(article_id=article_id, search_run_id=run_id, pdf_url=pdf_url, stop=False)
+    with checkpointer() as saver:
+        build_graph(deps).compile(checkpointer=saver).invoke(
+            state, {"configurable": {"thread_id": str(article_id)}}
+        )

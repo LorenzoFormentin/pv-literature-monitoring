@@ -24,6 +24,10 @@ which sources it consulted and why, which articles it selected or discarded and 
   The column is plain text: adding an action needs no migration.
 - `agent_details` (JSON): model, prompt version, input and output hash, duration, outcome.
 
+## Added later
+
+- T14: `article.fetch_failed` (reason required), so a failed download leaves a trace (ADR 0013).
+
 ## Limits
 
 - Events are emitted by the tickets that implement the actions (T06 onwards); nothing writes any yet.

@@ -70,4 +70,4 @@ Web pages: on the ARS publication page the Markdown went from 12.5k to 7.2k char
 
 - Not tested on real Italian scans (noise, skew, columns).
 - A new extraction replaces the file; keep versions once case fields point to its passages (T16).
-- Nothing calls the job automatically yet (T14).
+- Nothing calls the job automatically yet (T14). Since T14 the search calls it for every article (ADR 0013).

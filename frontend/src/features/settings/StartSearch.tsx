@@ -16,8 +16,8 @@ export function StartSearch() {
   return (
     <>
       <p className="caption">
-        The search job is still a placeholder: it does not consult any source
-        yet.
+        A search reads the active sources and keeps the new articles that name a
+        monitored product. It needs at least one product.
       </p>
       <ErrorText>{error}</ErrorText>
       <div className={layout.actions}>
