@@ -8,7 +8,7 @@
 
 | # | Decision | Why | To change or undo it |
 |---|---|---|---|
-| 1 | Pilot source 1 is **Rassegna di Patologia dell'Apparato Respiratorio** (AIPO), `https://www.aiporassegna.it/issue/archive`. It is the only one for now. | Chosen by the team. | Register another source in Settings; add an adapter only if it needs one. Sources cannot be deleted, only left inactive. |
+| 1 | Pilot source 1 is **Rassegna di Patologia dell'Apparato Respiratorio** (AIPO), `https://www.aiporassegna.it/issue/archive`. It is the only one for now. | Of the sources evaluated, AIPO is the only one with a declared licence (CC BY-NC-ND 4.0), a permissive `robots.txt` (only `/cache/`) and a platform already covered by the `ojs` adapter. | Register another source in Settings; add an adapter only if it needs one. Sources cannot be deleted, only left inactive. |
 | 2 | It uses the **`ojs` adapter**; there is no `aipo` adapter. | No difference found on its pages that needs one. | Add `scraper/adapters/aipo.py` extending `OjsAdapter`, register it in `ADAPTERS`, change the source's adapter in Settings. |
 | 3 | **Language** is stored as the site declares it: no filter, no new column. It is **unreliable** (`it` on an article written in English): **T14 and T15 must not use it to decide anything.** | The model is multilingual and Docling supports Italian (plan 4.1). | Detect the language from the extracted text, in a later ticket. |
 | 4 | **PDF is the primary source of the text** for T14; the HTML page is the fallback. The pipeline is unchanged. | The plan (6, 9.2) needs page and position, and HTML has no pages (ADR 0008). | T14 chooses which `kind` to download. |
@@ -20,6 +20,28 @@
 
 **Terms of use: not confirmed.** The article pages declare CC BY-NC-ND 4.0 and the site says open access. Nobody has
 yet confirmed that this allows our use.
+
+## Candidates considered (preliminary)
+
+Dated 2026-12-05. This comes from a **cursory check** and must be verified again when T12 restarts.
+
+- **ARS Toscana**, `https://www.ars.toscana.it/pubblicazioni-ns/documenti.html`
+  - Joomla; list paged with `?start=N` (20 entries per page); each entry leads to a PDF.
+  - Technical reports (for example "Rapporto sui farmaci in Toscana"), not articles with cases.
+  - "Tutti i diritti riservati" (all rights reserved). The legal notes ("Note legali") forbid reproduction unless
+    expressly permitted and allow only personal non-profit use; they say nothing about scraping.
+  - `robots.txt` has two `User-agent: *` groups.
+  - **Excluded from T12** until there is a written authorization and a decision on relevance. The current source type
+    values have no "report" type.
+- **Zadig** (Focus Farmacovigilanza)
+  - Link given: `https://www.pharmaco-vigilance.eu` (English edition, partial translation). The Italian edition,
+    `https://www.farmacovigilanza.eu`, is preferred for the Italian affiliate and to avoid duplicates.
+  - Drupal 7, HTML only, no PDF.
+  - Section `/news`: summaries of studies, `?page=N`, about 112 pages; full text of about 450 words read without
+    signing in. The case reports (`/elenco-case`) stop at 2024.
+  - The DOI in the text is the one of the summarized study, not of the item.
+  - "© Zadig", no licence and no terms of use: a **written authorization is needed before activating it**.
+  - `robots.txt` of the English host: crawl delay 10 s. The one of the Italian host was not checked.
 
 ## What was observed (2026-12-05)
 
