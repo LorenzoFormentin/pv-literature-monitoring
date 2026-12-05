@@ -12,15 +12,17 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-05:** T01–T07 and T09–T10 done; T08 partial; T11 in review (PR #11). Works today: stack, database with
+**State on 2026-12-05:** T01–T11 done; T08b done, the pilot source
+stays inactive until its terms of use are confirmed. Works today: stack, database with
 append-only audit, demo sign-in, scheduled/manual search (the job is an empty placeholder), generic `ojs` scraper
-adapter, PDF/HTML text extraction (started by hand), Settings for sources, products and search frequency; the other
+adapter (used by the first pilot source, ADR 0011), PDF/HTML text extraction (started by hand), Settings for sources, products and search frequency; the other
 pages show **sample data**. No agent, LLM, screening, deduplication or case extraction yet (`backend/agent/` is empty).
-**Next:** T13 (LLM providers; needs the Azure OpenAI details). **Blocked:** T12 and T14 by T08b (first pilot source).
+**Next:** T13 (LLM providers; needs the Azure OpenAI details), then T14.
 
 | Missing information | Needed before |
 |---|---|
-| Pilot source: archive URL, terms of use, article language (T08b) | T12, T14 |
+| Confirmation of the pilot source terms of use (ADR 0011) | Activating the source (T14 on real data) |
+| Other pilot sources (plan §1 asks for 3–5) | T12 |
 | Azure OpenAI deployment name, region, credentials | T13 |
 | Screening exclusion criteria | T15 |
 | Case form fields, priority rules | T16 |

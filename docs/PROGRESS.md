@@ -12,21 +12,26 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T06 Demo sign-in | Done | #6 | Backend only: shared passphrase + role, JWT cookie, audit events; ADR 0005; screen in T10 |
 | T07 Celery worker and beat | Done | #7 | Placeholder search job, scheduled and on demand, one at a time; ADR 0006 |
 | T08 Scraper and first adapter | Partial (see T08b) | #8 | Container, adapter interface and generic `ojs` adapter, tried on an open-access test journal; **pilot source adapter still missing**; ADR 0007 |
-| T08b First pilot source adapter | **Open: waiting for the source** | — | Before T12 and T14 |
+| T08b First pilot source adapter | Done, activation waiting for the terms of use | — | AIPO journal with the `ojs` adapter, registered by hand and inactive; download and extraction checked on one article; verified on Windows; ADR 0011 |
 | T09 OCR client and text storage | Done | #9 | Docling behind `OcrClient`, `storage/extracted/<id>.json` with positions, worker job and audit events; PDFs read 5 pages at a time (OCR limit 3g); HTML cleaned; verified on a 187-page report; ADR 0008 |
 | T10 Frontend skeleton, sign-in and navigation | Done | #10 | Every Figma screen as a route with sample data; sign-in and roles work against the API; `frontend` container on 5173; ADR 0009 |
-| T11 Settings: sources, links and products | In review | #11 | API and screens for sources, products, search frequency and manual start; ADR 0010; verified on Windows (stack, tests, browser); not run on macOS |
-
-## Reminder: pilot source (T08b)
-
-**Needed before T12 and T14** (plan §10). Missing: archive URL, terms of use, article language
-(TODO(info-mancante)).
+| T11 Settings: sources, links and products | Done | #11 | API and screens for sources, products, search frequency and manual start; ADR 0010; verified on Windows (stack, tests, browser); not run on macOS |
 
 ## Open points
 
 - Tables with rotated or merged headers lose their column structure in the extracted text; handle before T16.
 - Scans longer than 45 pages not run to the end under the 3g OCR limit.
-- Related-item lists inside a page's main element survive the HTML cleaning; narrow per source (T08b).
+- Related-item lists inside a page's main element survive the HTML cleaning; on the pilot source the cookie banner,
+  menus and counters stay too, in very large blocks (ADR 0011). PDF is the primary text there.
+- Pilot source: **a person must confirm the terms of use** before it is activated (pages declare CC BY-NC-ND 4.0).
+- Only one pilot source (plan §1 asks for 3–5): pipeline and golden set are tested on a single OJS source with HTML
+  and PDF.
+- T14, dates: the 12-month window must choose the date to use; the pilot gives only a year (2025) while the articles
+  went online in July 2026 (ADR 0011).
+- T14, same page twice: HTML originals change at every load and give 409; compare the Markdown hash or treat the 409
+  as "already saved" (ADR 0011).
+- T14 and T15: the declared article language is unreliable, do not decide anything from it (ADR 0011).
+- Scraper: only the first page of an OJS archive is read; change it if the search window goes back further.
 - Settings: source dialog, monitored products and search card have no Figma screen: provisional structure (ADR 0010).
 - Source type and access values are provisional (ADR 0010): to confirm with the team.
 - macOS: run the stack and the tests after T11 (verified on Windows only).

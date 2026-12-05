@@ -107,6 +107,21 @@ http://localhost:5173/settings (ADR 0010). The backend asks the scraper which ad
 the compose file). Sources cannot be deleted and every change stays in the audit trail: try things out on a
 throwaway project (`docker compose -p lm-ui ...`, then `down -v`), not on your DEV data.
 
+### Pilot source (T08b, ADR 0011)
+
+There is no seed: on each machine add it by hand in Settings → Sources.
+
+| Field | Value |
+|---|---|
+| Name | `Rassegna di Patologia dell'Apparato Respiratorio` |
+| Access link | `https://www.aiporassegna.it/issue/archive` (the site redirects it to `/issue/archivio`) |
+| Type | `journal` |
+| Access | `open_access` |
+| Adapter | `ojs` |
+| Active | **leave it off** until a person has confirmed the terms of use |
+
+The link must keep the `www.` host: the scraper only visits the host of the configured link.
+
 ## Searches
 
 The worker runs searches queued on Redis (for now an empty placeholder job). A scheduled one starts when the interval
