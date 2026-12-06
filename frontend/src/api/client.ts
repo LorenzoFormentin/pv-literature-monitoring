@@ -11,6 +11,10 @@ export type ProductInfo = Schemas["ProductInfo"];
 export type ProductInput = Schemas["ProductInput"];
 export type SearchSettings = Schemas["SearchSettings"];
 export type RunInfo = Schemas["RunInfo"];
+export type JournalPage = Schemas["JournalPage"];
+export type ArticlePage = Schemas["ArticlePage"];
+export type EventPage = Schemas["EventPage"];
+export type StatusCounts = Schemas["StatusCounts"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -88,4 +92,13 @@ export const api = {
   saveSearchSettings: (body: SearchSettings) =>
     send<SearchSettings>("PUT", "/settings/search", body),
   startSearch: () => send<RunInfo>("POST", "/search-runs"),
+
+  // The query strings are built by lib/caseList.ts from allowed values only.
+  caseJournals: (query: string) =>
+    get<JournalPage>(`/cases/by-journal?${query}`),
+  caseArticles: (query: string) =>
+    get<ArticlePage>(`/cases/by-article?${query}`),
+  caseEvents: (query: string) => get<EventPage>(`/cases?${query}`),
+  caseStatusCounts: (query: string) =>
+    get<StatusCounts>(`/cases/status-counts?${query}`),
 };

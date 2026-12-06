@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { casePath, groupCases, isOpen, type CaseRecord } from "./cases";
+import { casePath, isOpen, type CaseRecord } from "./cases";
 
 const record = (
   id: string,
@@ -20,22 +20,6 @@ const records = [
   record("2", "B", "2026-11-25", "to_be_reviewed"),
   record("3", "A", "2026-11-30", "in_progress"),
 ];
-
-describe("groupCases", () => {
-  it("counts per status and puts the newest day zero first", () => {
-    const [a, b] = groupCases(records, (r) => r.journal.name);
-    expect([a.key, a.latestDayZero, a.records.length]).toEqual([
-      "A",
-      "2026-11-30",
-      2,
-    ]);
-    expect([
-      a.count("approved"),
-      a.count("in_progress"),
-      b.count("approved"),
-    ]).toEqual([1, 1, 0]);
-  });
-});
 
 describe("casePath", () => {
   it("opens the page that fits the record", () => {

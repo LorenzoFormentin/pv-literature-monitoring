@@ -7,6 +7,11 @@ import {
   type CaseStatus,
   type CaseType,
 } from "../../lib/cases";
+import {
+  PRIORITY_LABELS,
+  SERIOUSNESS_LABELS,
+  type EventRow,
+} from "../../lib/caseList";
 import styles from "./cases.module.css";
 
 const STATUS_TONES: Record<CaseStatus, Tone> = {
@@ -52,5 +57,24 @@ export function TypeLabel({ type }: { type: CaseType }) {
       />
       {TYPE_LABELS[type]}
     </span>
+  );
+}
+
+/** The priority and seriousness of a record from the API; empty when the article does not say. */
+export function ListPriority({ value }: { value: EventRow["priority"] }) {
+  if (!value) return <span className="muted">Not stated</span>;
+  return (
+    <Badge tone={value === "high" ? "warning" : "neutral"}>
+      {PRIORITY_LABELS[value]}
+    </Badge>
+  );
+}
+
+export function ListSeriousness({ value }: { value: EventRow["seriousness"] }) {
+  if (!value) return <span className="muted">Not stated</span>;
+  return value === "serious" ? (
+    <Badge tone="danger">{SERIOUSNESS_LABELS.serious}</Badge>
+  ) : (
+    <Badge dot={false}>{SERIOUSNESS_LABELS.non_serious}</Badge>
   );
 }

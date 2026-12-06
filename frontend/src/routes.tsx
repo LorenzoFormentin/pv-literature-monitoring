@@ -8,6 +8,7 @@ import { ApproveDraftPage } from "./features/cases/ApproveDraftPage";
 import { ApprovedPage } from "./features/cases/ApprovedPage";
 import { CaseDetailPage } from "./features/cases/CaseDetailPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
+import { RealCaseGuard } from "./features/cases/RealCaseGuard";
 import { ComparePage } from "./features/duplicates/ComparePage";
 import { DuplicatesPage } from "./features/duplicates/DuplicatesPage";
 import { HelpPage } from "./features/help/HelpPage";
@@ -43,11 +44,39 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, path: "/", element: <DashboardPage /> },
           { path: "adverse-events", element: <AdverseEventsPage /> },
-          { path: "adverse-events/:id", element: <CaseDetailPage /> },
-          { path: "adverse-events/:id/approve", element: <ApproveDraftPage /> },
-          { path: "adverse-events/:id/approved", element: <ApprovedPage /> },
+          {
+            path: "adverse-events/:id",
+            element: (
+              <RealCaseGuard>
+                <CaseDetailPage />
+              </RealCaseGuard>
+            ),
+          },
+          {
+            path: "adverse-events/:id/approve",
+            element: (
+              <RealCaseGuard>
+                <ApproveDraftPage />
+              </RealCaseGuard>
+            ),
+          },
+          {
+            path: "adverse-events/:id/approved",
+            element: (
+              <RealCaseGuard>
+                <ApprovedPage />
+              </RealCaseGuard>
+            ),
+          },
           { path: "duplicates", element: <DuplicatesPage /> },
-          { path: "duplicates/:id", element: <ComparePage /> },
+          {
+            path: "duplicates/:id",
+            element: (
+              <RealCaseGuard>
+                <ComparePage />
+              </RealCaseGuard>
+            ),
+          },
           { path: "activity-log", element: <ActivityLogPage /> },
           settings,
           { path: "help", element: <HelpPage /> },

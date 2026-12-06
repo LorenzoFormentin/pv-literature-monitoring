@@ -1,16 +1,21 @@
 import { Link } from "react-router";
+import { api } from "../../api/client";
 import { Badge, type Tone } from "../../components/ui/Badge";
 import { RowLink, TwoLine } from "../../components/ui/Cells";
 import { DataTable, type Column } from "../../components/ui/DataTable";
-import { Toolbar } from "../../components/ui/Toolbar";
-import { useFilters } from "../../components/useFilters";
-import { groupCases, type CaseRecord, type Group } from "../../lib/cases";
+import {
+  journalName,
+  kindLabel,
+  noJournal,
+  type JournalRow,
+} from "../../lib/caseList";
 import { formatDay } from "../../lib/format";
+import { ListStatus } from "./ListStatus";
+import { ListToolbar } from "./ListToolbar";
+import { useCaseList } from "./useCaseList";
 
-const articlesOf = (g: Group) =>
-  new Set(g.records.map((r) => r.article.title)).size;
-const openJournal = (g: Group) =>
-  `/adverse-events?view=article&journal=${encodeURIComponent(g.key)}`;
+const openJournal = (j: JournalRow) =>
+  `/adverse-events?view=article&journal_id=${j.journal_id ?? noJournal}`;
 const counted = (value: number, tone: Tone) =>
   value ? (
     <Badge tone={tone} dot={false}>
@@ -20,62 +25,68 @@ const counted = (value: number, tone: Tone) =>
     <span className="muted">0</span>
   );
 
-const COLUMNS: Column<Group>[] = [
+const COLUMNS: Column<JournalRow>[] = [
   {
     header: "Journal",
-    sort: (g) => g.key,
-    cell: (g) => (
-      <TwoLine to={openJournal(g)} main={g.key} sub={g.first.journal.kind} />
+    sortKey: "name",
+    cell: (j) => (
+      <TwoLine
+        to={openJournal(j)}
+        main={journalName(j.name)}
+        sub={kindLabel(j.source_type, j.access_type, j.mixed_kinds)}
+      />
     ),
   },
-  { header: "Articles", sort: articlesOf, cell: articlesOf },
+  { header: "Articles", sortKey: "articles", cell: (j) => j.articles },
   {
     header: "Events",
-    sort: (g) => g.records.length,
-    cell: (g) => <Link to={openJournal(g)}>{g.records.length}</Link>,
+    sortKey: "events",
+    cell: (j) => <Link to={openJournal(j)}>{j.events}</Link>,
   },
   {
     header: "To be reviewed",
-    sort: (g) => g.count("to_be_reviewed"),
-    cell: (g) => counted(g.count("to_be_reviewed"), "accent"),
+    sortKey: "to_be_reviewed",
+    cell: (j) => counted(j.statuses.to_be_reviewed, "accent"),
   },
   {
     header: "In progress",
-    sort: (g) => g.count("in_progress"),
-    cell: (g) => counted(g.count("in_progress"), "info"),
+    sortKey: "in_progress",
+    cell: (j) => counted(j.statuses.in_progress, "info"),
   },
   {
     header: "Approved",
-    sort: (g) => g.count("approved"),
-    cell: (g) => g.count("approved"),
+    sortKey: "approved",
+    cell: (j) => j.statuses.approved,
   },
   {
     header: "Latest day zero",
-    sort: (g) => g.latestDayZero,
-    cell: (g) => formatDay(g.latestDayZero),
+    sortKey: "latest_day_zero",
+    cell: (j) => formatDay(j.latest_day_zero),
   },
   {
     header: "",
-    cell: (g) => <RowLink to={openJournal(g)} label={`Open ${g.key}`} />,
+    cell: (j) => (
+      <RowLink to={openJournal(j)} label={`Open ${journalName(j.name)}`} />
+    ),
   },
 ];
 
-export function JournalsView({ records }: { records: CaseRecord[] }) {
-  const groups = groupCases(records, (r) => r.journal.name);
-  const { rows, toolbar } = useFilters(
-    groups,
-    "Search journals…",
-    (g) => g.key,
-  );
+export function JournalsView() {
+  const { data, error, server } = useCaseList("journal", api.caseJournals);
   return (
     <>
-      <Toolbar {...toolbar} />
-      <DataTable
-        columns={COLUMNS}
-        rows={rows}
-        rowKey={(g) => g.key}
-        summary={`Showing ${rows.length} of ${groups.length} journals`}
-      />
+      <ListToolbar placeholder="Search journals…" />
+      <ListStatus loaded={Boolean(data)} error={error} />
+      {data && (
+        <DataTable
+          columns={COLUMNS}
+          rows={data.items}
+          rowKey={(j) => String(j.journal_id ?? noJournal)}
+          summary={`Showing ${data.items.length} of ${data.total} journals`}
+          empty="No journals match."
+          server={server}
+        />
+      )}
     </>
   );
 }

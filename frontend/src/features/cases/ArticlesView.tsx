@@ -1,95 +1,94 @@
+import { api } from "../../api/client";
 import { Badge } from "../../components/ui/Badge";
 import { RowLink, TwoLine } from "../../components/ui/Cells";
 import { DataTable, type Column } from "../../components/ui/DataTable";
-import { Toolbar } from "../../components/ui/Toolbar";
-import { useFilters } from "../../components/useFilters";
-import {
-  casePath,
-  groupCases,
-  STATUS_LABELS,
-  type CaseRecord,
-  type CaseStatus,
-  type Group,
-} from "../../lib/cases";
+import { authorLine, journalName, type ArticleRow } from "../../lib/caseList";
+import { STATUS_LABELS, type CaseStatus } from "../../lib/cases";
 import { formatDay } from "../../lib/format";
 import styles from "./cases.module.css";
-import { RECORD_FILTERS as F } from "./recordFilters";
+import { ListStatus } from "./ListStatus";
+import { ListToolbar } from "./ListToolbar";
+import { Scope } from "./Scope";
+import { useCaseList } from "./useCaseList";
 
 const SHOWN: [CaseStatus, "accent" | "info" | "success"][] = [
   ["to_be_reviewed", "accent"],
   ["in_progress", "info"],
   ["approved", "success"],
 ];
-const openArticle = (g: Group) =>
-  g.records.length === 1
-    ? casePath(g.first)
-    : `/adverse-events?view=event&article=${encodeURIComponent(g.key)}`;
+const openArticle = (a: ArticleRow) =>
+  `/adverse-events?view=event&article_id=${a.article_id}`;
 
-function Statuses({ group }: { group: Group }) {
+function Statuses({ article }: { article: ArticleRow }) {
   return (
     <span className={styles.badges}>
-      {SHOWN.filter(([status]) => group.count(status)).map(([status, tone]) => (
-        <Badge key={status} tone={tone}>
-          {group.count(status)} {STATUS_LABELS[status].toLowerCase()}
-        </Badge>
-      ))}
+      {SHOWN.filter(([status]) => article.statuses[status]).map(
+        ([status, tone]) => (
+          <Badge key={status} tone={tone}>
+            {article.statuses[status]} {STATUS_LABELS[status].toLowerCase()}
+          </Badge>
+        ),
+      )}
     </span>
   );
 }
 
-const COLUMNS: Column<Group>[] = [
+const COLUMNS: Column<ArticleRow>[] = [
   {
     header: "Article",
-    sort: (g) => g.key,
-    cell: (g) => (
+    sortKey: "title",
+    cell: (a) => (
       <TwoLine
-        to={openArticle(g)}
-        main={g.key}
-        sub={`${g.first.article.authors} · ${g.first.article.year}`}
+        to={openArticle(a)}
+        main={a.title}
+        sub={authorLine(a.authors, a.year)}
       />
     ),
   },
   {
     header: "Journal",
-    sort: (g) => g.first.journal.name,
-    cell: (g) => g.first.journal.name,
+    sortKey: "journal",
+    cell: (a) => journalName(a.journal_name),
   },
-  {
-    header: "Events",
-    sort: (g) => g.records.length,
-    cell: (g) => g.records.length,
-  },
-  { header: "Status of events", cell: (g) => <Statuses group={g} /> },
+  { header: "Events", sortKey: "events", cell: (a) => a.events },
+  { header: "Status of events", cell: (a) => <Statuses article={a} /> },
   {
     header: "Latest day zero",
-    sort: (g) => g.latestDayZero,
-    cell: (g) => (
-      <span className={styles.nowrap}>{formatDay(g.latestDayZero)}</span>
+    sortKey: "latest_day_zero",
+    cell: (a) => (
+      <span className={styles.nowrap}>{formatDay(a.latest_day_zero)}</span>
     ),
   },
   {
     header: "",
-    cell: (g) => <RowLink to={openArticle(g)} label={`Open ${g.key}`} />,
+    cell: (a) => <RowLink to={openArticle(a)} label={`Open ${a.title}`} />,
   },
 ];
 
-export function ArticlesView({ records }: { records: CaseRecord[] }) {
-  const groups = groupCases(records, (r) => r.article.title);
-  const { rows, toolbar } = useFilters(
-    groups,
-    "Search by title, author or journal…",
-    (g) => `${g.key} ${g.first.article.authors} ${g.first.journal.name}`,
-    [{ label: F.year.label, of: (g) => F.year.of(g.first) }],
+export function ArticlesView() {
+  const { params, data, error, server } = useCaseList(
+    "article",
+    api.caseArticles,
   );
   return (
     <>
-      <Toolbar {...toolbar} />
-      <DataTable
-        columns={COLUMNS}
-        rows={rows}
-        rowKey={(g) => g.key}
-        summary={`Showing ${rows.length} of ${groups.length} articles`}
+      <Scope
+        params={params}
+        view="article"
+        journal={data?.items[0]?.journal_name}
       />
+      <ListToolbar placeholder="Search by title, author or journal…" />
+      <ListStatus loaded={Boolean(data)} error={error} />
+      {data && (
+        <DataTable
+          columns={COLUMNS}
+          rows={data.items}
+          rowKey={(a) => String(a.article_id)}
+          summary={`Showing ${data.items.length} of ${data.total} articles`}
+          empty="No articles match."
+          server={server}
+        />
+      )}
     </>
   );
 }
