@@ -23,7 +23,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T16 Case schema and case_extraction | Done, not verified against Azure | #17 | Node after `llm_screening`; fields in `case_schema` (16 placeholders from the Figma), cases with passages, seriousness and a placeholder priority; `EXTRACTION_ENABLED` default false; tested with a simulated model and in containers without Azure values; verified on Windows; ADR 0015 |
 | T17 Adverse events: the three lists | Done, screens not tried in a browser | #18 | Read-only API (`/cases`, `by-journal`, `by-article`, `status-counts`) and the three views on it: filters, search, sort, paging; real cases never show sample detail (guard until T18); tested on PostgreSQL and in a throwaway stack; ADR 0016 |
 | T18 Case detail | Done, screens not tried in a browser | #19 | `GET /cases/{id}` and the page: article data, case fields with passages and `[n]` links, screening reason, source link; Reject and Approve disabled until T24; sample pages only for sample ids; also fixes the sample data banner (T17 oversight); ADR 0017 |
-| T19 Dashboard | In review, screens not tried in a browser | — | `GET /dashboard` (numbers, last search, notices) and the page on it; work queue = `/cases` with open statuses by priority; "Approved this week" has no number until T24; "new articles" instead of "articles read"; ADR 0018 |
+| T19 Dashboard | In review, screens not tried in a browser | #20 | `GET /dashboard` (numbers, last search, notices) and the page on it; work queue = `/cases` with open statuses by priority; "Approved this week" has no number until T24; "new articles" instead of "articles read"; ADR 0018 |
 
 ## Open points
 
