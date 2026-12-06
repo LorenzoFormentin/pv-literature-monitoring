@@ -45,6 +45,8 @@ undo it: a second graph per source, with its own thread naming.
 `screening_failed`; the counts of a run gained the screening keys and `awaiting_screening`, and `not_judged` no longer
 counts the selected ones.
 
+T16 (ADR 0015) added the statuses `cases_created`, `no_case_found` and `extraction_failed`.
+
 ## Run outcome and counts
 
 `failed` if no active source could be consulted (even when articles left from earlier searches were processed) or if

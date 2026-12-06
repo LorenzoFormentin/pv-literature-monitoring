@@ -21,6 +21,10 @@
 - The screening (`agent/screening.py`) uses criteria files `agent/criteria/v<N>.json` and prompt `screening/v1`, both
   by exact version (a release is a new file). It runs only with `SCREENING_ENABLED=true`. A failed call is
   `screening_failed`, never `screened_out` (ADR 0014).
+- Case extraction (`agent/case_extraction.py`) reads the fields from `case_schema` (`agent/case_schema.py`) and the
+  priority rules from `agent/priority_rules/v<N>.json`; it runs only with `EXTRACTION_ENABLED` and
+  `SCREENING_ENABLED`. Every value has a passage resolved by the code; audit events never hold field values; seriousness
+  and criterion live in `case_fields` and are copied to `cases` (ADR 0015).
 - Article text comes from `app/extraction.py` (`storage/extracted/<id>.json`, blocks with page and position,
   ADR 0008).
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.

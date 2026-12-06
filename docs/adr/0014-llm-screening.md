@@ -34,6 +34,11 @@ written here is a placeholder, and the ICSR minimum criteria are **not** applied
 | 17 | The Settings page "Model criteria" is **not changed**: sample data. | No Figma flow for versions and approval. | – |
 | 18 | Articles already judged are **not judged again** when criteria or prompt change; each result keeps the versions used. | Not in the plan. | See "Open points". |
 
+## Changed in T16 (ADR 0015)
+
+`screened_in` is no longer a final status: it waits for the case extraction. The counts of a run gained the extraction
+keys, and `not_judged` no longer counts `screened_in`.
+
 ## Open points
 
 - **Safety information that is not a case, and special situations** (pregnancy, overdose, medication error, off-label
