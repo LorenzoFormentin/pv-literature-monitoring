@@ -25,6 +25,9 @@
   priority rules from `agent/priority_rules/v<N>.json`; it runs only with `EXTRACTION_ENABLED` and
   `SCREENING_ENABLED`. Every value has a passage resolved by the code; audit events never hold field values; seriousness
   and criterion live in `case_fields` and are copied to `cases` (ADR 0015).
+- The Adverse events lists (`app/case_routes.py`, `app/case_queries.py`) are read-only and write no audit event; every
+  filter, sort and search field comes from a closed list, and `%`, `_`, `\` in a search are plain text. The field values
+  are read in the same statement, never per row (ADR 0016).
 - Article text comes from `app/extraction.py` (`storage/extracted/<id>.json`, blocks with page and position,
   ADR 0008).
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.
