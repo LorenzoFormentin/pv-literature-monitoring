@@ -19,13 +19,16 @@ from sqlalchemy import select
 
 from agent.deps import Deps
 from agent.prefilter import ProductTerms, find_products, products_hash
+from agent.screening import screen_article
 from app.audit import AgentDetails, Event, record_event
 from app.config import Settings
 from app.extraction import ExtractedArticle, extract_article
 from app.models import Article, Product, SearchRun, Source
 from app.scraper_client import ScraperError, SourceRef
 
-FINAL_STATUSES = ("selected", "discarded")
+# Nothing more to do for these. "selected" waits for the screening, "screening_failed" for a retry.
+FINAL_STATUSES = ("discarded", "screened_in", "screened_out")
+AWAITING_SCREENING = ("selected", "screening_failed")
 
 
 class ArticleState(TypedDict):
@@ -118,7 +121,7 @@ def _extract_text(deps: Deps, state: ArticleState) -> dict:
     article_id = state["article_id"]
     with deps.session() as db:
         status = db.get_one(Article, article_id).status
-    if status == "text_extracted" and _extracted(deps, article_id).is_file():
+    if status in ("text_extracted", *AWAITING_SCREENING) and _extracted(deps, article_id).is_file():
         return {"stop": False}
     with deps.session() as db:
         try:
@@ -139,6 +142,9 @@ def _extracted(deps: Deps, article_id: int):
 def _keyword_prefilter(deps: Deps, state: ArticleState) -> dict:
     started = time.monotonic()
     article_id = state["article_id"]
+    with deps.session() as db:
+        if db.get_one(Article, article_id).status in AWAITING_SCREENING:
+            return {"stop": False}  # already selected: the product list is not applied again
     products = monitored_products(deps)
     if not products:  # deleted while the search ran: judge nothing, discard nothing
         return {"stop": True}
@@ -149,7 +155,7 @@ def _keyword_prefilter(deps: Deps, state: ArticleState) -> dict:
         matches = find_products(
             "\n".join([article.title, *(block.text for block in text.blocks)]), products
         )
-        article.status = "selected" if matches else "discarded"
+        article.status = status = "selected" if matches else "discarded"
         terms = ", ".join(sorted({str(match["term"]) for match in matches}))
         record_event(
             db,
@@ -170,7 +176,20 @@ def _keyword_prefilter(deps: Deps, state: ArticleState) -> dict:
             ),
         )
         db.commit()
-    return {"stop": False}
+    return {"stop": status != "selected"}
+
+
+def _llm_screening(deps: Deps, state: ArticleState) -> dict:
+    """Without SCREENING_ENABLED nothing is sent and the article stays "selected" (ADR 0014)."""
+    article_id = state["article_id"]
+    if not deps.screening_enabled:
+        return {"stop": True}
+    products = monitored_products(deps)
+    if not products:
+        return {"stop": True}
+    text = ExtractedArticle.model_validate_json(_extracted(deps, article_id).read_bytes())
+    screen_article(deps, article_id, state["search_run_id"], products, text)
+    return {"stop": True}
 
 
 def build_graph(deps: Deps) -> StateGraph:
@@ -178,14 +197,20 @@ def build_graph(deps: Deps) -> StateGraph:
     graph.add_node("fetch", lambda state: _fetch(deps, state))
     graph.add_node("extract_text", lambda state: _extract_text(deps, state))
     graph.add_node("keyword_prefilter", lambda state: _keyword_prefilter(deps, state))
+    graph.add_node("llm_screening", lambda state: _llm_screening(deps, state))
     graph.add_edge(START, "fetch")
-    for node, following in (("fetch", "extract_text"), ("extract_text", "keyword_prefilter")):
+    steps = (
+        ("fetch", "extract_text"),
+        ("extract_text", "keyword_prefilter"),
+        ("keyword_prefilter", "llm_screening"),
+    )
+    for node, following in steps:
         graph.add_conditional_edges(
             node,
             lambda state, following=following: END if state["stop"] else following,
             [following, END],
         )
-    graph.add_edge("keyword_prefilter", END)
+    graph.add_edge("llm_screening", END)
     return graph
 
 
@@ -210,6 +235,8 @@ def process_article(deps: Deps, article_id: int, run_id: int, pdf_url: str | Non
             return  # closed as failed or interrupted: the next search takes the article again
         if article is None or article.status in FINAL_STATUSES:
             return
+        if article.status == "selected" and not deps.screening_enabled:
+            return  # nothing to do until the screening is enabled: no checkpoint, no event
     state = ArticleState(article_id=article_id, search_run_id=run_id, pdf_url=pdf_url, stop=False)
     with checkpointer() as saver:
         build_graph(deps).compile(checkpointer=saver).invoke(

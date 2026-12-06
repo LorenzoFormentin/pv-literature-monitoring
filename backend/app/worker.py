@@ -8,6 +8,7 @@ from celery.signals import worker_init, worker_ready
 from sqlalchemy import NullPool, create_engine, select
 from sqlalchemy.orm import Session
 
+from agent.azure import azure_llm
 from agent.deps import Deps
 from agent.graph import process_article
 from agent.search import finish_search, start_search
@@ -68,6 +69,8 @@ def _deps() -> Deps:
         ScraperClient(settings.scraper_url),
         DoclingClient(settings.ocr_url),
         settings.storage_path,
+        azure_llm(settings),
+        settings.screening_enabled,
     )
 
 

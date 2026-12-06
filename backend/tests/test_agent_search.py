@@ -7,18 +7,22 @@ All journals, articles and products are invented.
 import hashlib
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from fakes import FakeLLM
 from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session
 
-from agent import graph
+from agent import graph, screening, search
+from agent.criteria_registry import Criteria, Criterion
 from agent.deps import Deps
+from agent.providers import Outcome
 from app import search_runs, worker
-from app.models import Article, AuditEvent, Journal, Product, SearchRun, Source
+from app.models import Article, AuditEvent, Journal, Product, ScreeningResult, SearchRun, Source
 from app.ocr import Block, ExtractedText, OcrError
 from app.scraper_client import ArticleMetadata, Download, ScraperError, SourceRef, Toc
 from app.search_runs import (
@@ -106,14 +110,24 @@ class FakeOcr:
 
 
 class World:
-    def __init__(self, db: Session, deps: Deps, queue: list[tuple]) -> None:
-        self.db, self.deps, self.queue = db, deps, queue
+    def __init__(
+        self, db: Session, deps: Deps, queue: list[tuple], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self.db, self.deps, self.queue, self.monkeypatch = db, deps, queue, monkeypatch
+        self.llm: FakeLLM = deps.llm
         self.scraper: FakeScraper = deps.scraper
         self.ocr: FakeOcr = deps.ocr
         self.source = Source(name=f"test {uuid4()}", url=ARCHIVE, adapter="ojs", active=True)
         db.add(self.source)
         db.add(Product(active_ingredient="examplamine", brand_names=["Fictozen"], synonyms=[]))
         db.commit()
+
+    def enable_screening(self, *answers: dict | Outcome) -> FakeLLM:
+        """From now on the screening is on and the model answers in this order."""
+        self.llm = FakeLLM(*answers)
+        self.deps = replace(self.deps, llm=self.llm, screening_enabled=True)
+        self.monkeypatch.setattr(worker, "_deps", lambda: self.deps)
+        return self.llm
 
     def search(self) -> SearchRun:
         """One search from the queued job to its last task."""
@@ -154,7 +168,7 @@ def world(
                 yield db
 
         queue: list[tuple] = []
-        deps = Deps(session, FakeScraper(tmp_path), FakeOcr(), tmp_path)
+        deps = Deps(session, FakeScraper(tmp_path), FakeOcr(), tmp_path, FakeLLM())
         monkeypatch.setattr(worker, "_deps", lambda: deps)
         monkeypatch.setattr(worker, "get_session", session)
         for task in (worker.process, worker.finish):
@@ -164,7 +178,7 @@ def world(
             db.execute(update(Source).values(active=False))
             db.execute(delete(Product))
             db.commit()
-            world = World(db, deps, queue)
+            world = World(db, deps, queue, monkeypatch)
             yield world
             ids = db.scalars(select(Article.id).where(Article.source_id == world.source.id)).all()
         transaction.rollback()
@@ -189,6 +203,11 @@ def test_a_search_keeps_what_names_a_product(world: World) -> None:
         "new_articles": 3,
         "selected": 2,
         "discarded": 1,
+        "screening_enabled": 0,
+        "screened_in": 0,
+        "screened_out": 0,
+        "screening_failed": 0,
+        "awaiting_screening": 2,  # the search is not complete for them while the screening is off
         "not_judged": 0,
     }
     article = world.article(named)
@@ -360,3 +379,145 @@ def test_an_article_whose_job_crashed_is_taken_again(
 
     assert world.search().counts["selected"] == 1
     assert world.ocr.calls == 1
+
+
+# --- llm_screening (T15, ADR 0014). The model is FakeLLM: no network. ---
+
+RELEVANT = {"decision": "relevant", "reason": "Reports a rash.", "excluded_by": [], "passages": []}
+NOT_RELEVANT = {
+    "decision": "not_relevant",
+    "reason": "No event.",
+    "excluded_by": [],
+    "passages": [],
+}
+
+
+def test_screening_waits_while_it_is_not_enabled_and_then_judges(world: World) -> None:
+    url = world.scraper.add("new", "waiting", "A rash after Fictozen.")
+    first = world.search()
+    assert world.llm.calls == []
+    assert world.article(url).status == "selected"
+    assert (first.counts["screening_enabled"], first.counts["awaiting_screening"]) == (0, 1)
+
+    # Nothing is done again for it: no checkpoint, no event, no task.
+    events_before = world.actions(world.article(url))
+    world.search()
+    assert world.actions(world.article(url)) == events_before
+
+    llm = world.enable_screening(RELEVANT)
+    run = world.search()
+
+    article = world.article(url)
+    assert article.status == "screened_in" and len(llm.calls) == 1
+    assert world.actions(article) == [
+        "article.fetched",
+        "article.text_extracted",
+        "article.selected",
+        "article.screened",
+    ]
+    assert world.ocr.calls == 1  # the text was not read again
+    assert (run.counts["screened_in"], run.counts["awaiting_screening"]) == (1, 0)
+
+
+def test_screening_records_the_judgement_with_its_versions(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    criteria = Criteria("v9#test", [Criterion(id="no-reviews", text="Narrative reviews.")])
+    monkeypatch.setattr(screening, "active_criteria", lambda db: criteria)
+    urls = [world.scraper.add("new", name, "Fictozen in a trial.") for name in ("a", "b", "c")]
+    llm = world.enable_screening(
+        RELEVANT | {"passages": [{"block_index": 0}, {"block_index": 99}]},
+        NOT_RELEVANT,
+        {
+            "decision": "excluded",
+            "reason": "A review.",
+            "excluded_by": ["no-reviews"],
+            "passages": [],
+        },
+    )
+
+    run = world.search()
+
+    a, b, c = (world.article(url) for url in urls)
+    assert [x.status for x in (a, b, c)] == ["screened_in", "screened_out", "screened_out"]
+    assert (run.counts["screened_in"], run.counts["screened_out"]) == (1, 2)
+    prompt, input_text = llm.calls[0]
+    assert "- no-reviews: Narrative reviews." in prompt.instructions
+    assert "examplamine" in prompt.instructions and prompt.version.startswith("screening@v1#")
+    assert input_text.startswith("Title: Title of a") and "[0] Fictozen in a trial." in input_text
+    rows = {r.article_id: r for r in world.db.scalars(select(ScreeningResult))}
+    assert rows[a.id].passages == [{"block_index": 0, "locations": []}]  # 99 does not exist
+    assert (rows[c.id].excluded_by, rows[c.id].criteria_version) == (["no-reviews"], "v9#test")
+    [event] = [e for e in world.events(run, "article.screened") if e.article_id == c.id]
+    assert event.reason == "A review." and event.actor_type == "agent"
+    assert event.new_value["criteria_version"] == "v9#test"
+    assert event.new_value["screening_result_id"] == rows[c.id].id
+    assert {"model", "prompt_version", "duration_ms", "outcome"} <= set(event.agent_details)
+    assert event.agent_details["outcome"] == "succeeded"
+
+
+@pytest.mark.parametrize(
+    "outcome", [o for o in Outcome if o not in (Outcome.SUCCEEDED, Outcome.TOO_LONG)]
+)
+def test_a_call_that_did_not_judge_leaves_the_article_not_judged(
+    world: World, outcome: Outcome
+) -> None:
+    url = world.scraper.add("new", "blocked", "Fictozen and a rash.")
+    world.enable_screening(outcome)
+
+    run = world.search()
+
+    assert world.article(url).status == "screening_failed"
+    assert world.db.scalars(select(ScreeningResult)).all() == []
+    [failed] = world.events(run, "article.screening_failed")
+    assert failed.reason.startswith(f"{outcome}:")
+    assert failed.agent_details["outcome"] == outcome and failed.new_value["criteria_version"]
+    assert world.events(run, "article.screened") == []
+    assert (run.counts["screening_failed"], run.counts["not_judged"]) == (1, 1)
+
+    world.enable_screening(RELEVANT)  # the next search tries again
+    assert world.search().counts["screened_in"] == 1
+    assert world.article(url).status == "screened_in"
+
+
+def test_a_text_over_the_limit_is_not_sent(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    url = world.scraper.add("new", "long", "Fictozen " * 50)
+    llm = world.enable_screening()  # no answer: a call would fail the test
+    monkeypatch.setattr(screening, "MAX_INPUT_CHARACTERS", 100)
+
+    run = world.search()
+
+    assert llm.calls == [] and world.article(url).status == "screening_failed"
+    [failed] = world.events(run, "article.screening_failed")
+    assert failed.agent_details["outcome"] == "too_long" and failed.agent_details["input_hash"]
+    assert failed.reason.startswith("too_long:")
+
+
+def test_a_criterion_that_does_not_exist_is_not_a_judgement(world: World) -> None:
+    url = world.scraper.add("new", "odd", "Fictozen and a rash.")
+    world.enable_screening(
+        {"decision": "excluded", "reason": "x", "excluded_by": ["nope"], "passages": []}
+    )
+
+    run = world.search()
+
+    assert world.article(url).status == "screening_failed"
+    [failed] = world.events(run, "article.screening_failed")
+    assert failed.reason == "invalid_output: unknown criteria ['nope']"
+
+
+def test_a_search_does_not_start_with_unreadable_criteria(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.scraper.add("new", "any", "Fictozen")
+    world.enable_screening()
+
+    def unreadable(db: Session) -> None:
+        raise FileNotFoundError("v7.json")
+
+    monkeypatch.setattr(search, "check_ready", unreadable)
+    run = world.search()
+
+    assert run.outcome == "failed" and world.scraper.requests == []
+    [completed] = world.events(run, "search_run.completed")
+    assert completed.reason.startswith("The screening cannot start: FileNotFoundError")
