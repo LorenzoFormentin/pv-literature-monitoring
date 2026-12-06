@@ -27,6 +27,7 @@ which sources it consulted and why, which articles it selected or discarded and 
 ## Added later
 
 - T14: `article.fetch_failed` (reason required), so a failed download leaves a trace (ADR 0013).
+- T16: `article.extracted` and `article.extraction_failed`; the values of the fields are never recorded (ADR 0015).
 - T15: `article.screening_failed` (reason and `new_value` required), so a call that did not judge is visible (ADR 0014).
 
 ## Limits

@@ -127,7 +127,7 @@ The link must keep the `www.` host: the scraper only visits the host of the conf
 
 The worker runs searches queued on Redis (ADR 0013): it reads the active sources, registers the new articles of the
 last `app_settings.search_window_months` months (default 12), then for each article downloads it, extracts the text
-and keeps it if a monitored product is named. With `SCREENING_ENABLED=true` a model then screens it (see "Azure OpenAI"). Without products a search started by hand fails at
+and keeps it if a monitored product is named. With `SCREENING_ENABLED=true` a model then screens it and, with `EXTRACTION_ENABLED=true`, extracts its cases (see "Azure OpenAI"). Without products a search started by hand fails at
 once and no scheduled one is created (warning in the worker log). A scheduled one starts when the interval in
 `app_settings.search_frequency_days` (default 7) has passed, checked at worker start and every hour. Restarting the
 worker closes an open search as `interrupted`. **Activate a real source only after its terms of use are confirmed**
@@ -160,7 +160,12 @@ hand only: it costs money and is not part of CI (ADR 0012).
 `SCREENING_ENABLED` in `infra/.env` is `false` by default: searches stop at the keyword pre-filter and the selected
 articles wait (`awaiting_screening` in the summary of the search). Article text can contain patient data. Set it to
 `true` **only after whoever creates the deployment has confirmed the data processing agreement and an EU region or Data
-Zone** (plan 12), and after `check_azure` has passed. Then recreate the worker. The exclusion criteria are in
+Zone** (plan 12), and after `check_azure` has passed. Then recreate the worker.
+
+`EXTRACTION_ENABLED` (default `false`, needs `SCREENING_ENABLED=true`) turns on the case extraction (ADR 0015): leave it
+off until the team has defined the case fields (the 16 in the table `case_schema` are placeholders) and the priority
+rules (`backend/agent/priority_rules/`, version in `app_settings.priority_rules_version`). The summary of a search
+reports `awaiting_extraction`. The exclusion criteria are in
 `backend/agent/criteria/` (set 1 has none, `TODO(info-mancante)`); the active number is
 `app_settings.screening_criteria_version`.
 

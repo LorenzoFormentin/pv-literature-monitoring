@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # Article text goes to the model only when a person has confirmed the data processing agreement
     # and an EU region or Data Zone for the deployment (plan 12, ADR 0014).
     screening_enabled: bool = False
+    # Case extraction creates the cases, with patient data. It also needs screening_enabled, and
+    # stays off while the fields and the priority rules are placeholders (ADR 0015).
+    extraction_enabled: bool = False
     # Demo auth; empty by default because migrations do not need them.
     demo_passphrase: SecretStr = SecretStr("")
     jwt_secret: SecretStr = SecretStr("")

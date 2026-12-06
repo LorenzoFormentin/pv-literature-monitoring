@@ -71,6 +71,7 @@ def _deps() -> Deps:
         settings.storage_path,
         azure_llm(settings),
         settings.screening_enabled,
+        settings.extraction_enabled,
     )
 
 

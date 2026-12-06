@@ -12,16 +12,18 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-06:** T01–T11 and T13–T15 done except T12 (deferred); T13 and T15 **not verified against Azure**, T14
-**not verified on a real source**; T08b done, the pilot source stays inactive until its terms of use are confirmed. Works
-today: stack, database with append-only audit, demo sign-in, scheduled/manual search running the agent graph (discover,
-fetch, extract text, keyword pre-filter, LLM screening; ADR 0013, 0014), generic `ojs` scraper adapter (used by the first
-pilot source, ADR 0011), LLM and embedding providers with versioned prompts (ADR 0012), Settings for sources, products
-and search frequency; the other pages show **sample data**. The screening exists but is **off** (`SCREENING_ENABLED=false`):
-until a person confirms the data processing agreement and an EU region, no article text goes to a model, and the
-articles wait as `selected`. Screening criteria are a placeholder with none. No case extraction or deduplication yet.
+**State on 2026-12-06:** T01–T11 and T13–T16 done except T12 (deferred); T13, T15 and T16 **not verified against Azure**,
+T14 **not verified on a real source**; T08b done, the pilot source stays inactive until its terms of use are confirmed.
+Works today: stack, database with append-only audit, demo sign-in, scheduled/manual search running the agent graph
+(discover, fetch, extract text, keyword pre-filter, LLM screening, case extraction; ADR 0013–0015), generic `ojs`
+scraper adapter (used by the first pilot source, ADR 0011), LLM and embedding providers with versioned prompts
+(ADR 0012), Settings for sources, products and search frequency; the other pages show **sample data**. Screening and
+case extraction exist but are **off** (`SCREENING_ENABLED` and `EXTRACTION_ENABLED` false): until a person confirms the
+data processing agreement and an EU region, no article text goes to a model, and articles wait as `selected` or
+`screened_in`. The screening criteria, the case fields (16 placeholders) and the priority rules are placeholders. No
+deduplication yet.
 **Next:** first real search by 31 December 2026 (terms of use confirmed in writing, products given); `check_azure` with the
-Azure details in `infra/.env`; then T16. **Deferred:** T12 (more pilot sources).
+Azure details in `infra/.env`; then T17. **Deferred:** T12 (more pilot sources).
 
 | Missing information | Needed before |
 |---|---|
@@ -30,7 +32,7 @@ Azure details in `infra/.env`; then T16. **Deferred:** T12 (more pilot sources).
 | Azure OpenAI deployment name, region, credentials, then a successful `check_azure` and the context length | Enabling the screening |
 | Data processing agreement and EU region or Data Zone, confirmed by whoever creates the deployment | `SCREENING_ENABLED=true` |
 | Screening exclusion criteria (v1 has none) and PV team decision on non-case safety information and special situations | Real use of the screening |
-| Case form fields, priority rules | T16 |
+| Definitive case fields, priority rules, how to count cases, and day zero (discovery or publication, time zone) with the QPPV | `EXTRACTION_ENABLED=true` |
 | Confirmation of status `excluded_duplicate` | T23 |
 | Help guide content | T27 |
 

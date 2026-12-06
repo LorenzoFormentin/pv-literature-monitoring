@@ -5,6 +5,7 @@ All journals, articles and products are invented.
 """
 
 import hashlib
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -17,12 +18,23 @@ from fakes import FakeLLM
 from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session
 
-from agent import graph, screening, search
+from agent import case_extraction, graph, screening
 from agent.criteria_registry import Criteria, Criterion
 from agent.deps import Deps
 from agent.providers import Outcome
 from app import search_runs, worker
-from app.models import Article, AuditEvent, Journal, Product, ScreeningResult, SearchRun, Source
+from app.models import (
+    Article,
+    AuditEvent,
+    Case,
+    CaseField,
+    CaseSchema,
+    Journal,
+    Product,
+    ScreeningResult,
+    SearchRun,
+    Source,
+)
 from app.ocr import Block, ExtractedText, OcrError
 from app.scraper_client import ArticleMetadata, Download, ScraperError, SourceRef, Toc
 from app.search_runs import (
@@ -122,10 +134,14 @@ class World:
         db.add(Product(active_ingredient="examplamine", brand_names=["Fictozen"], synonyms=[]))
         db.commit()
 
-    def enable_screening(self, *answers: dict | Outcome) -> FakeLLM:
-        """From now on the screening is on and the model answers in this order."""
+    def enable_screening(
+        self, *answers: dict | Outcome, extraction: bool = False, screening: bool = True
+    ) -> FakeLLM:
+        """From now on the stages are on and the model answers in this order."""
         self.llm = FakeLLM(*answers)
-        self.deps = replace(self.deps, llm=self.llm, screening_enabled=True)
+        self.deps = replace(
+            self.deps, llm=self.llm, screening_enabled=screening, extraction_enabled=extraction
+        )
         self.monkeypatch.setattr(worker, "_deps", lambda: self.deps)
         return self.llm
 
@@ -208,6 +224,11 @@ def test_a_search_keeps_what_names_a_product(world: World) -> None:
         "screened_out": 0,
         "screening_failed": 0,
         "awaiting_screening": 2,  # the search is not complete for them while the screening is off
+        "extraction_enabled": 0,
+        "cases_created": 0,
+        "no_case_found": 0,
+        "extraction_failed": 0,
+        "awaiting_extraction": 0,
         "not_judged": 0,
     }
     article = world.article(named)
@@ -515,9 +536,280 @@ def test_a_search_does_not_start_with_unreadable_criteria(
     def unreadable(db: Session) -> None:
         raise FileNotFoundError("v7.json")
 
-    monkeypatch.setattr(search, "check_ready", unreadable)
+    monkeypatch.setattr(screening, "check_ready", unreadable)
     run = world.search()
 
     assert run.outcome == "failed" and world.scraper.requests == []
     [completed] = world.events(run, "search_run.completed")
     assert completed.reason.startswith("The screening cannot start: FileNotFoundError")
+
+
+# --- case_extraction (T16, ADR 0015). The model is FakeLLM: no network. ---
+
+SECRET = "A 67-year-old woman developed liver injury after Fictozen and was admitted to hospital."
+
+
+def case(world: World, **given: tuple[str, list[int]]) -> dict:
+    """One case, as the model answers: every field of the schema, empty unless given."""
+    keys = world.db.scalars(select(CaseSchema.field_key).order_by(CaseSchema.id)).all()
+    return {
+        "fields": [
+            {"key": k, "value": given[k][0], "passages": given[k][1]}
+            if k in given
+            else {"key": k, "value": None, "passages": []}
+            for k in keys
+        ]
+    }
+
+
+FULL = {
+    "patient_age": ("67 years", [0]),
+    "patient_sex": ("woman", [0]),
+    "reported_term": ("liver injury", [0]),
+    "meddra_preferred_term": ("Drug-induced liver injury", []),
+    "seriousness": ("serious", [0]),
+    "seriousness_criterion": ("admitted to hospital", [0]),
+}
+
+
+def audit_text(world: World, run: SearchRun) -> str:
+    rows = world.db.scalars(select(AuditEvent).where(AuditEvent.search_run_id == run.id))
+    return json.dumps([[e.new_value, e.old_value, e.reason, e.agent_details] for e in rows])
+
+
+def test_cases_are_created_with_their_passages_and_no_values_in_the_audit(world: World) -> None:
+    url = world.scraper.add("new", "cases", SECRET)
+    world.enable_screening(
+        RELEVANT,
+        {"cases": [case(world, **FULL), case(world, patient_age=("40 years", [0]))]},
+        extraction=True,
+    )
+
+    run = world.search()
+
+    article = world.article(url)
+    assert article.status == "cases_created"
+    cases = world.db.scalars(
+        select(Case).where(Case.article_id == article.id).order_by(Case.id)
+    ).all()
+    assert [(c.type, c.status, c.priority) for c in cases] == [
+        ("possible_adverse_case", "to_be_reviewed", "high"),
+        ("possible_adverse_case", "to_be_reviewed", "medium"),  # no seriousness stated
+    ]
+    first = cases[0]
+    assert first.day_zero == article.discovered_at.astimezone(UTC).date()  # UTC, ADR 0015
+    assert (first.seriousness, first.seriousness_criterion) == ("serious", "admitted to hospital")
+    rows = {
+        key: row
+        for row, key in world.db.execute(
+            select(CaseField, CaseSchema.field_key)
+            .join(CaseSchema, CaseSchema.id == CaseField.field_id)
+            .where(CaseField.case_id == first.id)
+        )
+    }
+    assert len(rows) == 16
+    assert rows["patient_age"].ai_value == "67 years"
+    assert rows["patient_age"].passage == [{"block_index": 0, "text": SECRET, "locations": []}]
+    # The MedDRA term is a proposal: it rests on the passage of the reported term.
+    assert rows["meddra_preferred_term"].passage == rows["reported_term"].passage
+    assert (rows["dose"].ai_value, rows["dose"].passage) == (None, None)
+    assert rows["dose"].model == "fake-llm"
+    assert rows["dose"].prompt_version.startswith("case_extraction@v1#")
+
+    created = world.events(run, "case.created")
+    assert len(created) == 2 and {e.case_id for e in created} == {c.id for c in cases}
+    assert created[0].new_value["schema_version"].startswith("case_schema#")
+    assert created[0].new_value["rules_version"].startswith("v1#")
+    assert (created[0].new_value["fields"], created[0].new_value["filled"]) == (16, 6)
+    assert (created[0].new_value["proposed"], created[0].new_value["priority"]) == (1, "high")
+    [extracted] = world.events(run, "article.extracted")
+    assert extracted.new_value["cases"] == 2 and extracted.agent_details["outcome"] == "succeeded"
+    trail = audit_text(world, run)  # patient data never reaches the append-only trail
+    for value in ("67 years", "liver injury", "Drug-induced", "admitted to hospital", "woman"):
+        assert value not in trail
+    assert (run.counts["cases_created"], run.counts["awaiting_extraction"]) == (2, 0)
+
+    world.enable_screening(extraction=True)  # no answer: a call would fail the test
+    assert world.search().counts["cases_created"] == 0
+    assert len(world.db.scalars(select(Case).where(Case.article_id == article.id)).all()) == 2
+
+
+def test_priority_follows_the_seriousness(world: World) -> None:
+    url = world.scraper.add("new", "priority", SECRET)
+    world.enable_screening(
+        RELEVANT,
+        {
+            "cases": [
+                case(world, seriousness=("serious", [0])),
+                case(world, seriousness=("non_serious", [0])),
+                case(world),
+            ]
+        },
+        extraction=True,
+    )
+    world.search()
+    cases = world.db.scalars(
+        select(Case).where(Case.article_id == world.article(url).id).order_by(Case.id)
+    ).all()
+    assert [(c.seriousness, c.priority) for c in cases] == [
+        ("serious", "high"),
+        ("non_serious", "low"),
+        (None, "medium"),
+    ]
+
+
+def test_extraction_waits_until_both_stages_are_enabled(world: World) -> None:
+    url = world.scraper.add("new", "waiting-cases", SECRET)
+    llm = world.enable_screening(RELEVANT)  # screening only
+
+    run = world.search()
+
+    assert world.article(url).status == "screened_in" and len(llm.calls) == 1
+    assert (run.counts["extraction_enabled"], run.counts["awaiting_extraction"]) == (0, 1)
+    # The extraction alone, without the screening, sends nothing either.
+    llm = world.enable_screening(screening=False, extraction=True)
+    assert world.search().counts["extraction_enabled"] == 0 and llm.calls == []
+
+    llm = world.enable_screening({"cases": [case(world, **FULL)]}, extraction=True)
+    run = world.search()
+    assert (
+        world.article(url).status == "cases_created" and len(llm.calls) == 1
+    )  # not screened again
+    assert world.ocr.calls == 1
+    assert (run.counts["cases_created"], run.counts["awaiting_extraction"]) == (1, 0)
+
+
+def test_no_case_found_is_a_result_not_a_discard(world: World) -> None:
+    url = world.scraper.add("new", "aggregate", "Fictozen caused a rash in 12% of the group.")
+    world.enable_screening(RELEVANT, {"cases": []}, extraction=True)
+
+    run = world.search()
+
+    assert world.article(url).status == "no_case_found"
+    [extracted] = world.events(run, "article.extracted")
+    assert extracted.new_value["cases"] == 0
+    assert (run.counts["no_case_found"], run.counts["cases_created"]) == (1, 0)
+    assert world.db.scalars(select(Case)).all() == []
+    world.enable_screening(extraction=True)
+    world.search()  # final: nothing is sent again
+
+
+@pytest.mark.parametrize(
+    "outcome", [o for o in Outcome if o not in (Outcome.SUCCEEDED, Outcome.TOO_LONG)]
+)
+def test_an_extraction_that_did_not_succeed_is_tried_again(world: World, outcome: Outcome) -> None:
+    url = world.scraper.add("new", "retry", SECRET)
+    world.enable_screening(RELEVANT, outcome, extraction=True)
+
+    run = world.search()
+
+    assert world.article(url).status == "extraction_failed"
+    assert world.db.scalars(select(Case)).all() == []
+    [failed] = world.events(run, "article.extraction_failed")
+    assert failed.reason.startswith(f"{outcome}:") and failed.new_value["schema_version"]
+    assert (run.counts["extraction_failed"], run.counts["not_judged"]) == (1, 1)
+
+    world.enable_screening({"cases": [case(world, **FULL)]}, extraction=True)
+    assert world.search().counts["cases_created"] == 1
+    assert world.article(url).status == "cases_created"
+
+
+def test_a_text_over_the_limit_is_not_sent_for_extraction(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = world.scraper.add("new", "long-cases", "Fictozen " * 50)
+    world.enable_screening(RELEVANT)
+    world.search()
+    llm = world.enable_screening(extraction=True)  # no answer
+    monkeypatch.setattr(screening, "MAX_INPUT_CHARACTERS", 100)
+
+    run = world.search()
+
+    assert llm.calls == [] and world.article(url).status == "extraction_failed"
+    [failed] = world.events(run, "article.extraction_failed")
+    assert failed.agent_details["outcome"] == "too_long" and failed.reason.startswith("too_long:")
+
+
+def broken(world: World, how: str) -> dict:
+    answer = case(world, **FULL)
+    fields = answer["fields"]
+    if how == "no passage":
+        fields[0]["passages"] = []
+    elif how == "unknown passage":
+        fields[0]["passages"] = [99]
+    elif how == "missing key":
+        fields.pop(3)
+    elif how == "unknown key":
+        fields[3]["key"] = "invented"
+    elif how == "duplicate key":
+        fields[3]["key"] = fields[2]["key"]
+    elif how == "closed value":
+        fields[12]["value"] = "maybe"
+    elif how == "proposal without source":
+        next(f for f in fields if f["key"] == "reported_term").update(value=None, passages=[])
+    return {"cases": [answer]}
+
+
+@pytest.mark.parametrize(
+    "how",
+    [
+        "no passage",
+        "unknown passage",
+        "missing key",
+        "unknown key",
+        "duplicate key",
+        "closed value",
+        "proposal without source",
+    ],
+)
+def test_an_answer_that_cannot_be_trusted_creates_no_case(world: World, how: str) -> None:
+    url = world.scraper.add("new", "odd-cases", SECRET)
+    world.enable_screening(RELEVANT, broken(world, how), extraction=True)
+
+    run = world.search()
+
+    assert world.article(url).status == "extraction_failed"
+    assert world.db.scalars(select(Case)).all() == []
+    [failed] = world.events(run, "article.extraction_failed")
+    assert failed.reason.startswith("invalid_output: case 1:")
+    assert "67 years" not in failed.reason and "maybe" not in failed.reason
+
+
+def test_a_field_switched_off_leaves_the_schema_and_the_version(world: World) -> None:
+    url = world.scraper.add("new", "no-route", SECRET)
+    route = world.db.scalars(select(CaseSchema).where(CaseSchema.field_key == "route")).one()
+    route.definition = route.definition | {"active": False}
+    world.db.commit()
+    llm = world.enable_screening(
+        RELEVANT, {"cases": [case_without(world, "route")]}, extraction=True
+    )
+
+    run = world.search()
+
+    assert world.article(url).status == "cases_created"
+    assert "- route" not in llm.calls[1][0].instructions
+    [created] = world.events(run, "case.created")
+    assert created.new_value["fields"] == 15
+
+
+def case_without(world: World, key: str) -> dict:
+    answer = case(world, **FULL)
+    answer["fields"] = [f for f in answer["fields"] if f["key"] != key]
+    return answer
+
+
+def test_a_search_does_not_start_with_an_unusable_schema(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.scraper.add("new", "any-cases", "Fictozen")
+    world.enable_screening(extraction=True)
+
+    def unusable(db: Session) -> None:
+        raise ValueError("The case schema has no active field")
+
+    monkeypatch.setattr(case_extraction, "check_ready", unusable)
+    run = world.search()
+
+    assert run.outcome == "failed" and world.scraper.requests == []
+    [completed] = world.events(run, "search_run.completed")
+    assert completed.reason.startswith("The screening cannot start: ValueError")
