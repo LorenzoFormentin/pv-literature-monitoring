@@ -1,0 +1,229 @@
+"""Adverse events: the three lists (by journal, article, event). Read-only, both roles (ADR 0016).
+
+Reads write no audit event. The detail, the approval and the edits arrive with T18 and later.
+"""
+
+from datetime import date
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+
+from app import case_queries as queries
+from app.auth import require_user
+from app.case_queries import MAX_PAGE_SIZE, MAX_QUERY_LENGTH, Direction, Filters
+from app.db import get_session
+
+router = APIRouter(prefix="/cases", tags=["cases"], dependencies=[Depends(require_user)])
+
+CaseType = Literal["possible_adverse_case", "possible_duplicate"]
+CaseStatus = Literal[
+    "to_be_reviewed", "in_progress", "approved", "excluded_rejected", "excluded_duplicate"
+]
+Priority = Literal["high", "medium", "low", "not_stated"]
+Seriousness = Literal["serious", "non_serious", "not_stated"]
+
+
+def filters(
+    q: Annotated[str | None, Query(max_length=MAX_QUERY_LENGTH)] = None,
+    type: CaseType | None = None,  # noqa: A002 - the name of the query parameter
+    status: CaseStatus | None = None,
+    priority: Priority | None = None,
+    seriousness: Seriousness | None = None,
+    journal_id: Annotated[int | Literal["none"] | None, Query()] = None,
+    article_id: Annotated[int | None, Query(ge=1)] = None,
+    day_zero_from: date | None = None,
+    day_zero_to: date | None = None,
+) -> Filters:
+    """Every filter is a value of a closed list or a number; `journal_id=none` is no journal."""
+    if isinstance(journal_id, int) and journal_id < 1:
+        raise HTTPException(422, "journal_id must be a positive number or none")
+    return Filters(
+        q=q,
+        type=type,
+        status=status,
+        priority=priority,
+        seriousness=seriousness,
+        journal_id=journal_id if isinstance(journal_id, int) else None,
+        no_journal=journal_id == "none",
+        article_id=article_id,
+        day_zero_from=day_zero_from,
+        day_zero_to=day_zero_to,
+    )
+
+
+Chosen = Annotated[Filters, Depends(filters)]
+PageNumber = Annotated[int, Query(ge=1, le=100_000)]
+PageSize = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)]
+Order = Annotated[Direction, Query(alias="dir")]
+
+
+class Page(BaseModel):
+    total: int
+    page: int
+    page_size: int
+
+
+class JournalRow(BaseModel):
+    journal_id: int | None  # None: the articles with no journal
+    name: str | None
+    articles: int
+    events: int
+    statuses: dict[str, int]
+    latest_day_zero: date
+    source_type: str | None
+    access_type: str | None
+    mixed_kinds: bool  # the articles come from sources of different type or access
+
+
+class JournalPage(Page):
+    items: list[JournalRow]
+
+
+class ArticleRow(BaseModel):
+    article_id: int
+    title: str
+    authors: list[str]
+    year: int | None
+    journal_id: int | None
+    journal_name: str | None
+    events: int
+    statuses: dict[str, int]
+    latest_day_zero: date
+
+
+class ArticlePage(Page):
+    items: list[ArticleRow]
+
+
+class EventRow(BaseModel):
+    id: int
+    article_id: int
+    article_title: str
+    journal_id: int | None
+    journal_name: str | None
+    source_type: str | None
+    access_type: str | None
+    substance: str | None
+    event: str | None  # the reported term
+    type: CaseType
+    status: CaseStatus
+    priority: Literal["high", "medium", "low"] | None
+    seriousness: Literal["serious", "non_serious"] | None
+    day_zero: date
+
+
+class EventPage(Page):
+    items: list[EventRow]
+
+
+class StatusCounts(BaseModel):
+    counts: dict[str, int]
+
+
+JournalSort = Literal[
+    "name",
+    "articles",
+    "events",
+    "latest_day_zero",
+    "to_be_reviewed",
+    "in_progress",
+    "approved",
+    "excluded_rejected",
+    "excluded_duplicate",
+]
+ArticleSort = Literal["title", "journal", "year", "events", "latest_day_zero"]
+EventSort = Literal["id", "event", "type", "status", "priority", "seriousness", "day_zero"]
+
+
+@router.get("/by-journal")
+def journals(
+    f: Chosen,
+    sort: JournalSort = "latest_day_zero",
+    direction: Order = "desc",
+    page: PageNumber = 1,
+    page_size: PageSize = 25,
+) -> JournalPage:
+    with get_session() as db:
+        rows, total = queries.by_journal(db, f, sort, direction, page, page_size)
+    items = [
+        JournalRow(
+            journal_id=r.journal_id,
+            name=r.name,
+            articles=r.articles,
+            events=r.events,
+            statuses=queries.statuses_of(r),
+            latest_day_zero=r.latest_day_zero,
+            source_type=r.source_type,
+            access_type=r.access_type,
+            mixed_kinds=r.mixed_kinds,
+        )
+        for r in rows
+    ]
+    return JournalPage(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get("/by-article")
+def articles(
+    f: Chosen,
+    sort: ArticleSort = "latest_day_zero",
+    direction: Order = "desc",
+    page: PageNumber = 1,
+    page_size: PageSize = 25,
+) -> ArticlePage:
+    with get_session() as db:
+        rows, total = queries.by_article(db, f, sort, direction, page, page_size)
+    items = [
+        ArticleRow(
+            article_id=r.article_id,
+            title=r.title,
+            authors=r.authors or [],
+            year=r.publication_year,
+            journal_id=r.journal_id,
+            journal_name=r.journal_name,
+            events=r.events,
+            statuses=queries.statuses_of(r),
+            latest_day_zero=r.latest_day_zero,
+        )
+        for r in rows
+    ]
+    return ArticlePage(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get("")
+def events(
+    f: Chosen,
+    sort: EventSort = "day_zero",
+    direction: Order = "desc",
+    page: PageNumber = 1,
+    page_size: PageSize = 25,
+) -> EventPage:
+    with get_session() as db:
+        rows, total = queries.by_event(db, f, sort, direction, page, page_size)
+    items = [
+        EventRow(
+            id=r.id,
+            article_id=r.article_id,
+            article_title=r.title,
+            journal_id=r.journal_id,
+            journal_name=r.journal_name,
+            source_type=r.source_type,
+            access_type=r.access_type,
+            substance=r.substance,
+            event=r.event,
+            type=r.type,
+            status=r.status,
+            priority=r.priority,
+            seriousness=r.seriousness,
+            day_zero=r.day_zero,
+        )
+        for r in rows
+    ]
+    return EventPage(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get("/status-counts")
+def status_counts(f: Chosen) -> StatusCounts:
+    """Cases per status under every filter but the status: the numbers on the tabs."""
+    with get_session() as db:
+        return StatusCounts(counts=queries.status_counts(db, f))

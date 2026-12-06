@@ -55,6 +55,77 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/cases": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Events */
+    get: operations["events_cases_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/cases/by-article": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Articles */
+    get: operations["articles_cases_by_article_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/cases/by-journal": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Journals */
+    get: operations["journals_cases_by_journal_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/cases/status-counts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Status Counts
+     * @description Cases per status under every filter but the status: the numbers on the tabs.
+     */
+    get: operations["status_counts_cases_status_counts_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -216,10 +287,140 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** ArticlePage */
+    ArticlePage: {
+      /** Items */
+      items: components["schemas"]["ArticleRow"][];
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total: number;
+    };
+    /** ArticleRow */
+    ArticleRow: {
+      /** Article Id */
+      article_id: number;
+      /** Authors */
+      authors: string[];
+      /** Events */
+      events: number;
+      /** Journal Id */
+      journal_id: number | null;
+      /** Journal Name */
+      journal_name: string | null;
+      /**
+       * Latest Day Zero
+       * Format: date
+       */
+      latest_day_zero: string;
+      /** Statuses */
+      statuses: {
+        [key: string]: number;
+      };
+      /** Title */
+      title: string;
+      /** Year */
+      year: number | null;
+    };
+    /** EventPage */
+    EventPage: {
+      /** Items */
+      items: components["schemas"]["EventRow"][];
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total: number;
+    };
+    /** EventRow */
+    EventRow: {
+      /** Access Type */
+      access_type: string | null;
+      /** Article Id */
+      article_id: number;
+      /** Article Title */
+      article_title: string;
+      /**
+       * Day Zero
+       * Format: date
+       */
+      day_zero: string;
+      /** Event */
+      event: string | null;
+      /** Id */
+      id: number;
+      /** Journal Id */
+      journal_id: number | null;
+      /** Journal Name */
+      journal_name: string | null;
+      /** Priority */
+      priority: ("high" | "medium" | "low") | null;
+      /** Seriousness */
+      seriousness: ("serious" | "non_serious") | null;
+      /** Source Type */
+      source_type: string | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        | "to_be_reviewed"
+        | "in_progress"
+        | "approved"
+        | "excluded_rejected"
+        | "excluded_duplicate";
+      /** Substance */
+      substance: string | null;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "possible_adverse_case" | "possible_duplicate";
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
+    };
+    /** JournalPage */
+    JournalPage: {
+      /** Items */
+      items: components["schemas"]["JournalRow"][];
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total: number;
+    };
+    /** JournalRow */
+    JournalRow: {
+      /** Access Type */
+      access_type: string | null;
+      /** Articles */
+      articles: number;
+      /** Events */
+      events: number;
+      /** Journal Id */
+      journal_id: number | null;
+      /**
+       * Latest Day Zero
+       * Format: date
+       */
+      latest_day_zero: string;
+      /** Mixed Kinds */
+      mixed_kinds: boolean;
+      /** Name */
+      name: string | null;
+      /** Source Type */
+      source_type: string | null;
+      /** Statuses */
+      statuses: {
+        [key: string]: number;
+      };
     };
     /** LoginRequest */
     LoginRequest: {
@@ -337,6 +538,13 @@ export interface components {
       /** Url */
       url?: string | null;
     };
+    /** StatusCounts */
+    StatusCounts: {
+      /** Counts */
+      counts: {
+        [key: string]: number;
+      };
+    };
     /** ValidationError */
     ValidationError: {
       /** Context */
@@ -439,6 +647,230 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SessionInfo"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  events_cases_get: {
+    parameters: {
+      query?: {
+        sort?:
+          | "id"
+          | "event"
+          | "type"
+          | "status"
+          | "priority"
+          | "seriousness"
+          | "day_zero";
+        dir?: "asc" | "desc";
+        page?: number;
+        page_size?: number;
+        q?: string | null;
+        type?: ("possible_adverse_case" | "possible_duplicate") | null;
+        status?:
+          | (
+              | "to_be_reviewed"
+              | "in_progress"
+              | "approved"
+              | "excluded_rejected"
+              | "excluded_duplicate"
+            )
+          | null;
+        priority?: ("high" | "medium" | "low" | "not_stated") | null;
+        seriousness?: ("serious" | "non_serious" | "not_stated") | null;
+        journal_id?: number | "none" | null;
+        article_id?: number | null;
+        day_zero_from?: string | null;
+        day_zero_to?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EventPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  articles_cases_by_article_get: {
+    parameters: {
+      query?: {
+        sort?: "title" | "journal" | "year" | "events" | "latest_day_zero";
+        dir?: "asc" | "desc";
+        page?: number;
+        page_size?: number;
+        q?: string | null;
+        type?: ("possible_adverse_case" | "possible_duplicate") | null;
+        status?:
+          | (
+              | "to_be_reviewed"
+              | "in_progress"
+              | "approved"
+              | "excluded_rejected"
+              | "excluded_duplicate"
+            )
+          | null;
+        priority?: ("high" | "medium" | "low" | "not_stated") | null;
+        seriousness?: ("serious" | "non_serious" | "not_stated") | null;
+        journal_id?: number | "none" | null;
+        article_id?: number | null;
+        day_zero_from?: string | null;
+        day_zero_to?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArticlePage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  journals_cases_by_journal_get: {
+    parameters: {
+      query?: {
+        sort?:
+          | "name"
+          | "articles"
+          | "events"
+          | "latest_day_zero"
+          | "to_be_reviewed"
+          | "in_progress"
+          | "approved"
+          | "excluded_rejected"
+          | "excluded_duplicate";
+        dir?: "asc" | "desc";
+        page?: number;
+        page_size?: number;
+        q?: string | null;
+        type?: ("possible_adverse_case" | "possible_duplicate") | null;
+        status?:
+          | (
+              | "to_be_reviewed"
+              | "in_progress"
+              | "approved"
+              | "excluded_rejected"
+              | "excluded_duplicate"
+            )
+          | null;
+        priority?: ("high" | "medium" | "low" | "not_stated") | null;
+        seriousness?: ("serious" | "non_serious" | "not_stated") | null;
+        journal_id?: number | "none" | null;
+        article_id?: number | null;
+        day_zero_from?: string | null;
+        day_zero_to?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JournalPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  status_counts_cases_status_counts_get: {
+    parameters: {
+      query?: {
+        q?: string | null;
+        type?: ("possible_adverse_case" | "possible_duplicate") | null;
+        status?:
+          | (
+              | "to_be_reviewed"
+              | "in_progress"
+              | "approved"
+              | "excluded_rejected"
+              | "excluded_duplicate"
+            )
+          | null;
+        priority?: ("high" | "medium" | "low" | "not_stated") | null;
+        seriousness?: ("serious" | "non_serious" | "not_stated") | null;
+        journal_id?: number | "none" | null;
+        article_id?: number | null;
+        day_zero_from?: string | null;
+        day_zero_to?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StatusCounts"];
         };
       };
       /** @description Validation Error */
