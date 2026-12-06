@@ -173,6 +173,24 @@ class CaseField(Base):
     prompt_version: Mapped[str | None]
 
 
+class ScreeningResult(Base):
+    """One judgement of llm_screening. A call that did not judge leaves only an audit event."""
+
+    __tablename__ = "screening_results"
+
+    id: Mapped[int] = pk()
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id"), index=True)
+    search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"), index=True)
+    decision: Mapped[str]  # relevant | not_relevant | excluded
+    reason: Mapped[str]
+    excluded_by: Mapped[list[str]] = mapped_column(server_default="{}")
+    passages: Mapped[Any] = mapped_column(server_default="[]")  # block, page and position
+    criteria_version: Mapped[str]
+    prompt_version: Mapped[str]
+    model: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class AppSetting(Base):
     __tablename__ = "app_settings"
 

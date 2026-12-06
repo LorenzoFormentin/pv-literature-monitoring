@@ -18,6 +18,9 @@
 - A search = `agent/search.py` (discover, closing) + `agent/graph.py` (per-article nodes); tasks in `app/worker.py`
   (ADR 0013). Graph state holds ids and flags only, never article text. Import LangGraph only after the `agent`
   package (it turns tracing off). A checkpointer upgrade with new library migrations needs an Alembic migration.
+- The screening (`agent/screening.py`) uses criteria files `agent/criteria/v<N>.json` and prompt `screening/v1`, both
+  by exact version (a release is a new file). It runs only with `SCREENING_ENABLED=true`. A failed call is
+  `screening_failed`, never `screened_out` (ADR 0014).
 - Article text comes from `app/extraction.py` (`storage/extracted/<id>.json`, blocks with page and position,
   ADR 0008).
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.

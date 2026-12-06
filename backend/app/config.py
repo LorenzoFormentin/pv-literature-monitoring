@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     azure_openai_llm_deployment: str = ""
     azure_openai_embedding_deployment: str = ""
     azure_openai_timeout_seconds: float = Field(120, gt=0)
+    # Article text goes to the model only when a person has confirmed the data processing agreement
+    # and an EU region or Data Zone for the deployment (plan 12, ADR 0014).
+    screening_enabled: bool = False
     # Demo auth; empty by default because migrations do not need them.
     demo_passphrase: SecretStr = SecretStr("")
     jwt_secret: SecretStr = SecretStr("")

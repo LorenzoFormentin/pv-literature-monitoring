@@ -7,6 +7,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from agent.providers import LLMProvider
 from app.ocr import OcrClient
 from app.scraper_client import Scraper
 
@@ -17,3 +18,5 @@ class Deps:
     scraper: Scraper
     ocr: OcrClient
     storage_path: Path
+    llm: LLMProvider
+    screening_enabled: bool = False

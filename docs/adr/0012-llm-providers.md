@@ -51,6 +51,8 @@ hold what was sent or received, the key or the endpoint.
 `agent_details.outcome` of an AI call is one of `agent.providers.Outcome`:
 `succeeded`, `not_configured`, `unavailable`, `rejected`, `refused`, `filtered`, `incomplete`, `invalid_output`.
 
+`too_long` (T15, provisional, ADR 0014) is also recorded when the text is over the limit and nothing is sent.
+
 Everything but `succeeded` means **the article has not been judged**. `filtered` or `refused` in particular must never
 be read as "no case": medical text can trigger a content filter. The error has to be visible (plan 6.1).
 
@@ -83,6 +85,9 @@ keyword_prefilter (plan 6 and 10), and none of them calls a model: the first one
 - the `outcome` vocabulary is for T14 and later: it is defined now so that the graph can be built on it, and is first
   written by T15;
 - the section "Verified" was added, to record what was measured and what could not be observed.
+
+**2026-12-06 – T15 built the first model call** (ADR 0014): outcomes become article states there, `too_long` was added
+provisionally, and the time limits were kept. Nothing was run against Azure.
 
 ## Sources
 

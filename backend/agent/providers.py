@@ -22,6 +22,8 @@ class Outcome(StrEnum):
     FILTERED = "filtered"
     INCOMPLETE = "incomplete"
     INVALID_OUTPUT = "invalid_output"
+    # Provisional extension (ADR 0014): the text is over the limit, so nothing was sent.
+    TOO_LONG = "too_long"
 
 
 class LLMOutput(BaseModel):

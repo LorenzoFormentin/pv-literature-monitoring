@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from agent.deps import Deps
 from agent.discover import discover_source, window_start
 from agent.graph import FINAL_STATUSES, monitored_products
+from agent.screening import check_ready
 from app.models import Article, AuditEvent, SearchRun, Source
 from app.scraper_client import SourceRef
 from app.search_runs import close_run, open_run
@@ -38,6 +39,14 @@ def start_search(deps: Deps, run_id: int) -> list[tuple[int, str | None]] | None
             close_run(db, run, "failed", reason="No monitored products are configured")
             db.commit()
             return None
+        if deps.screening_enabled:
+            try:
+                check_ready(db)
+            except Exception as error:  # files and settings that could not be read
+                reason = f"The screening cannot start: {type(error).__name__}: {str(error)[:200]}"
+                close_run(db, run, "failed", reason=reason)
+                db.commit()
+                return None
         sources = active_sources(db)
         run.source_ids = [source.id for source in sources]
         trigger = run.trigger
@@ -48,11 +57,13 @@ def start_search(deps: Deps, run_id: int) -> list[tuple[int, str | None]] | None
     for source in sources:
         new |= discover_source(deps, source, run_id, trigger, start)
 
+    # Articles waiting for a screening that is not enabled have nothing to do yet.
+    done = FINAL_STATUSES if deps.screening_enabled else (*FINAL_STATUSES, "selected")
     with deps.session() as db:
         pending = db.scalars(
             select(Article.id)
             .where(Article.source_id.in_([source.id for source in sources]))
-            .where(Article.status.not_in(FINAL_STATUSES))
+            .where(Article.status.not_in(done))
             .order_by(Article.id)
         ).all()
     return [(article_id, new.get(article_id)) for article_id in pending]
@@ -70,6 +81,14 @@ def finish_search(deps: Deps, run_id: int) -> None:
         def count(action: str, *conditions) -> int:
             return db.scalar(events.where(AuditEvent.action == action, *conditions))
 
+        def in_state(*statuses: str) -> int:
+            return db.scalar(
+                select(func.count())
+                .select_from(Article)
+                .where(Article.source_id.in_(run.source_ids), Article.status.in_(statuses))
+            )
+
+        screened = AuditEvent.new_value["decision"].astext
         counts = {
             "sources": len(run.source_ids),
             "sources_failed": count(
@@ -78,12 +97,19 @@ def finish_search(deps: Deps, run_id: int) -> None:
             "new_articles": count("article.discovered"),
             "selected": count("article.selected"),
             "discarded": count("article.discarded"),
+            "screening_enabled": int(deps.screening_enabled),
+            "screened_in": count("article.screened", screened == "relevant"),
+            "screened_out": count("article.screened", screened != "relevant"),
+            "screening_failed": count("article.screening_failed"),
+            # Selected and not screened yet (all of them while the screening is not enabled): the
+            # search is not complete for them (ADR 0014).
+            "awaiting_screening": in_state("selected"),
             # Failed or never reached: they hold no judgement and the next search takes them again.
             "not_judged": db.scalar(
                 select(func.count())
                 .select_from(Article)
                 .where(Article.source_id.in_(run.source_ids))
-                .where(Article.status.not_in(FINAL_STATUSES))
+                .where(Article.status.not_in((*FINAL_STATUSES, "selected")))
             ),
         }
         if counts["sources"] and counts["sources_failed"] == counts["sources"]:

@@ -18,7 +18,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T11 Settings: sources, links and products | Done | #11 | API and screens for sources, products, search frequency and manual start; ADR 0010; verified on Windows (stack, tests, browser); not run on macOS |
 | T12 Remaining pilot source adapters | Deferred: waiting for more pilot sources; does not block T14 | — | T14 depends on T07, T09 and T13; ADR 0011 |
 | T13 LLM and embedding providers, prompt registry | Done, not verified against Azure | #14 | v1 API behind `LLMProvider` / `EmbeddingProvider`, strict structured output, versioned prompts, manual check script; tested with a simulated service; verified on Windows (stack, tests); ADR 0012 |
-| T14 Agent graph: discover, fetch, extract_text, keyword_prefilter | In review, not verified on a real source | #15 | The search job runs the graph with a PostgreSQL checkpointer, one thread per article; `discover` runs outside the graph (deviation from plan §6, node 1); no model called; tested with simulated scraper and OCR, and in containers with real OCR on an invented PDF; verified on Windows; ADR 0013 |
+| T14 Agent graph: discover, fetch, extract_text, keyword_prefilter | Done, not verified on a real source | #15 | The search job runs the graph with a PostgreSQL checkpointer, one thread per article; `discover` runs outside the graph (deviation from plan §6, node 1); no model called; tested with simulated scraper and OCR, and in containers with real OCR on an invented PDF; verified on Windows; ADR 0013 |
+| T15 llm_screening with versioned criteria | In review, not verified against Azure | #16 | Node after `keyword_prefilter`; criteria in versioned files (placeholder set, no criteria), prompt `screening/v1`, table `screening_results`, `SCREENING_ENABLED` default false; tested with a simulated model and in containers without Azure values; verified on Windows; ADR 0014 |
 
 ## Open points
 
@@ -29,9 +30,9 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - Pilot source: **a person must confirm the terms of use** before it is activated (pages declare CC BY-NC-ND 4.0).
 - Only one pilot source (plan §1 asks for 3–5): pipeline and golden set are tested on a single OJS source with HTML
   and PDF.
-- **Before T15, first real search** (T14 never ran on a real source): only after the written confirmation of the pilot
-  terms of use and with the monitored products. First check: download the pilot PDF twice and compare the SHA-256; a
-  PDF whose bytes change keeps the first copy ("already saved", ADR 0007).
+- **First real search** (T14 never ran on a real source): only after the written confirmation of the pilot terms of
+  use and with the monitored products. First check: download the pilot PDF twice and compare the SHA-256; a PDF whose
+  bytes change keeps the first copy ("already saved", ADR 0007).
 - **Deadline: first real search by 31 December 2026.** From 1 January 2027 the 12-month window excludes articles
   carrying only the year 2025, as the pilot source does for articles that went online in July 2026: they would never be
   registered (ADR 0013).
@@ -47,17 +48,30 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - Scraper: only the first page of an OJS archive is read; change it if the search window goes back further.
 - Settings: source dialog, monitored products and search card have no Figma screen: provisional structure (ADR 0010).
 - Source type and access values are provisional (ADR 0010): to confirm with the team.
-- macOS: run the stack and the tests after T11, T08b, T13 and T14 (verified on Windows only).
+- macOS: run the stack and the tests after T11, T08b, T13, T14 and T15 (verified on Windows only).
 - Frontend: apart from sign-in and Settings (sources, products, search), pages show sample data; guide texts (T27), real case form fields and criteria are TODO(info-mancante).
 - Exact Azure OpenAI deployment name and region, and credentials (TODO(info-mancante)): not verified against Azure.
-- **Before T15** (first model call, `llm_screening`; T14 calls no model): run `python -m agent.check_azure` and confirm that structured output works with gpt-6-luna; if it does
-  not, plan B (Chat Completions) stays isolated in the adapter (`backend/agent/azure.py`, ADR 0012).
-- From T15, before real articles reach the model (plan 12): data processing agreement, and a deployment in an EU region or Data
-  Zone, **to be confirmed by whoever creates the deployment**.
-- T15: time limits of the tasks that call a model, the first being `llm_screening` (one call can take 16 minutes in the
-  worst case, ADR 0012).
-- T15: AI model parameters in `app_settings` (plan 7.1) are not built yet.
-- T15: `temperature` and `reasoning_effort` are not sent (model defaults apply): to decide (ADR 0012).
+- **Before enabling the screening** (`SCREENING_ENABLED=true`, default false; ADR 0014): run `python -m agent.check_azure`
+  and confirm that structured output works with gpt-6-luna; if it does not, plan B (Chat Completions) stays isolated in
+  the adapter (`backend/agent/azure.py`, ADR 0012). With the flag off the searches keep articles `selected`, and the
+  summary shows them as `awaiting_screening`.
+- **Before real articles reach the model** (plan 12): data processing agreement, and a deployment in an EU region or Data
+  Zone, **to be confirmed by whoever creates the deployment**. Only then set `SCREENING_ENABLED=true`.
+- **Screening, safety information and special situations:** v1 asks for "possible adverse events for the monitored
+  products". Non-case safety information and special situations (pregnancy, overdose, medication error, off-label use,
+  lack of efficacy) risk ending as `not_relevant`. **Decide with the PV team before real use**; behaviour not changed
+  (ADR 0014).
+- **Screening retry:** articles in `screening_failed` are sent again at every search, with no cap: errors that do not
+  change (`filtered`, `refused`, `rejected`, `too_long`) repeat the cost (ADR 0014).
+- **Context length** of the deployment (TODO(info-mancante)): `MAX_INPUT_CHARACTERS` is a provisional 200,000
+  characters; change it after `check_azure`. `too_long` is a provisional extension of the ADR 0012 vocabulary.
+- Screening: the model's reason is stored in `screening_results` and in the append-only audit trail; the prompt asks not
+  to copy patient identifiers, which is not guaranteed. Articles already judged are not judged again when criteria or
+  prompt change (ADR 0014).
+- Screening: no real call has been made. The time limits of ADR 0013 were kept (one call is 16 minutes at worst), to
+  re-check with real durations; worker memory peak 375 MiB of 512 after start.
+- AI model parameters in `app_settings` (plan 7.1) are not built, and `temperature` and `reasoning_effort` are not sent
+  (ADR 0012): decide after `check_azure` and the golden set (T28).
 - Exclusion criteria and priority rules still undefined (TODO(info-mancante)).
 - Windows: stack and backend tests re-run on 2026-12-05 (after T05 to T11, all passed). Text extraction with real
   documents and the OCR memory measurement were not repeated.
