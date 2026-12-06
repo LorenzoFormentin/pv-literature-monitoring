@@ -39,6 +39,12 @@ undo it: a second graph per source, with its own thread naming.
 | 18 | Statuses: `discovered → fetched → text_extracted → selected \| discarded`, plus `fetch_failed` and `text_extraction_failed`. | A failed article is not judged: it is never "discarded". | – |
 | 19 | New audit action **`article.fetch_failed`** (approved; ADR 0003). The graph calls `extract_article`, so extraction events are the existing ones. | Every node leaves a trace. | `app/audit.py`. |
 
+## Changed in T15 (ADR 0014)
+
+`selected` is no longer a final status: it waits for the screening. New statuses `screened_in`, `screened_out` and
+`screening_failed`; the counts of a run gained the screening keys and `awaiting_screening`, and `not_judged` no longer
+counts the selected ones.
+
 ## Run outcome and counts
 
 `failed` if no active source could be consulted (even when articles left from earlier searches were processed) or if

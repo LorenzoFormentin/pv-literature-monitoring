@@ -127,7 +127,7 @@ The link must keep the `www.` host: the scraper only visits the host of the conf
 
 The worker runs searches queued on Redis (ADR 0013): it reads the active sources, registers the new articles of the
 last `app_settings.search_window_months` months (default 12), then for each article downloads it, extracts the text
-and keeps it if a monitored product is named. No model is called. Without products a search started by hand fails at
+and keeps it if a monitored product is named. With `SCREENING_ENABLED=true` a model then screens it (see "Azure OpenAI"). Without products a search started by hand fails at
 once and no scheduled one is created (warning in the worker log). A scheduled one starts when the interval in
 `app_settings.search_frequency_days` (default 7) has passed, checked at worker start and every hour. Restarting the
 worker closes an open search as `interrupted`. **Activate a real source only after its terms of use are confirmed**
@@ -142,7 +142,7 @@ After changing backend code rebuild both services: `docker compose -f infra/dock
 
 ## Azure OpenAI
 
-Optional until T15: without it the stack runs and a model call fails with `not_configured`. Fill the `AZURE_OPENAI_*`
+Needed only by the screening (ADR 0014): without it the stack runs and a model call fails with `not_configured`. Fill the `AZURE_OPENAI_*`
 variables of `infra/.env` (see `.env.example`; endpoint, key and deployment names are never committed), then recreate
 the services and run the check:
 
@@ -154,6 +154,15 @@ docker compose -f infra/docker-compose.yml run --rm --no-deps worker python -m a
 It makes one LLM call and one embeddings call on invented text (more if a request has to be retried), prints no
 endpoint, key or deployment name, and exits with 1 on failure. Never put article text or patient data in it. Run it by
 hand only: it costs money and is not part of CI (ADR 0012).
+
+### Enabling the screening
+
+`SCREENING_ENABLED` in `infra/.env` is `false` by default: searches stop at the keyword pre-filter and the selected
+articles wait (`awaiting_screening` in the summary of the search). Article text can contain patient data. Set it to
+`true` **only after whoever creates the deployment has confirmed the data processing agreement and an EU region or Data
+Zone** (plan 12), and after `check_azure` has passed. Then recreate the worker. The exclusion criteria are in
+`backend/agent/criteria/` (set 1 has none, `TODO(info-mancante)`); the active number is
+`app_settings.screening_criteria_version`.
 
 ## Text extraction
 
