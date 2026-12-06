@@ -27,7 +27,8 @@
 - Styles are co-located CSS Modules; no CSS framework or UI library. New libraries need approval.
 - Sample data lives only in `src/mocks/`, never inline in components, until the backend endpoint exists. Adverse events
   lists read the API (state in the address, `lib/caseList.ts`); case pages show a notice for a real case number until T18
-  (`RealCaseGuard`, ADR 0016).
+  (`RealCaseGuard`, ADR 0016). The detail of a real case reads the API (`features/cases/detail/`, `lib/caseDetail.ts`);
+  `/approve`, `/approved` and `/duplicates/:id` keep the notice until T23 and T24 (ADR 0017).
 - API types are generated from the backend OpenAPI schema: after an API change run, from the repo root,
   `(cd backend && uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))" > ../frontend/openapi.json)`,
   then `npm run api:types` here (a backend test fails while they differ); section visibility follows the role the backend returns.

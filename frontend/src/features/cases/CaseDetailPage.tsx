@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useParams } from "react-router";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import layout from "../../components/ui/Layout.module.css";
 import { Notice } from "../../components/ui/Notice";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { isRealCaseId } from "../../lib/caseList";
 import { isOpen, TYPE_LABELS, type CaseRecord } from "../../lib/cases";
 import { CASE_DETAILS } from "../../mocks/caseDetail";
 import { NotFoundPage } from "../NotFoundPage";
@@ -11,9 +13,20 @@ import { PriorityBadge, SeriousBadge, StatusBadge } from "./badges";
 import { Badge } from "../../components/ui/Badge";
 import { RecordSidebar } from "./RecordSidebar";
 import { RejectDialog } from "./RejectDialog";
+import { RealCaseDetailPage } from "./detail/RealCaseDetailPage";
 import { useRecord } from "./useRecord";
 
+/** A real case (a number in the address) is read from the API; a sample record keeps its sample page. */
 export function CaseDetailPage() {
+  const { id } = useParams();
+  return isRealCaseId(id) ? (
+    <RealCaseDetailPage key={id} id={Number(id)} />
+  ) : (
+    <SampleDetailPage />
+  );
+}
+
+function SampleDetailPage() {
   const record = useRecord();
   return record ? (
     <Detail key={record.id} record={record} />

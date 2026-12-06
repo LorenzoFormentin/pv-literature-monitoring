@@ -1,3 +1,5 @@
+import { caseNumber, isRealCaseId } from "./caseList";
+
 const SECTIONS: Record<string, string> = {
   "": "Dashboard",
   "adverse-events": "Adverse events",
@@ -8,11 +10,22 @@ const SECTIONS: Record<string, string> = {
 };
 
 // Pages that read everything from the API, or flag their own sample parts.
-const REAL_PAGES = ["/settings/sources", "/settings/criteria"];
+// The Adverse events list reads the API since T17; the pages of a real case (a number in the address)
+// read it or show only a notice, never sample data (ADR 0016, 0017).
+const REAL_PAGES = [
+  "/settings/sources",
+  "/settings/criteria",
+  "/adverse-events",
+];
 
 /** Whether the whole page must be flagged as sample data (ADR 0009). */
 export function showsSampleData(pathname: string): boolean {
-  return !REAL_PAGES.includes(pathname.replace(/\/$/, ""));
+  const path = pathname.replace(/\/$/, "");
+  const [section, id] = path.split("/").filter(Boolean);
+  const ofRealCase =
+    (section === "adverse-events" || section === "duplicates") &&
+    isRealCaseId(id);
+  return !REAL_PAGES.includes(path) && !ofRealCase;
 }
 
 /** The page name shown after "Home". */
@@ -20,5 +33,6 @@ export function pageName(pathname: string): string {
   const [section = "", id, step] = pathname.split("/").filter(Boolean);
   if (!id || section === "settings")
     return SECTIONS[section] ?? "Page not found";
-  return step === "approve" ? `${id} · Approve` : id;
+  const name = isRealCaseId(id) ? caseNumber(Number(id)) : id;
+  return step === "approve" ? `${name} · Approve` : name;
 }

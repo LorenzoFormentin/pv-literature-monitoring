@@ -4,20 +4,27 @@ import { ButtonLink } from "../../components/ui/Button";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { caseNumber, isRealCaseId } from "../../lib/caseList";
 
-// shortcut: until T18 the pages of a case hold sample data only, so a real case (its number in the
-// address) gets this notice and never a sample record; remove the guard when T18 reads the case.
-/** Shows the pending notice for a real case number, and the page itself for sample ids. */
-export function RealCaseGuard({ children }: { children: ReactNode }) {
+// shortcut: approval, rejection and the comparison of duplicates are not built, so the pages of a real
+// case that lead to them show this notice and never sample data; remove the guard of each route when
+// its ticket (T24, T23) reads the case from the API.
+/** Shows the notice for a real case number, and the page itself for sample ids. */
+export function RealCaseGuard({
+  children,
+  message,
+}: {
+  children: ReactNode;
+  message: string;
+}) {
   const { id } = useParams();
   if (!isRealCaseId(id)) return children;
   return (
     <PageHeader
       back={{ to: "/adverse-events?view=event", label: "Adverse events" }}
       title={`Adverse event ${caseNumber(Number(id))}`}
-      description="The case detail arrives with T18."
+      description={message}
       actions={
-        <ButtonLink to="/adverse-events?view=event">
-          Back to the list
+        <ButtonLink to={`/adverse-events/${id}`}>
+          Open the case detail
         </ButtonLink>
       }
     />
