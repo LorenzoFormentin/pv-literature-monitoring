@@ -79,3 +79,18 @@ def test_failed_fetch_requires_a_reason_and_an_article() -> None:
         Event(**failed | {"reason": None})
     with pytest.raises(ValidationError, match="article_id is required"):
         Event(**failed | {"article_id": None})
+
+
+def test_a_screening_that_failed_names_its_reason_and_versions() -> None:
+    failed: dict[str, Any] = {
+        "actor_type": "agent",
+        "action": "article.screening_failed",
+        "article_id": 1,
+        "search_run_id": 1,
+        "reason": "filtered: content filter",
+        "new_value": {"criteria_version": "v1#abc"},
+    }
+    assert Event(**failed).action is Action.ARTICLE_SCREENING_FAILED
+    for missing in ("reason", "new_value"):
+        with pytest.raises(ValidationError, match=f"{missing} is required"):
+            Event(**failed | {missing: None})

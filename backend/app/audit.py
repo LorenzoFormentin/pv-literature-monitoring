@@ -33,6 +33,7 @@ class Action(StrEnum):
     ARTICLE_SELECTED = "article.selected"
     ARTICLE_DISCARDED = "article.discarded"
     ARTICLE_SCREENED = "article.screened"
+    ARTICLE_SCREENING_FAILED = "article.screening_failed"
     ARTICLE_DUPLICATE_DETECTED = "article.duplicate_detected"
     ARTICLE_DUPLICATE_CONFIRMED = "article.duplicate_confirmed"
     ARTICLE_DUPLICATE_DISMISSED = "article.duplicate_dismissed"
@@ -78,6 +79,8 @@ RULES: dict[Action, Rule] = {
     Action.ARTICLE_SELECTED: Rule("article", ("new_value", "reason")),
     Action.ARTICLE_DISCARDED: Rule("article", ("reason",)),
     Action.ARTICLE_SCREENED: Rule("article", ("new_value", "reason", "llm")),
+    # Not judged (never "excluded"): the reason says why, new_value the versions in force.
+    Action.ARTICLE_SCREENING_FAILED: Rule("article", ("new_value", "reason")),
     Action.ARTICLE_DUPLICATE_DETECTED: Rule("article", ("new_value",)),
     Action.ARTICLE_DUPLICATE_CONFIRMED: Rule("article", ("reason",), user_only=True),
     Action.ARTICLE_DUPLICATE_DISMISSED: Rule("article", ("reason",), user_only=True),
