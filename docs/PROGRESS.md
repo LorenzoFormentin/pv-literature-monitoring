@@ -19,7 +19,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T12 Remaining pilot source adapters | Deferred: waiting for more pilot sources; does not block T14 | — | T14 depends on T07, T09 and T13; ADR 0011 |
 | T13 LLM and embedding providers, prompt registry | Done, not verified against Azure | #14 | v1 API behind `LLMProvider` / `EmbeddingProvider`, strict structured output, versioned prompts, manual check script; tested with a simulated service; verified on Windows (stack, tests); ADR 0012 |
 | T14 Agent graph: discover, fetch, extract_text, keyword_prefilter | Done, not verified on a real source | #15 | The search job runs the graph with a PostgreSQL checkpointer, one thread per article; `discover` runs outside the graph (deviation from plan §6, node 1); no model called; tested with simulated scraper and OCR, and in containers with real OCR on an invented PDF; verified on Windows; ADR 0013 |
-| T15 llm_screening with versioned criteria | In review, not verified against Azure | — | Node after `keyword_prefilter`; criteria in versioned files (placeholder set, no criteria), prompt `screening/v1`, table `screening_results`, `SCREENING_ENABLED` default false; tested with a simulated model and in containers without Azure values; verified on Windows; ADR 0014 |
+| T15 llm_screening with versioned criteria | In review, not verified against Azure | #16 | Node after `keyword_prefilter`; criteria in versioned files (placeholder set, no criteria), prompt `screening/v1`, table `screening_results`, `SCREENING_ENABLED` default false; tested with a simulated model and in containers without Azure values; verified on Windows; ADR 0014 |
 
 ## Open points
 
