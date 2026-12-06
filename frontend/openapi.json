@@ -1,6 +1,163 @@
 {
   "components": {
     "schemas": {
+      "ArticleInfo": {
+        "properties": {
+          "access_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Type"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "discovered_at": {
+            "format": "date-time",
+            "title": "Discovered At",
+            "type": "string"
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doi"
+          },
+          "doi_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doi Url"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "journal_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journal Id"
+          },
+          "journal_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journal Name"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "source_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Type"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "authors",
+          "year",
+          "volume",
+          "pages",
+          "doi",
+          "doi_url",
+          "url",
+          "discovered_at",
+          "journal_id",
+          "journal_name",
+          "source_name",
+          "source_type",
+          "access_type"
+        ],
+        "title": "ArticleInfo",
+        "type": "object"
+      },
       "ArticlePage": {
         "properties": {
           "items": {
@@ -106,6 +263,118 @@
           "latest_day_zero"
         ],
         "title": "ArticleRow",
+        "type": "object"
+      },
+      "CaseDetail": {
+        "properties": {
+          "article": {
+            "$ref": "#/components/schemas/ArticleInfo"
+          },
+          "case": {
+            "$ref": "#/components/schemas/CaseInfo"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldInfo"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/PassageInfo"
+            },
+            "title": "Passages",
+            "type": "array"
+          },
+          "screening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["case", "article", "fields", "passages", "screening"],
+        "title": "CaseDetail",
+        "type": "object"
+      },
+      "CaseInfo": {
+        "properties": {
+          "day_zero": {
+            "format": "date",
+            "title": "Day Zero",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "enum": ["high", "medium", "low"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "seriousness": {
+            "anyOf": [
+              {
+                "enum": ["serious", "non_serious"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seriousness"
+          },
+          "status": {
+            "enum": [
+              "to_be_reviewed",
+              "in_progress",
+              "approved",
+              "excluded_rejected",
+              "excluded_duplicate"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "enum": ["possible_adverse_case", "possible_duplicate"],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status",
+          "priority",
+          "seriousness",
+          "day_zero",
+          "rejection_reason"
+        ],
+        "title": "CaseInfo",
         "type": "object"
       },
       "EventPage": {
@@ -279,6 +548,71 @@
         "title": "EventRow",
         "type": "object"
       },
+      "FieldInfo": {
+        "properties": {
+          "ai_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Value"
+          },
+          "edited": {
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "passages": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Passages",
+            "type": "array"
+          },
+          "proposal": {
+            "title": "Proposal",
+            "type": "boolean"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "section",
+          "value",
+          "edited",
+          "ai_value",
+          "proposal",
+          "passages"
+        ],
+        "title": "FieldInfo",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -420,6 +754,39 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "PassageInfo": {
+        "properties": {
+          "block_index": {
+            "title": "Block Index",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "used_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": ["number", "block_index", "text", "pages", "used_by"],
+        "title": "PassageInfo",
+        "type": "object"
+      },
       "ProductInfo": {
         "properties": {
           "active_ingredient": {
@@ -553,6 +920,46 @@
           "counts"
         ],
         "title": "RunInfo",
+        "type": "object"
+      },
+      "ScreeningInfo": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "criteria_version": {
+            "title": "Criteria Version",
+            "type": "string"
+          },
+          "decision": {
+            "enum": ["relevant", "not_relevant", "excluded"],
+            "title": "Decision",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "reason",
+          "criteria_version",
+          "prompt_version",
+          "model",
+          "created_at"
+        ],
+        "title": "ScreeningInfo",
         "type": "object"
       },
       "SearchSettings": {
@@ -1900,6 +2307,66 @@
           }
         },
         "summary": "Status Counts",
+        "tags": ["cases"]
+      }
+    },
+    "/cases/{case_id}": {
+      "get": {
+        "description": "One case. An id that is not a positive whole number is as unknown as a missing case.",
+        "operationId": "detail_cases__case_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Case not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Detail",
         "tags": ["cases"]
       }
     },

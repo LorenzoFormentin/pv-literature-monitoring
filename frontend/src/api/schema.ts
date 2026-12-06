@@ -126,6 +126,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/cases/{case_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Detail
+     * @description One case. An id that is not a positive whole number is as unknown as a missing case.
+     */
+    get: operations["detail_cases__case_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -287,6 +307,42 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** ArticleInfo */
+    ArticleInfo: {
+      /** Access Type */
+      access_type: string | null;
+      /** Authors */
+      authors: string[];
+      /**
+       * Discovered At
+       * Format: date-time
+       */
+      discovered_at: string;
+      /** Doi */
+      doi: string | null;
+      /** Doi Url */
+      doi_url: string | null;
+      /** Id */
+      id: number;
+      /** Journal Id */
+      journal_id: number | null;
+      /** Journal Name */
+      journal_name: string | null;
+      /** Pages */
+      pages: string | null;
+      /** Source Name */
+      source_name: string;
+      /** Source Type */
+      source_type: string | null;
+      /** Title */
+      title: string;
+      /** Url */
+      url: string | null;
+      /** Volume */
+      volume: string | null;
+      /** Year */
+      year: number | null;
+    };
     /** ArticlePage */
     ArticlePage: {
       /** Items */
@@ -323,6 +379,47 @@ export interface components {
       title: string;
       /** Year */
       year: number | null;
+    };
+    /** CaseDetail */
+    CaseDetail: {
+      article: components["schemas"]["ArticleInfo"];
+      case: components["schemas"]["CaseInfo"];
+      /** Fields */
+      fields: components["schemas"]["FieldInfo"][];
+      /** Passages */
+      passages: components["schemas"]["PassageInfo"][];
+      screening: components["schemas"]["ScreeningInfo"] | null;
+    };
+    /** CaseInfo */
+    CaseInfo: {
+      /**
+       * Day Zero
+       * Format: date
+       */
+      day_zero: string;
+      /** Id */
+      id: number;
+      /** Priority */
+      priority: ("high" | "medium" | "low") | null;
+      /** Rejection Reason */
+      rejection_reason: string | null;
+      /** Seriousness */
+      seriousness: ("serious" | "non_serious") | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        | "to_be_reviewed"
+        | "in_progress"
+        | "approved"
+        | "excluded_rejected"
+        | "excluded_duplicate";
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "possible_adverse_case" | "possible_duplicate";
     };
     /** EventPage */
     EventPage: {
@@ -380,6 +477,25 @@ export interface components {
        */
       type: "possible_adverse_case" | "possible_duplicate";
     };
+    /** FieldInfo */
+    FieldInfo: {
+      /** Ai Value */
+      ai_value: string | null;
+      /** Edited */
+      edited: boolean;
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+      /** Passages */
+      passages: number[];
+      /** Proposal */
+      proposal: boolean;
+      /** Section */
+      section: string;
+      /** Value */
+      value: string | null;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -432,6 +548,19 @@ export interface components {
        */
       role: "user" | "superadmin";
     };
+    /** PassageInfo */
+    PassageInfo: {
+      /** Block Index */
+      block_index: number;
+      /** Number */
+      number: number;
+      /** Pages */
+      pages: number[];
+      /** Text */
+      text: string;
+      /** Used By */
+      used_by: string[];
+    };
     /** ProductInfo */
     ProductInfo: {
       /** Active Ingredient */
@@ -479,6 +608,27 @@ export interface components {
       started_at: string;
       /** Trigger */
       trigger: string;
+    };
+    /** ScreeningInfo */
+    ScreeningInfo: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Criteria Version */
+      criteria_version: string;
+      /**
+       * Decision
+       * @enum {string}
+       */
+      decision: "relevant" | "not_relevant" | "excluded";
+      /** Model */
+      model: string;
+      /** Prompt Version */
+      prompt_version: string;
+      /** Reason */
+      reason: string;
     };
     /** SearchSettings */
     SearchSettings: {
@@ -872,6 +1022,46 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["StatusCounts"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  detail_cases__case_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CaseDetail"];
+        };
+      };
+      /** @description Case not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

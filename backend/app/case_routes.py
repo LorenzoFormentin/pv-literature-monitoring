@@ -1,6 +1,6 @@
-"""Adverse events: the three lists (by journal, article, event). Read-only, both roles (ADR 0016).
+"""Adverse events: the three lists and the detail of a case. Read-only, both roles (ADR 0016, 0017).
 
-Reads write no audit event. The detail, the approval and the edits arrive with T18 and later.
+Reads write no audit event. Approval, rejection and edits arrive with T24.
 """
 
 from datetime import date
@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from app import case_queries as queries
 from app.auth import require_user
+from app.case_detail import CaseDetail, load_detail
 from app.case_queries import MAX_PAGE_SIZE, MAX_QUERY_LENGTH, Direction, Filters
 from app.db import get_session
 
@@ -227,3 +228,19 @@ def status_counts(f: Chosen) -> StatusCounts:
     """Cases per status under every filter but the status: the numbers on the tabs."""
     with get_session() as db:
         return StatusCounts(counts=queries.status_counts(db, f))
+
+
+NOT_FOUND = "Case not found"
+MAX_CASE_ID = 2**63 - 1  # the largest number the database can hold
+
+
+@router.get("/{case_id}", responses={404: {"description": NOT_FOUND}})
+def detail(case_id: str) -> CaseDetail:
+    """One case. An id that is not a positive whole number is as unknown as a missing case."""
+    if not (case_id.isascii() and case_id.isdigit()) or not 0 < int(case_id) <= MAX_CASE_ID:
+        raise HTTPException(404, NOT_FOUND)
+    with get_session() as db:
+        found = load_detail(db, int(case_id))
+    if found is None:
+        raise HTTPException(404, NOT_FOUND)
+    return found
