@@ -30,6 +30,8 @@
   are read in the same statement, never per row (ADR 0016).
 - The case detail (`app/case_detail.py`) is read-only too: field values are patient data, so never in a log or an error
   message; a bad id is the same fixed 404; addresses go out only if http(s) (ADR 0017).
+- The dashboard (`app/dashboard_routes.py`) returns counts and source names only; the notices are decided here and
+  worded in the frontend; `/cases` takes several `status` values for the work queue (ADR 0018).
 - Article text comes from `app/extraction.py` (`storage/extracted/<id>.json`, blocks with page and position,
   ADR 0008).
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.
