@@ -76,3 +76,25 @@
   background: none;
   color: var(--text-primary);
 }
+
+.passage:target {
+  outline: 0.125rem solid var(--text-warning);
+}
+
+.refs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-inline: var(--space-2);
+}
+
+.value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dataSection {
+  margin-top: var(--space-4);
+}

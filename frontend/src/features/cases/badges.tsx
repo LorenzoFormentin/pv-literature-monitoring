@@ -61,11 +61,17 @@ export function TypeLabel({ type }: { type: CaseType }) {
 }
 
 /** The priority and seriousness of a record from the API; empty when the article does not say. */
-export function ListPriority({ value }: { value: EventRow["priority"] }) {
+export function ListPriority({
+  value,
+  suffix = "",
+}: {
+  value: EventRow["priority"];
+  suffix?: string;
+}) {
   if (!value) return <span className="muted">Not stated</span>;
   return (
     <Badge tone={value === "high" ? "warning" : "neutral"}>
-      {PRIORITY_LABELS[value]}
+      {PRIORITY_LABELS[value] + suffix}
     </Badge>
   );
 }

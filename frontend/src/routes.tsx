@@ -44,18 +44,11 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, path: "/", element: <DashboardPage /> },
           { path: "adverse-events", element: <AdverseEventsPage /> },
-          {
-            path: "adverse-events/:id",
-            element: (
-              <RealCaseGuard>
-                <CaseDetailPage />
-              </RealCaseGuard>
-            ),
-          },
+          { path: "adverse-events/:id", element: <CaseDetailPage /> },
           {
             path: "adverse-events/:id/approve",
             element: (
-              <RealCaseGuard>
+              <RealCaseGuard message="Approval and rejection arrive with T24.">
                 <ApproveDraftPage />
               </RealCaseGuard>
             ),
@@ -63,7 +56,7 @@ export const routes: RouteObject[] = [
           {
             path: "adverse-events/:id/approved",
             element: (
-              <RealCaseGuard>
+              <RealCaseGuard message="Approval and rejection arrive with T24.">
                 <ApprovedPage />
               </RealCaseGuard>
             ),
@@ -72,7 +65,7 @@ export const routes: RouteObject[] = [
           {
             path: "duplicates/:id",
             element: (
-              <RealCaseGuard>
+              <RealCaseGuard message="The comparison of possible duplicates arrives with T23.">
                 <ComparePage />
               </RealCaseGuard>
             ),
