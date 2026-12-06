@@ -55,8 +55,19 @@ export const SORTS: Record<
   },
 };
 
-export function readOrder(params: URLSearchParams, view: View) {
-  const { first, keys } = SORTS[view];
+/** What a list starts with when the address says nothing (the work queue: open cases, by priority). */
+export type ListDefaults = {
+  status?: readonly string[];
+  order?: { sort: string; dir: Direction };
+};
+
+export function readOrder(
+  params: URLSearchParams,
+  view: View,
+  defaults?: ListDefaults,
+) {
+  const { keys } = SORTS[view];
+  const first = defaults?.order ?? SORTS[view].first;
   const sort = params.get("sort") ?? "";
   if (!keys.includes(sort)) return first;
   return { sort, dir: params.get("dir") === "asc" ? "asc" : "desc" } as const;
@@ -80,9 +91,15 @@ export function filterQuery(params: URLSearchParams, withStatus = true) {
 }
 
 /** The whole query of a list: filters, order and page. */
-export function listQuery(params: URLSearchParams, view: View): string {
+export function listQuery(
+  params: URLSearchParams,
+  view: View,
+  defaults?: ListDefaults,
+): string {
   const query = filterQuery(params);
-  const { sort, dir } = readOrder(params, view);
+  if (!query.has("status"))
+    for (const status of defaults?.status ?? []) query.append("status", status);
+  const { sort, dir } = readOrder(params, view, defaults);
   query.set("sort", sort);
   query.set("dir", dir);
   query.set("page", String(readPage(params)));

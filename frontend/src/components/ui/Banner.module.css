@@ -1,0 +1,21 @@
+.banner {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--font-label);
+}
+
+.info {
+  background: var(--bg-info);
+  color: var(--text-info);
+}
+
+.warning {
+  background: var(--bg-warning);
+  color: var(--text-warning);
+}
+
+.error {
+  background: var(--bg-danger);
+  color: var(--text-danger);
+}

@@ -66,7 +66,7 @@ const COLUMNS: Column<ArticleRow>[] = [
 ];
 
 export function ArticlesView() {
-  const { params, data, error, server } = useCaseList(
+  const { params, data, error, server, reload } = useCaseList(
     "article",
     api.caseArticles,
   );
@@ -78,7 +78,11 @@ export function ArticlesView() {
         journal={data?.items[0]?.journal_name}
       />
       <ListToolbar placeholder="Search by title, author or journal…" />
-      <ListStatus loaded={Boolean(data)} error={error} />
+      <ListStatus
+        loaded={Boolean(data)}
+        error={error}
+        onRetry={() => void reload()}
+      />
       {data && (
         <DataTable
           columns={COLUMNS}

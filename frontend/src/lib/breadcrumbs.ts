@@ -12,7 +12,9 @@ const SECTIONS: Record<string, string> = {
 // Pages that read everything from the API, or flag their own sample parts.
 // The Adverse events list reads the API since T17; the pages of a real case (a number in the address)
 // read it or show only a notice, never sample data (ADR 0016, 0017).
+// The dashboard reads the API since T19 ("/" is "" once the trailing slash is cut; ADR 0018).
 const REAL_PAGES = [
+  "",
   "/settings/sources",
   "/settings/criteria",
   "/adverse-events",
