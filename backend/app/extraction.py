@@ -88,8 +88,8 @@ def extract_article(
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         partial = target.with_name(target.name + ".part")
-        # shortcut: a new extraction replaces the previous one; keep versions once case fields
-        # point to its passages (T16).
+        # shortcut: a new extraction replaces the previous one. Cases keep the text of their
+        # passages (ADR 0015), so they stay readable; keep versions if the block numbers must too.
         partial.write_text(data, encoding="utf-8")
         os.replace(partial, target)
     except Exception as error:  # whatever stopped it, a time limit included, is recorded

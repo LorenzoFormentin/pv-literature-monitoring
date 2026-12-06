@@ -17,6 +17,7 @@ from langgraph.graph import END, START, StateGraph
 from psycopg.rows import dict_row
 from sqlalchemy import select
 
+from agent.case_extraction import extract_cases
 from agent.deps import Deps
 from agent.prefilter import ProductTerms, find_products, products_hash
 from agent.screening import screen_article
@@ -27,8 +28,9 @@ from app.models import Article, Product, SearchRun, Source
 from app.scraper_client import ScraperError, SourceRef
 
 # Nothing more to do for these. "selected" waits for the screening, "screening_failed" for a retry.
-FINAL_STATUSES = ("discarded", "screened_in", "screened_out")
+FINAL_STATUSES = ("discarded", "screened_out", "cases_created", "no_case_found")
 AWAITING_SCREENING = ("selected", "screening_failed")
+AWAITING_EXTRACTION = ("screened_in", "extraction_failed")
 
 
 class ArticleState(TypedDict):
@@ -121,7 +123,8 @@ def _extract_text(deps: Deps, state: ArticleState) -> dict:
     article_id = state["article_id"]
     with deps.session() as db:
         status = db.get_one(Article, article_id).status
-    if status in ("text_extracted", *AWAITING_SCREENING) and _extracted(deps, article_id).is_file():
+    waiting = ("text_extracted", *AWAITING_SCREENING, *AWAITING_EXTRACTION)
+    if status in waiting and _extracted(deps, article_id).is_file():
         return {"stop": False}
     with deps.session() as db:
         try:
@@ -143,7 +146,7 @@ def _keyword_prefilter(deps: Deps, state: ArticleState) -> dict:
     started = time.monotonic()
     article_id = state["article_id"]
     with deps.session() as db:
-        if db.get_one(Article, article_id).status in AWAITING_SCREENING:
+        if db.get_one(Article, article_id).status in (*AWAITING_SCREENING, *AWAITING_EXTRACTION):
             return {"stop": False}  # already selected: the product list is not applied again
     products = monitored_products(deps)
     if not products:  # deleted while the search ran: judge nothing, discard nothing
@@ -182,13 +185,32 @@ def _keyword_prefilter(deps: Deps, state: ArticleState) -> dict:
 def _llm_screening(deps: Deps, state: ArticleState) -> dict:
     """Without SCREENING_ENABLED nothing is sent and the article stays "selected" (ADR 0014)."""
     article_id = state["article_id"]
+    with deps.session() as db:
+        if db.get_one(Article, article_id).status in AWAITING_EXTRACTION:
+            return {"stop": False}  # already screened in
     if not deps.screening_enabled:
         return {"stop": True}
     products = monitored_products(deps)
     if not products:
         return {"stop": True}
     text = ExtractedArticle.model_validate_json(_extracted(deps, article_id).read_bytes())
-    screen_article(deps, article_id, state["search_run_id"], products, text)
+    # Only an article judged relevant goes on to the extraction.
+    return {"stop": not screen_article(deps, article_id, state["search_run_id"], products, text)}
+
+
+def _case_extraction(deps: Deps, state: ArticleState) -> dict:
+    """Without EXTRACTION_ENABLED (and the screening) the article stays "screened_in" (ADR 0015)."""
+    article_id = state["article_id"]
+    if not deps.extraction_active:
+        return {"stop": True}
+    with deps.session() as db:
+        if db.get_one(Article, article_id).status not in AWAITING_EXTRACTION:
+            return {"stop": True}  # screened out, or the screening did not judge it
+    products = monitored_products(deps)
+    if not products:
+        return {"stop": True}
+    text = ExtractedArticle.model_validate_json(_extracted(deps, article_id).read_bytes())
+    extract_cases(deps, article_id, state["search_run_id"], products, text)
     return {"stop": True}
 
 
@@ -198,11 +220,13 @@ def build_graph(deps: Deps) -> StateGraph:
     graph.add_node("extract_text", lambda state: _extract_text(deps, state))
     graph.add_node("keyword_prefilter", lambda state: _keyword_prefilter(deps, state))
     graph.add_node("llm_screening", lambda state: _llm_screening(deps, state))
+    graph.add_node("case_extraction", lambda state: _case_extraction(deps, state))
     graph.add_edge(START, "fetch")
     steps = (
         ("fetch", "extract_text"),
         ("extract_text", "keyword_prefilter"),
         ("keyword_prefilter", "llm_screening"),
+        ("llm_screening", "case_extraction"),
     )
     for node, following in steps:
         graph.add_conditional_edges(
@@ -210,7 +234,7 @@ def build_graph(deps: Deps) -> StateGraph:
             lambda state, following=following: END if state["stop"] else following,
             [following, END],
         )
-    graph.add_edge("llm_screening", END)
+    graph.add_edge("case_extraction", END)
     return graph
 
 
@@ -235,8 +259,11 @@ def process_article(deps: Deps, article_id: int, run_id: int, pdf_url: str | Non
             return  # closed as failed or interrupted: the next search takes the article again
         if article is None or article.status in FINAL_STATUSES:
             return
-        if article.status == "selected" and not deps.screening_enabled:
-            return  # nothing to do until the screening is enabled: no checkpoint, no event
+        # Nothing to do until the next stage is enabled: no checkpoint, no event.
+        if article.status in AWAITING_SCREENING and not deps.screening_enabled:
+            return
+        if article.status in AWAITING_EXTRACTION and not deps.extraction_active:
+            return
     state = ArticleState(article_id=article_id, search_run_id=run_id, pdf_url=pdf_url, stop=False)
     with checkpointer() as saver:
         build_graph(deps).compile(checkpointer=saver).invoke(

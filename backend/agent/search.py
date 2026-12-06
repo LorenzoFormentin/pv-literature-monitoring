@@ -5,10 +5,10 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from agent import case_extraction, screening
 from agent.deps import Deps
 from agent.discover import discover_source, window_start
-from agent.graph import FINAL_STATUSES, monitored_products
-from agent.screening import check_ready
+from agent.graph import AWAITING_EXTRACTION, AWAITING_SCREENING, FINAL_STATUSES, monitored_products
 from app.models import Article, AuditEvent, SearchRun, Source
 from app.scraper_client import SourceRef
 from app.search_runs import close_run, open_run
@@ -41,8 +41,10 @@ def start_search(deps: Deps, run_id: int) -> list[tuple[int, str | None]] | None
             return None
         if deps.screening_enabled:
             try:
-                check_ready(db)
-            except Exception as error:  # files and settings that could not be read
+                screening.check_ready(db)
+                if deps.extraction_active:
+                    case_extraction.check_ready(db)
+            except Exception as error:  # files, settings and definitions that could not be read
                 reason = f"The screening cannot start: {type(error).__name__}: {str(error)[:200]}"
                 close_run(db, run, "failed", reason=reason)
                 db.commit()
@@ -57,8 +59,12 @@ def start_search(deps: Deps, run_id: int) -> list[tuple[int, str | None]] | None
     for source in sources:
         new |= discover_source(deps, source, run_id, trigger, start)
 
-    # Articles waiting for a screening that is not enabled have nothing to do yet.
-    done = FINAL_STATUSES if deps.screening_enabled else (*FINAL_STATUSES, "selected")
+    # Articles waiting for a stage that is not enabled have nothing to do yet.
+    done = FINAL_STATUSES
+    if not deps.screening_enabled:
+        done += AWAITING_SCREENING
+    if not deps.extraction_active:
+        done += AWAITING_EXTRACTION
     with deps.session() as db:
         pending = db.scalars(
             select(Article.id)
@@ -101,6 +107,14 @@ def finish_search(deps: Deps, run_id: int) -> None:
             "screened_in": count("article.screened", screened == "relevant"),
             "screened_out": count("article.screened", screened != "relevant"),
             "screening_failed": count("article.screening_failed"),
+            "extraction_enabled": int(deps.extraction_active),
+            "cases_created": count("case.created"),
+            "no_case_found": count(
+                "article.extracted", AuditEvent.new_value["cases"].astext == "0"
+            ),
+            "extraction_failed": count("article.extraction_failed"),
+            # Screened in and not extracted yet: the search is not complete for them (ADR 0015).
+            "awaiting_extraction": in_state("screened_in"),
             # Selected and not screened yet (all of them while the screening is not enabled): the
             # search is not complete for them (ADR 0014).
             "awaiting_screening": in_state("selected"),
@@ -109,7 +123,7 @@ def finish_search(deps: Deps, run_id: int) -> None:
                 select(func.count())
                 .select_from(Article)
                 .where(Article.source_id.in_(run.source_ids))
-                .where(Article.status.not_in((*FINAL_STATUSES, "selected")))
+                .where(Article.status.not_in((*FINAL_STATUSES, "selected", "screened_in")))
             ),
         }
         if counts["sources"] and counts["sources_failed"] == counts["sources"]:
