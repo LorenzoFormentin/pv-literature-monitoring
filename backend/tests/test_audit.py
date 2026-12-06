@@ -94,3 +94,32 @@ def test_a_screening_that_failed_names_its_reason_and_versions() -> None:
     for missing in ("reason", "new_value"):
         with pytest.raises(ValidationError, match=f"{missing} is required"):
             Event(**failed | {missing: None})
+
+
+def test_extraction_events_carry_versions_and_never_values() -> None:
+    extracted: dict[str, Any] = {
+        "actor_type": "agent",
+        "action": "article.extracted",
+        "article_id": 1,
+        "search_run_id": 1,
+        "new_value": {"cases": 0, "schema_version": "case_schema#abc"},
+        "agent_details": {"model": "m", "prompt_version": "case_extraction@v1#abc"},
+    }
+    assert Event(**extracted).action is Action.ARTICLE_EXTRACTED
+    with pytest.raises(ValidationError, match="prompt_version"):
+        Event(**extracted | {"agent_details": {"model": "m"}})
+    with pytest.raises(ValidationError, match="new_value is required"):
+        Event(**extracted | {"new_value": None})
+
+    failed: dict[str, Any] = {
+        "actor_type": "agent",
+        "action": "article.extraction_failed",
+        "article_id": 1,
+        "search_run_id": 1,
+        "reason": "too_long: 10 characters, limit 5",
+        "new_value": {"schema_version": "case_schema#abc"},
+    }
+    assert Event(**failed).action is Action.ARTICLE_EXTRACTION_FAILED
+    for missing in ("reason", "new_value"):
+        with pytest.raises(ValidationError, match=f"{missing} is required"):
+            Event(**failed | {missing: None})
