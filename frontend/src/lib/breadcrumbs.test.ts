@@ -17,6 +17,7 @@ it("flags only the pages that still show sample data", () => {
 });
 
 it("does not flag the pages that read the API or show only a notice", () => {
+  expect(showsSampleData("/")).toBe(false);
   expect(showsSampleData("/adverse-events")).toBe(false);
   expect(showsSampleData("/adverse-events/29")).toBe(false);
   expect(showsSampleData("/adverse-events/29/approve/")).toBe(false);
@@ -27,5 +28,5 @@ it("still flags the sample records, which have ids of their own", () => {
   expect(showsSampleData("/adverse-events/AE-0026")).toBe(true);
   expect(showsSampleData("/duplicates/AE-0026")).toBe(true);
   expect(showsSampleData("/duplicates")).toBe(true);
-  expect(showsSampleData("/")).toBe(true);
+  expect(showsSampleData("/activity-log")).toBe(true);
 });

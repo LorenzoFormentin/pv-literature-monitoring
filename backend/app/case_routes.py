@@ -28,7 +28,7 @@ Seriousness = Literal["serious", "non_serious", "not_stated"]
 def filters(
     q: Annotated[str | None, Query(max_length=MAX_QUERY_LENGTH)] = None,
     type: CaseType | None = None,  # noqa: A002 - the name of the query parameter
-    status: CaseStatus | None = None,
+    status: Annotated[list[CaseStatus] | None, Query()] = None,  # repeat it for several
     priority: Priority | None = None,
     seriousness: Seriousness | None = None,
     journal_id: Annotated[int | Literal["none"] | None, Query()] = None,
@@ -42,7 +42,7 @@ def filters(
     return Filters(
         q=q,
         type=type,
-        status=status,
+        status=tuple(dict.fromkeys(status or ())),
         priority=priority,
         seriousness=seriousness,
         journal_id=journal_id if isinstance(journal_id, int) else None,

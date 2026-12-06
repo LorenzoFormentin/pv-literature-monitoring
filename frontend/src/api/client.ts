@@ -16,6 +16,7 @@ export type ArticlePage = Schemas["ArticlePage"];
 export type EventPage = Schemas["EventPage"];
 export type StatusCounts = Schemas["StatusCounts"];
 export type CaseDetail = Schemas["CaseDetail"];
+export type DashboardInfo = Schemas["DashboardInfo"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -100,6 +101,7 @@ export const api = {
   caseArticles: (query: string) =>
     get<ArticlePage>(`/cases/by-article?${query}`),
   caseEvents: (query: string) => get<EventPage>(`/cases?${query}`),
+  dashboard: () => get<DashboardInfo>("/dashboard"),
   caseDetail: (id: number) => get<CaseDetail>(`/cases/${id}`),
   caseStatusCounts: (query: string) =>
     get<StatusCounts>(`/cases/status-counts?${query}`),

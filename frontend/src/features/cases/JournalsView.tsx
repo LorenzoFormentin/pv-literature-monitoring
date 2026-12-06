@@ -72,11 +72,18 @@ const COLUMNS: Column<JournalRow>[] = [
 ];
 
 export function JournalsView() {
-  const { data, error, server } = useCaseList("journal", api.caseJournals);
+  const { data, error, server, reload } = useCaseList(
+    "journal",
+    api.caseJournals,
+  );
   return (
     <>
       <ListToolbar placeholder="Search journals…" />
-      <ListStatus loaded={Boolean(data)} error={error} />
+      <ListStatus
+        loaded={Boolean(data)}
+        error={error}
+        onRetry={() => void reload()}
+      />
       {data && (
         <DataTable
           columns={COLUMNS}

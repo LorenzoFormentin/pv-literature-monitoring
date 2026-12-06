@@ -377,6 +377,48 @@
         "title": "CaseInfo",
         "type": "object"
       },
+      "DashboardInfo": {
+        "properties": {
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "last_search": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastSearch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "to_be_reviewed": {
+            "title": "To Be Reviewed",
+            "type": "integer"
+          },
+          "to_be_reviewed_duplicates": {
+            "title": "To Be Reviewed Duplicates",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "to_be_reviewed",
+          "to_be_reviewed_duplicates",
+          "in_progress",
+          "last_search",
+          "notices"
+        ],
+        "title": "DashboardInfo",
+        "type": "object"
+      },
       "EventPage": {
         "properties": {
           "items": {
@@ -737,6 +779,93 @@
         "title": "JournalRow",
         "type": "object"
       },
+      "LastSearch": {
+        "properties": {
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "new_articles": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Articles"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": ["succeeded", "failed", "interrupted"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources"
+          },
+          "sources_failed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources Failed"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "trigger": {
+            "enum": ["scheduled", "manual"],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trigger",
+          "started_at",
+          "finished_at",
+          "outcome",
+          "new_articles",
+          "sources",
+          "sources_failed"
+        ],
+        "title": "LastSearch",
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "passphrase": {
@@ -752,6 +881,64 @@
         },
         "required": ["passphrase", "role"],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "Notice": {
+        "properties": {
+          "code": {
+            "enum": [
+              "search_failed",
+              "search_interrupted",
+              "search_in_progress",
+              "sources_failed",
+              "awaiting_screening",
+              "awaiting_extraction",
+              "screening_failed",
+              "extraction_failed",
+              "no_active_source",
+              "no_products"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "level": {
+            "enum": ["error", "warning", "info"],
+            "title": "Level",
+            "type": "string"
+          },
+          "names": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": ["code", "level"],
+        "title": "Notice",
         "type": "object"
       },
       "PassageInfo": {
@@ -1416,14 +1603,17 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "to_be_reviewed",
-                    "in_progress",
-                    "approved",
-                    "excluded_rejected",
-                    "excluded_duplicate"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "to_be_reviewed",
+                      "in_progress",
+                      "approved",
+                      "excluded_rejected",
+                      "excluded_duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -1671,14 +1861,17 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "to_be_reviewed",
-                    "in_progress",
-                    "approved",
-                    "excluded_rejected",
-                    "excluded_duplicate"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "to_be_reviewed",
+                      "in_progress",
+                      "approved",
+                      "excluded_rejected",
+                      "excluded_duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -1936,14 +2129,17 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "to_be_reviewed",
-                    "in_progress",
-                    "approved",
-                    "excluded_rejected",
-                    "excluded_duplicate"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "to_be_reviewed",
+                      "in_progress",
+                      "approved",
+                      "excluded_rejected",
+                      "excluded_duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -2146,14 +2342,17 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "to_be_reviewed",
-                    "in_progress",
-                    "approved",
-                    "excluded_rejected",
-                    "excluded_duplicate"
-                  ],
-                  "type": "string"
+                  "items": {
+                    "enum": [
+                      "to_be_reviewed",
+                      "in_progress",
+                      "approved",
+                      "excluded_rejected",
+                      "excluded_duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -2368,6 +2567,53 @@
         },
         "summary": "Detail",
         "tags": ["cases"]
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "operationId": "dashboard_dashboard_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dashboard",
+        "tags": ["dashboard"]
       }
     },
     "/health": {
