@@ -5,7 +5,7 @@ import { CRITERIA, VERSIONS } from "../../mocks/settings";
 import { ReadOnlyFields } from "./ReadOnlyFields";
 import styles from "./settings.module.css";
 
-/** Criteria versions arrive with the screening (T15). */
+/** Sample data: the screening reads versioned files (ADR 0014); showing and approving versions has no Figma flow yet. */
 export function SampleCriteria() {
   const sample = <Badge tone="warning">Sample data</Badge>;
   return (
