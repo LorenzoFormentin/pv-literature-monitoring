@@ -20,7 +20,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T13 LLM and embedding providers, prompt registry | Done, not verified against Azure | #14 | v1 API behind `LLMProvider` / `EmbeddingProvider`, strict structured output, versioned prompts, manual check script; tested with a simulated service; verified on Windows (stack, tests); ADR 0012 |
 | T14 Agent graph: discover, fetch, extract_text, keyword_prefilter | Done, not verified on a real source | #15 | The search job runs the graph with a PostgreSQL checkpointer, one thread per article; `discover` runs outside the graph (deviation from plan §6, node 1); no model called; tested with simulated scraper and OCR, and in containers with real OCR on an invented PDF; verified on Windows; ADR 0013 |
 | T15 llm_screening with versioned criteria | Done, not verified against Azure | #16 | Node after `keyword_prefilter`; criteria in versioned files (placeholder set, no criteria), prompt `screening/v1`, table `screening_results`, `SCREENING_ENABLED` default false; tested with a simulated model and in containers without Azure values; verified on Windows; ADR 0014 |
-| T16 Case schema and case_extraction | In review, not verified against Azure | #17 | Node after `llm_screening`; fields in `case_schema` (16 placeholders from the Figma), cases with passages, seriousness and a placeholder priority; `EXTRACTION_ENABLED` default false; tested with a simulated model and in containers without Azure values; verified on Windows; ADR 0015 |
+| T16 Case schema and case_extraction | Done, not verified against Azure | #17 | Node after `llm_screening`; fields in `case_schema` (16 placeholders from the Figma), cases with passages, seriousness and a placeholder priority; `EXTRACTION_ENABLED` default false; tested with a simulated model and in containers without Azure values; verified on Windows; ADR 0015 |
+| T17 Adverse events: the three lists | In review, screens not tried in a browser | #18 | Read-only API (`/cases`, `by-journal`, `by-article`, `status-counts`) and the three views on it: filters, search, sort, paging; real cases never show sample detail (guard until T18); tested on PostgreSQL and in a throwaway stack; ADR 0016 |
 
 ## Open points
 
@@ -49,7 +50,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - Scraper: only the first page of an OJS archive is read; change it if the search window goes back further.
 - Settings: source dialog, monitored products and search card have no Figma screen: provisional structure (ADR 0010).
 - Source type and access values are provisional (ADR 0010): to confirm with the team.
-- macOS: run the stack and the tests after T11, T08b, T13, T14, T15 and T16 (verified on Windows only).
+- macOS: run the stack and the tests after T11, T08b, T13, T14, T15, T16 and T17 (verified on Windows only).
 - Frontend: apart from sign-in and Settings (sources, products, search), pages show sample data; guide texts (T27), real case form fields and criteria are TODO(info-mancante).
 - Exact Azure OpenAI deployment name and region, and credentials (TODO(info-mancante)): not verified against Azure.
 - **Before enabling the screening** (`SCREENING_ENABLED=true`, default false; ADR 0014): run `python -m agent.check_azure`
@@ -74,6 +75,13 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - AI model parameters in `app_settings` (plan 7.1) are not built, and `temperature` and `reasoning_effort` are not sent
   (ADR 0012): decide after `check_azure` and the golden set (T28).
 - Exclusion criteria and priority rules still undefined (TODO(info-mancante)).
+- **T17 screens not tried in a browser** (none available to the agent): open Adverse events with some test cases and
+  check layout, sorting, paging, filters, the day zero fields and the notice for a real case (ADR 0016).
+- **T17 differs from the Figma:** the Year filter became a day zero range (plan 9.1) and the Journal drop-down is not
+  built (needs an endpoint with the journals); tell the designers (ADR 0016).
+- **Until T18** the case pages show "The case detail arrives with T18" for every real case number; the sample records
+  of the dashboard keep their sample detail (ADR 0016, decision 14).
+- **`no_case_found`** articles are in no list (ADR 0016, ADR 0015).
 - **Before enabling the extraction** (`EXTRACTION_ENABLED=true`, default false, needs `SCREENING_ENABLED=true`; ADR 0015):
   the team must define the case fields (the 16 in `case_schema` are placeholders from the Figma), the priority rules
   (placeholder: serious high, non-serious low, not stated medium) and how to count cases (case series, several events or

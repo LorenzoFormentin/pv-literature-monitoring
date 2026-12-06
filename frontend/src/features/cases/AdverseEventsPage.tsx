@@ -1,13 +1,15 @@
-import { useState } from "react";
-import { useSearchParams } from "react-router";
-import { ButtonLink, PendingButton } from "../../components/ui/Button";
+import { useCallback } from "react";
+import { api } from "../../api/client";
+import { useResource } from "../../components/useResource";
+import { PendingButton } from "../../components/ui/Button";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Segmented, Tabs } from "../../components/ui/Tabs";
 import { STATUS_LABELS, type CaseStatus } from "../../lib/cases";
-import { CASES } from "../../mocks/cases";
+import { filterQuery } from "../../lib/caseList";
 import { ArticlesView } from "./ArticlesView";
 import { EventsView } from "./EventsView";
 import { JournalsView } from "./JournalsView";
+import { useListParams } from "./useListParams";
 
 const VIEWS = {
   journal: {
@@ -32,22 +34,22 @@ const VIEWS = {
 const TABS: CaseStatus[] = ["to_be_reviewed", "in_progress", "approved"];
 
 export function AdverseEventsPage() {
-  const [params, setParams] = useSearchParams();
-  const [status, setStatus] = useState("");
+  const { params, change } = useListParams();
+  const status = params.get("status") ?? "";
   const key = (params.get("view") ?? "journal") as keyof typeof VIEWS;
   const { View, description } = VIEWS[key] ?? VIEWS.journal;
-  const journal = params.get("journal");
-  const article = params.get("article");
-  const scoped = CASES.filter(
-    (r) =>
-      (!journal || r.journal.name === journal) &&
-      (!article || r.article.title === article),
-  );
+  // The numbers on the tabs follow the search and the filters, not the status itself.
+  const counted = filterQuery(params, false).toString();
+  const load = useCallback(() => api.caseStatusCounts(counted), [counted]);
+  const counts = useResource(load).data?.counts;
+  const total = Object.values(counts ?? {}).reduce((sum, n) => sum + n, 0);
   const tabs = [
-    { value: "", label: `All · ${scoped.length}` },
+    { value: "", label: counts ? `All · ${total}` : "All" },
     ...TABS.map((s) => ({
       value: s,
-      label: `${STATUS_LABELS[s]} · ${scoped.filter((r) => r.status === s).length}`,
+      label: counts
+        ? `${STATUS_LABELS[s]} · ${counts[s] ?? 0}`
+        : STATUS_LABELS[s],
     })),
   ];
   return (
@@ -59,7 +61,16 @@ export function AdverseEventsPage() {
           <>
             <Segmented
               value={key}
-              onChange={(view) => setParams({ view })}
+              onChange={(view) =>
+                change({
+                  view,
+                  journal_id: null,
+                  article_id: null,
+                  sort: null,
+                  dir: null,
+                  page: null,
+                })
+              }
               options={Object.entries(VIEWS).map(([value, v]) => ({
                 value,
                 label: v.label,
@@ -69,23 +80,12 @@ export function AdverseEventsPage() {
           </>
         }
       />
-      <Tabs options={tabs} value={status} onChange={setStatus} />
-      {(journal || article) && (
-        <p>
-          Showing only {journal ?? article}.{" "}
-          <ButtonLink
-            variant="ghost"
-            icon="x"
-            to={`/adverse-events?view=${key}`}
-          >
-            Show all
-          </ButtonLink>
-        </p>
-      )}
-      <View
-        key={key}
-        records={scoped.filter((r) => !status || r.status === status)}
+      <Tabs
+        options={tabs}
+        value={status}
+        onChange={(value) => change({ status: value || null })}
       />
+      <View key={key} />
     </>
   );
 }

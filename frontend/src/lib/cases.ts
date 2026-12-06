@@ -42,34 +42,3 @@ export function casePath(record: CaseRecord): string {
   if (record.type === "possible_duplicate") return `/duplicates/${record.id}`;
   return `/adverse-events/${record.id}`;
 }
-
-export type Group = {
-  key: string;
-  records: CaseRecord[];
-  first: CaseRecord;
-  latestDayZero: string;
-  count: (status: CaseStatus) => number;
-};
-
-/** Records grouped by article or journal, newest day zero first. */
-export function groupCases(
-  records: CaseRecord[],
-  key: (record: CaseRecord) => string,
-): Group[] {
-  const groups = new Map<string, CaseRecord[]>();
-  for (const record of records)
-    groups.set(key(record), [...(groups.get(key(record)) ?? []), record]);
-  return [...groups]
-    .map(([name, list]) => ({
-      key: name,
-      records: list,
-      first: list[0],
-      latestDayZero: list
-        .map((record) => record.dayZero)
-        .sort()
-        .at(-1)!,
-      count: (status: CaseStatus) =>
-        list.filter((record) => record.status === status).length,
-    }))
-    .sort((a, b) => b.latestDayZero.localeCompare(a.latestDayZero));
-}

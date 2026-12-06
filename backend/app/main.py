@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth import router as auth_router
+from app.case_routes import router as case_router
 from app.db import get_session
 from app.product_routes import router as product_router
 from app.search_run_routes import router as search_run_router
@@ -16,6 +17,7 @@ app.include_router(search_run_router)
 app.include_router(source_router)
 app.include_router(product_router)
 app.include_router(settings_router)
+app.include_router(case_router)
 
 
 @app.get("/health")

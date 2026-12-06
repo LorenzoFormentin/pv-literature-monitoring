@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import styles from "./Toolbar.module.css";
@@ -16,10 +17,12 @@ type Props = {
     onChange: (value: string) => void;
   };
   filters?: FilterSpec[];
+  /** More controls, after the filters (e.g. a date range). */
+  extra?: ReactNode;
   onReset?: () => void;
 };
 
-export function Toolbar({ search, filters = [], onReset }: Props) {
+export function Toolbar({ search, filters = [], extra, onReset }: Props) {
   return (
     <div className={styles.toolbar}>
       <label className={styles.search}>
@@ -49,6 +52,7 @@ export function Toolbar({ search, filters = [], onReset }: Props) {
           </select>
         </label>
       ))}
+      {extra}
       {onReset && (
         <span className={styles.reset}>
           <Button variant="ghost" onClick={onReset}>

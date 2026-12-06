@@ -8,6 +8,18 @@ export type Column<T> = {
   header: string;
   cell: (row: T) => ReactNode;
   sort?: (row: T) => SortValue;
+  /** With a `server` order: the name the API sorts this column by. */
+  sortKey?: string;
+};
+
+/** Order and page chosen on the server: the rows arrive already sorted and cut into pages. */
+export type ServerOrder = {
+  sort: string;
+  direction: Direction;
+  onSort: (sort: string, direction: Direction) => void;
+  page: number;
+  pages: number;
+  onPage: (page: number) => void;
 };
 
 type Props<T> = {
@@ -17,6 +29,7 @@ type Props<T> = {
   /** Footer text, e.g. "Showing 5 of 5 sources". */
   summary?: string;
   empty?: string;
+  server?: ServerOrder;
 };
 
 export function DataTable<T>({
@@ -25,19 +38,37 @@ export function DataTable<T>({
   rowKey,
   summary,
   empty = "Nothing to show.",
+  server,
 }: Props<T>) {
   const [order, setOrder] = useState<{
     column: number;
     direction: Direction;
   }>();
-  const sort = order && columns[order.column].sort;
+  const sort = !server && order && columns[order.column].sort;
   const shown = sort ? sortRows(rows, sort, order.direction) : rows;
-  const toggle = (column: number) =>
+  const toggle = (column: number) => {
+    const key = columns[column].sortKey;
+    if (server && key)
+      return server.onSort(
+        key,
+        server.sort === key && server.direction === "asc" ? "desc" : "asc",
+      );
     setOrder({
       column,
       direction:
         order?.column === column && order.direction === "asc" ? "desc" : "asc",
     });
+  };
+  const ariaSort = (column: Column<T>, index: number) => {
+    const direction = server
+      ? server.sort === column.sortKey && server.direction
+      : order?.column === index && order.direction;
+    return direction
+      ? direction === "asc"
+        ? "ascending"
+        : "descending"
+      : undefined;
+  };
 
   return (
     <div className={styles.box}>
@@ -49,15 +80,9 @@ export function DataTable<T>({
                 <th
                   key={column.header}
                   scope="col"
-                  aria-sort={
-                    order?.column === index
-                      ? order.direction === "asc"
-                        ? "ascending"
-                        : "descending"
-                      : undefined
-                  }
+                  aria-sort={ariaSort(column, index)}
                 >
-                  {column.sort ? (
+                  {(server ? column.sortKey : column.sort) ? (
                     <button
                       type="button"
                       className={styles.sort}
@@ -87,10 +112,24 @@ export function DataTable<T>({
       {summary && (
         <footer className={styles.footer}>
           <span className="caption">{summary}</span>
-          {/* Paging arrives with the API (T17). */}
           <span className={styles.pages}>
-            <Button disabled>Previous</Button>
-            <Button disabled>Next</Button>
+            {server && (
+              <span className="caption">
+                Page {server.page} of {Math.max(server.pages, 1)}
+              </span>
+            )}
+            <Button
+              disabled={!server || server.page <= 1}
+              onClick={() => server?.onPage(server.page - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              disabled={!server || server.page >= server.pages}
+              onClick={() => server?.onPage(server.page + 1)}
+            >
+              Next
+            </Button>
           </span>
         </footer>
       )}
