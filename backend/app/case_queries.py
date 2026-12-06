@@ -39,7 +39,7 @@ _CASE_ID = re.compile(r"^(?:ae-?)?0*(\d{1,12})$", re.IGNORECASE)
 class Filters:
     q: str | None = None
     type: str | None = None
-    status: str | None = None
+    status: tuple[str, ...] = ()  # one or more statuses; empty means any
     priority: str | None = None  # high, medium, low or not_stated
     seriousness: str | None = None  # serious, non_serious or not_stated
     journal_id: int | None = None
@@ -78,7 +78,7 @@ def _conditions(f: Filters, *, status: bool = True) -> list[ColumnElement[bool]]
     if f.type:
         found.append(Case.type == f.type)
     if status and f.status:
-        found.append(Case.status == f.status)
+        found.append(Case.status.in_(f.status))
     for column, value in ((Case.priority, f.priority), (Case.seriousness, f.seriousness)):
         if value == "not_stated":
             found.append(column.is_(None))

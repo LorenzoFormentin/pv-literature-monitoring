@@ -146,6 +146,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/dashboard": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Dashboard */
+    get: operations["dashboard_dashboard_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -421,6 +438,18 @@ export interface components {
        */
       type: "possible_adverse_case" | "possible_duplicate";
     };
+    /** DashboardInfo */
+    DashboardInfo: {
+      /** In Progress */
+      in_progress: number;
+      last_search: components["schemas"]["LastSearch"] | null;
+      /** Notices */
+      notices: components["schemas"]["Notice"][];
+      /** To Be Reviewed */
+      to_be_reviewed: number;
+      /** To Be Reviewed Duplicates */
+      to_be_reviewed_duplicates: number;
+    };
     /** EventPage */
     EventPage: {
       /** Items */
@@ -538,6 +567,31 @@ export interface components {
         [key: string]: number;
       };
     };
+    /** LastSearch */
+    LastSearch: {
+      /** Finished At */
+      finished_at: string | null;
+      /** Id */
+      id: number;
+      /** New Articles */
+      new_articles: number | null;
+      /** Outcome */
+      outcome: ("succeeded" | "failed" | "interrupted") | null;
+      /** Sources */
+      sources: number | null;
+      /** Sources Failed */
+      sources_failed: number | null;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /**
+       * Trigger
+       * @enum {string}
+       */
+      trigger: "scheduled" | "manual";
+    };
     /** LoginRequest */
     LoginRequest: {
       /** Passphrase */
@@ -547,6 +601,38 @@ export interface components {
        * @enum {string}
        */
       role: "user" | "superadmin";
+    };
+    /** Notice */
+    Notice: {
+      /**
+       * Code
+       * @enum {string}
+       */
+      code:
+        | "search_failed"
+        | "search_interrupted"
+        | "search_in_progress"
+        | "sources_failed"
+        | "awaiting_screening"
+        | "awaiting_extraction"
+        | "screening_failed"
+        | "extraction_failed"
+        | "no_active_source"
+        | "no_products";
+      /** Count */
+      count?: number | null;
+      /** Enabled */
+      enabled?: boolean | null;
+      /**
+       * Level
+       * @enum {string}
+       */
+      level: "error" | "warning" | "info";
+      /**
+       * Names
+       * @default []
+       */
+      names: string[];
     };
     /** PassageInfo */
     PassageInfo: {
@@ -833,7 +919,7 @@ export interface operations {
               | "approved"
               | "excluded_rejected"
               | "excluded_duplicate"
-            )
+            )[]
           | null;
         priority?: ("high" | "medium" | "low" | "not_stated") | null;
         seriousness?: ("serious" | "non_serious" | "not_stated") | null;
@@ -886,7 +972,7 @@ export interface operations {
               | "approved"
               | "excluded_rejected"
               | "excluded_duplicate"
-            )
+            )[]
           | null;
         priority?: ("high" | "medium" | "low" | "not_stated") | null;
         seriousness?: ("serious" | "non_serious" | "not_stated") | null;
@@ -948,7 +1034,7 @@ export interface operations {
               | "approved"
               | "excluded_rejected"
               | "excluded_duplicate"
-            )
+            )[]
           | null;
         priority?: ("high" | "medium" | "low" | "not_stated") | null;
         seriousness?: ("serious" | "non_serious" | "not_stated") | null;
@@ -997,7 +1083,7 @@ export interface operations {
               | "approved"
               | "excluded_rejected"
               | "excluded_duplicate"
-            )
+            )[]
           | null;
         priority?: ("high" | "medium" | "low" | "not_stated") | null;
         seriousness?: ("serious" | "non_serious" | "not_stated") | null;
@@ -1062,6 +1148,37 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  dashboard_dashboard_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DashboardInfo"];
+        };
       };
       /** @description Validation Error */
       422: {
