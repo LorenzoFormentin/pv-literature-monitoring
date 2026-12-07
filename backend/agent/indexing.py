@@ -3,7 +3,9 @@
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
+from uuid import uuid4
 
 from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import JsonValue
@@ -71,6 +73,7 @@ def process_next(
     session: Callable[[], AbstractContextManager[Session]],
     embeddings: EmbeddingProvider,
     qdrant: QdrantClient,
+    vector_space: str = "unspecified",
 ) -> bool:
     """Claim one job durably before remote I/O, including attempts interrupted by a hard kill."""
     now = datetime.now(UTC)
@@ -96,40 +99,42 @@ def process_next(
         db.commit()
 
     with session() as db:
-        job = db.scalar(
-            select(IndexingJob)
-            .where(IndexingJob.id == job_id, IndexingJob.available_at == lease_until)
-            .with_for_update()
-        )
-        if job is not None:
-            _index_job(db, job, embeddings, qdrant)
-            db.commit()
-    return True
+        job = db.get_one(IndexingJob, job_id)
+        case_id, run_id = job.case_id, job.search_run_id
+        collection: Collection
+        has_title = False
+        if job.case_id is not None:
+            case = db.get_one(Case, job.case_id)
+            article_id, record_id = case.article_id, case.id
+            collection = "cases"
+            description, payload = case_document(db, case)
+        else:
+            article = db.get_one(Article, job.article_id)
+            article_id = record_id = article.id
+            collection = "articles"
+            description, payload = article_document(article)
+            has_title = bool(article.title.strip())
 
-
-def _index_job(
-    db: Session, job: IndexingJob, embeddings: EmbeddingProvider, qdrant: QdrantClient
-) -> None:
-    collection: Collection
-    if job.case_id is not None:
-        case = db.get_one(Case, job.case_id)
-        article_id, record_id = case.article_id, case.id
-        collection = "cases"
-        description, payload = case_document(db, case)
-    else:
-        article = db.get_one(Article, job.article_id)
-        article_id = record_id = article.id
-        collection = "articles"
-        description, payload = article_document(article)
-
-    model, reason = None, None
+    model, reason, profile = None, None, None
     try:
-        if not description:
+        if not description or (collection == "articles" and not has_title):
             raise QdrantError("no_embedding_input")
         result = embeddings.embed([description])
         model = result.model
         if len(result.vectors) != 1:
             raise QdrantError("invalid_vector_count")
+        if collection == "articles":
+            profile = {
+                "version": "article-index-v1",
+                "space": vector_space,
+                "model": model,
+                "dimensions": qdrant.dimensions,
+                "preprocessing": "article-document-v1",
+                "composition": "title_abstract" if payload["has_abstract"] else "title",
+                "revision": uuid4().hex,
+                "input_hash": sha256(description.encode()).hexdigest(),
+            }
+            payload["vector_revision"] = profile["revision"]
         qdrant.upsert(collection, record_id, result.vectors[0], payload)
     except LLMError as error:
         reason = error.outcome.value
@@ -138,24 +143,37 @@ def _index_job(
     except SoftTimeLimitExceeded:
         reason = "time_limit"
 
-    now = datetime.now(UTC)
-    if reason is None:
-        job.completed_at = now
-    else:
-        job.available_at = now + RETRY_DELAY
-    job.last_error = reason
-    record_event(
-        db,
-        Event(
-            actor_type="agent" if job.search_run_id is not None else "system",
-            action=f"{collection.removesuffix('s')}.{'index_failed' if reason else 'indexed'}",
-            article_id=article_id,
-            case_id=job.case_id,
-            search_run_id=job.search_run_id,
-            reason=reason,
-            agent_details=AgentDetails(model=model, outcome="failed" if reason else "succeeded"),
-        ),
-    )
+    with session() as db:
+        job = db.scalar(
+            select(IndexingJob)
+            .where(IndexingJob.id == job_id, IndexingJob.available_at == lease_until)
+            .with_for_update()
+        )
+        if job is not None:
+            now = datetime.now(UTC)
+            if reason is None:
+                job.completed_at = now
+                job.vector_profile = profile
+            else:
+                job.available_at = now + RETRY_DELAY
+            job.last_error = reason
+            suffix = "index_failed" if reason else "indexed"
+            record_event(
+                db,
+                Event(
+                    actor_type="agent" if run_id is not None else "system",
+                    action=f"{collection.removesuffix('s')}.{suffix}",
+                    article_id=article_id,
+                    case_id=case_id,
+                    search_run_id=run_id,
+                    reason=reason,
+                    agent_details=AgentDetails(
+                        model=model, outcome="failed" if reason else "succeeded"
+                    ),
+                ),
+            )
+            db.commit()
+    return True
 
 
 def requeue_record(db: Session, collection: Collection, record_id: int, storage: Path) -> None:
@@ -175,9 +193,13 @@ def requeue_record(db: Session, collection: Collection, record_id: int, storage:
         target = IndexingJob.case_id
         article_id, case_id = case.article_id, record_id
     job = db.scalars(select(IndexingJob).where(target == record_id).with_for_update()).one()
+    now = datetime.now(UTC)
+    if job.last_error == "attempt_interrupted" and job.available_at > now:
+        raise ValueError("The indexing attempt is reserved; requeue after its lease expires")
     job.attempts = 0
-    job.available_at = datetime.now(UTC)
+    job.available_at = now
     job.completed_at = None
+    job.vector_profile = None
     job.last_error = None
 
     record_event(

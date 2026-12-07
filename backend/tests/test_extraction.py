@@ -63,18 +63,26 @@ def last_event(db: Session, article_id: int) -> AuditEvent:
     ).first()
 
 
-def test_pdf_text_is_stored_and_recorded(db: Session, tmp_path: Path) -> None:
+@pytest.mark.parametrize("legacy_uppercase", [False, True])
+def test_pdf_text_is_stored_and_recorded(
+    db: Session, tmp_path: Path, legacy_uppercase: bool
+) -> None:
     run = SearchRun(trigger="manual", finished_at=datetime.now(UTC))
     db.add(run)
     db.flush()
-    article_id = new_article(db, tmp_path, "1.pdf", PDF)
+    digest = hashlib.sha256(PDF).hexdigest()
+    article_id = new_article(
+        db, tmp_path, "1.pdf", PDF, sha256=digest.upper() if legacy_uppercase else digest
+    )
 
     path = extract_article(db, article_id, tmp_path, FakeOcr(), search_run_id=run.id)
 
     stored = (tmp_path / path).read_bytes()
     assert path == f"extracted/{article_id}.json"
     assert json.loads(stored)["blocks"][0]["text"] == "Ciò è"
-    assert db.get(Article, article_id).status == "text_extracted"
+    article = db.get_one(Article, article_id)
+    assert article.status == "text_extracted"
+    assert article.sha256 == digest
     event = last_event(db, article_id)
     assert (event.action, event.actor_type, event.search_run_id) == (
         "article.text_extracted",

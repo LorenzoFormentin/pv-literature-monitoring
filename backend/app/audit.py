@@ -36,6 +36,7 @@ class Action(StrEnum):
     ARTICLE_SCREENING_FAILED = "article.screening_failed"
     ARTICLE_EXTRACTED = "article.extracted"
     ARTICLE_EXTRACTION_FAILED = "article.extraction_failed"
+    ARTICLE_DEDUP_CHECKED = "article.dedup_checked"
     ARTICLE_DUPLICATE_DETECTED = "article.duplicate_detected"
     ARTICLE_DUPLICATE_CONFIRMED = "article.duplicate_confirmed"
     ARTICLE_DUPLICATE_DISMISSED = "article.duplicate_dismissed"
@@ -93,6 +94,7 @@ RULES: dict[Action, Rule] = {
     # trail cannot be erased (ADR 0015). 0 cases is a successful extraction.
     Action.ARTICLE_EXTRACTED: Rule("article", ("new_value", "llm")),
     Action.ARTICLE_EXTRACTION_FAILED: Rule("article", ("new_value", "reason")),
+    Action.ARTICLE_DEDUP_CHECKED: Rule("article", ("new_value",)),
     Action.ARTICLE_DUPLICATE_DETECTED: Rule("article", ("new_value",)),
     Action.ARTICLE_DUPLICATE_CONFIRMED: Rule("article", ("reason",), user_only=True),
     Action.ARTICLE_DUPLICATE_DISMISSED: Rule("article", ("reason",), user_only=True),

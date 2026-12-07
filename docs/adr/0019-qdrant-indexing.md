@@ -45,6 +45,12 @@ and the EU region or Data Zone, and verify the Azure deployment with synthetic i
   indexed fields or case status change. A different embedding model requires rebuilding
   the vectors even if its dimensions match.
 
+## T21 read contract
+
+Article indexing now saves a vector profile and revision with the confirmed completion. A reader verifies both
+PostgreSQL completion and the matching Qdrant point revision. Old completions without a profile remain unverified
+until controlled reindexing. The deferred comparison queue and coverage rules are in ADR 0020.
+
 ## Verification (2026-12-07)
 
 On Windows with Docker, 323 backend tests passed against an isolated PostgreSQL and Qdrant

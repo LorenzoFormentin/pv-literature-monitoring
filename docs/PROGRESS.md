@@ -24,7 +24,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T17 Adverse events: the three lists | Done, screens not tried in a browser | #18 | Read-only API (`/cases`, `by-journal`, `by-article`, `status-counts`) and the three views on it: filters, search, sort, paging; real cases never show sample detail (guard until T18); tested on PostgreSQL and in a throwaway stack; ADR 0016 |
 | T18 Case detail | Done, screens not tried in a browser | #19 | `GET /cases/{id}` and the page: article data, case fields with passages and `[n]` links, screening reason, source link; Reject and Approve disabled until T24; sample pages only for sample ids; also fixes the sample data banner (T17 oversight); ADR 0017 |
 | T19 Dashboard | Done | #20 | `GET /dashboard` (numbers, last search, notices) and the page on it; work queue = `/cases` with open statuses by priority; "Approved this week" has no number until T24; "new articles" instead of "articles read"; demo sign-in and opening the Dashboard verified by the operator on Windows; ADR 0018 |
-| T20 Qdrant indexing | Implemented locally | - | Optional source abstract, transactional indexing jobs and bounded retries. Verified with synthetic records on PostgreSQL and Qdrant 1.20.3. Disabled by default. ADR 0019 |
+| T20 Qdrant indexing | Done | #21 | Optional source abstract, transactional indexing jobs and bounded retries. Verified with synthetic records on PostgreSQL and Qdrant 1.20.3. Disabled by default. ADR 0019 |
+| T21 Article duplicate candidates | Implemented on feature branch | - | Exact matching and deferred semantic matching across and within runs. Pre-merge follow-up preserves deferred modes across Qdrant errors. 366 backend tests passed on Windows with isolated PostgreSQL and Qdrant. Thresholds inactive pending calibration. ADR 0020 |
 
 ## Open points
 
@@ -117,3 +118,6 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
   hidden active filter, lint after a build and the Markdown write and hash. Still open: unreachable `robots.txt` answering 500, silent sign-out failure, absolute
   `STORAGE_PATH` in `init-storage.sh`, no image build in CI, `apiUrl` helper to remove.
 - Duplicate confirmed: final case status `excluded_duplicate` to be confirmed with the team before T23 (plan 12).
+
+- **T21**: calibrate cosine thresholds for all three article text compositions on the golden set and verify the actual embeddings deployment. Confirm the interpretation of deterministic article explanations with the functional team if formal approval is still pending. Historical vectors without a verified profile require controlled reindexing.
+- **T22 and T23**: require case matching within and across runs (including within one article). Decide how late article candidates and new evidence are presented after a run closes or an operator has already reviewed a candidate (ADR 0020).

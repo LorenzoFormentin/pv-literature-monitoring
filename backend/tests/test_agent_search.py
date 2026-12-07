@@ -20,7 +20,9 @@ from fakes import FakeEmbeddings, FakeLLM
 from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session
 
-from agent import case_extraction, graph, screening
+from agent import article_dedup, case_extraction, graph, screening
+from agent.article_dedup import Policy, Thresholds, requeue_comparison
+from agent.article_similarity import process_comparison
 from agent.criteria_registry import Criteria, Criterion
 from agent.deps import Deps
 from agent.indexing import MAX_ATTEMPTS, process_next, requeue_record
@@ -28,10 +30,12 @@ from agent.providers import Outcome
 from app import search_runs, worker
 from app.models import (
     Article,
+    ArticleDedupJob,
     AuditEvent,
     Case,
     CaseField,
     CaseSchema,
+    DuplicateCandidate,
     IndexingJob,
     Journal,
     Product,
@@ -243,6 +247,8 @@ def test_a_search_keeps_what_names_a_product(world: World) -> None:
     assert world.actions(article) == [
         "article.fetched",
         "article.text_extracted",
+        "article.dedup_checked",
+        "article.dedup_checked",
         "article.selected",
     ]
     assert world.article(other).status == "discarded"
@@ -299,6 +305,7 @@ def test_a_failed_download_is_recorded_and_tried_again(world: World) -> None:
     assert (failed.article_id, failed.actor_type) == (article.id, "agent")
     assert failed.reason == "502 Page not available"
     assert world.ocr.calls == 0
+    assert world.events(run, "article.dedup_checked") == []
 
     world.scraper.broken.clear()
     again = world.search()  # the metadata is read again to learn where the PDF is
@@ -313,6 +320,7 @@ def test_a_failed_extraction_does_not_download_again(world: World) -> None:
     run = world.search()
 
     assert world.article(url).status == "text_extraction_failed"
+    assert world.events(run, "article.dedup_checked") == []
     assert (run.counts["discarded"], run.counts["not_judged"]) == (0, 1)
 
     world.ocr.error = None
@@ -438,7 +446,10 @@ def test_screening_waits_while_it_is_not_enabled_and_then_judges(world: World) -
     assert world.actions(article) == [
         "article.fetched",
         "article.text_extracted",
+        "article.dedup_checked",
+        "article.dedup_checked",
         "article.selected",
+        "article.dedup_checked",
         "article.screened",
     ]
     assert world.ocr.calls == 1  # the text was not read again
@@ -986,3 +997,415 @@ def test_indexing_recovers_after_graph_completion(world: World) -> None:
                     .json()["result"]["points"]
                 )
                 assert matches[0]["id"] == point["id"]
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_article_dedup_semantic_only_after_run(world: World, reverse: bool) -> None:
+    real_url = os.getenv("TEST_QDRANT_URL")
+    if not real_url:
+        pytest.skip("Set TEST_QDRANT_URL for PostgreSQL and Qdrant article deduplication")
+    left = world.scraper.add("same-run", "invented-first", "Fictozen A.", abstract="Summary")
+    right = world.scraper.add("same-run", "invented-second", "Fictozen B.")
+    run = world.search()
+    first, second = world.article(left), world.article(right)
+    assert run.finished_at is not None
+    assert (first.status, second.status) == ("selected", "selected")
+    assert world.db.scalars(select(DuplicateCandidate)).all() == []
+    jobs = list(world.db.scalars(select(ArticleDedupJob)))
+    assert {job.outcome for job in jobs} == {"embeddings_disabled"}
+    assert all(job.search_run_id == run.id and job.attempts == 0 for job in jobs)
+
+    client = QdrantClient(real_url, 8)
+    policy = Policy(
+        version="synthetic",
+        thresholds=Thresholds(title_abstract_both=0.1, mixed=0.1, title_both=0.1),
+    )
+    inactive = Policy(
+        version="inactive",
+        thresholds=Thresholds(title_abstract_both=None, mixed=None, title_both=None),
+    )
+    assert not process_comparison(world.deps.session, client, inactive)
+    assert not process_comparison(world.deps.session, client, policy)
+    if reverse:
+        world.db.execute(
+            update(IndexingJob)
+            .where(IndexingJob.article_id == first.id)
+            .values(available_at=datetime.now(UTC) + timedelta(days=1))
+        )
+        world.db.commit()
+    assert process_next(world.deps.session, FakeEmbeddings(), client, "test-space")
+    assert process_comparison(world.deps.session, client, policy)
+    world.db.expire_all()
+    early_id = second.id if reverse else first.id
+    assert world.db.get_one(ArticleDedupJob, early_id).outcome == "partial_coverage"
+    world.db.execute(update(IndexingJob).values(available_at=datetime.now(UTC)))
+    world.db.commit()
+    assert process_next(world.deps.session, FakeEmbeddings(), client, "test-space")
+    assert process_comparison(world.deps.session, client, policy)
+
+    candidate = world.db.scalars(select(DuplicateCandidate)).one()
+    assert (candidate.article_low_id, candidate.article_high_id) == tuple(
+        sorted((first.id, second.id))
+    )
+    assert candidate.search_run_id == run.id
+    [evidence] = candidate.evidence.values()
+    assert evidence["composition"] == "mixed"
+    assert evidence["score"] >= evidence["threshold"] == 0.1
+    assert evidence["exact_checks"] == {
+        "doi": "unavailable",
+        "sha256": "different",
+        "title": "different",
+    }
+    requeue_comparison(world.db, early_id)
+    world.db.commit()
+    assert process_comparison(world.deps.session, client, policy)
+    assert len(world.events(run, "article.duplicate_detected")) == 1
+    assert len(world.db.scalars(select(DuplicateCandidate)).all()) == 1
+
+
+def test_article_dedup_exact_intra_run_and_historical(world: World) -> None:
+    left = world.scraper.add("same", "Fictozen-first", "Fictozen same.", doi="10.1234/AB")
+    right = world.scraper.add(
+        "same", "fictozen-first", "Fictozen same.", doi="https://doi.org/10.1234/ab"
+    )
+    first_run = world.search()
+    first, second = world.article(left), world.article(right)
+    assert first.status == second.status == "selected"
+    pair = world.db.scalars(select(DuplicateCandidate)).one()
+    assert (pair.article_low_id, pair.article_high_id) == tuple(sorted((first.id, second.id)))
+    assert {value["criterion"] for value in pair.evidence.values()} == {"doi", "sha256", "title"}
+    events = world.events(first_run, "article.duplicate_detected")
+    assert [event.new_value["change"] for event in events] == ["new_pair", "new_evidence"]
+
+    historical = Source(name="Different historic source", active=False)
+    world.db.add(historical)
+    world.db.flush()
+    older = Article(
+        source_id=historical.id,
+        title="Historically published",
+        doi="10.1234/ab",
+        discovered_at=datetime.now(UTC),
+        status="discarded",
+        search_run_id=first_run.id,
+    )
+    world.db.add(older)
+    world.db.commit()
+    new = world.scraper.add("next", "third", "Fictozen new bytes.", doi="10.1234/AB")
+    second_run = world.search()
+    current = world.article(new)
+    pairs = world.db.scalars(
+        select(DuplicateCandidate).where(DuplicateCandidate.search_run_id == second_run.id)
+    ).all()
+    assert {pair.article_low_id for pair in pairs} == {first.id, second.id, older.id}
+    assert all(pair.article_high_id == current.id for pair in pairs)
+    assert len(world.events(second_run, "article.duplicate_detected")) == 3
+
+
+def test_article_dedup_recovers_after_qdrant_failure(world: World) -> None:
+    real_url = os.getenv("TEST_QDRANT_URL")
+    if not real_url:
+        pytest.skip("Set TEST_QDRANT_URL for PostgreSQL and Qdrant article deduplication")
+    left = world.scraper.add("same-run", "with-summary", "Fictozen A.", doi="10.1234/abc")
+    world.scraper.add("same-run", "other-summary", "Fictozen B.", doi="10.1234/ABC")
+    run = world.search()
+    first = world.article(left)
+    policy = Policy(
+        version="recovery-fixture",
+        thresholds=Thresholds(title_abstract_both=0, mixed=0, title_both=0),
+    )
+    client = QdrantClient(real_url, 8)
+    for _ in range(2):
+        assert process_next(world.deps.session, FakeEmbeddings(), client, "test-space")
+
+    def unavailable(_: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("synthetic outage")
+
+    broken = QdrantClient(real_url, 8, transport=httpx.MockTransport(unavailable))
+    second_job = world.db.scalars(
+        select(ArticleDedupJob).where(ArticleDedupJob.article_id != first.id)
+    ).one()
+    second_id = second_job.article_id
+    second_job.available_at = datetime.now(UTC) - timedelta(minutes=5)
+    world.db.commit()
+    assert process_comparison(world.deps.session, broken, policy)
+    world.db.expire_all()
+    second_job = world.db.get_one(ArticleDedupJob, second_id)
+    assert second_job.outcome == "qdrant_unavailable"
+    assert second_job.attempts == 1 and second_job.completed_at is None
+    second_job.available_at = datetime.now(UTC) - timedelta(seconds=1)
+    first_job = world.db.get_one(ArticleDedupJob, first.id)
+    first_job.available_at = datetime.now(UTC) + timedelta(days=1)
+    world.db.commit()
+    assert process_comparison(world.deps.session, client, policy)
+    world.db.expire_all()
+    assert world.db.get_one(ArticleDedupJob, second_id).outcome == "completed_with_matches"
+    for _ in range(3):
+        world.db.execute(
+            update(ArticleDedupJob).values(available_at=datetime.now(UTC) + timedelta(days=1))
+        )
+        job = world.db.get_one(ArticleDedupJob, first.id)
+        job.available_at = datetime.now(UTC) - timedelta(seconds=1)
+        world.db.commit()
+        assert process_comparison(world.deps.session, broken, policy)
+    world.db.expire_all()
+    jobs = list(world.db.scalars(select(ArticleDedupJob).order_by(ArticleDedupJob.article_id)))
+    assert jobs[0].attempts == 3 and jobs[0].outcome == "attempts_exhausted"
+    requeue_comparison(world.db, first.id)
+    world.db.commit()
+    assert process_comparison(world.deps.session, client, policy)
+    assert not process_comparison(world.deps.session, client, policy)
+    world.db.expire_all()
+    pair = world.db.scalars(select(DuplicateCandidate)).one()
+    assert len(pair.evidence) == 2
+    assert {
+        event.new_value["change"] for event in world.events(run, "article.duplicate_detected")
+    } == {"new_pair", "new_evidence"}
+    assert world.db.get_one(ArticleDedupJob, first.id).outcome == "completed_with_matches"
+
+
+@pytest.mark.parametrize("criterion", ["doi", "sha256", "title"])
+def test_article_dedup_each_exact_criterion_alone(world: World, criterion: str) -> None:
+    base = world.scraper.add("same", "Fictozen-left", "Fictozen original.", doi="10.1234/abc")
+    name = "fictozen-left" if criterion == "title" else "Fictozen-right"
+    text = "Fictozen original." if criterion == "sha256" else "Fictozen other."
+    other = world.scraper.add(
+        "same", name, text, doi="10.1234/ABC" if criterion == "doi" else "10.1234/xyz"
+    )
+    world.search()
+    assert world.article(base).status == world.article(other).status == "selected"
+    pair = world.db.scalars(select(DuplicateCandidate)).one()
+    [evidence] = pair.evidence.values()
+    assert evidence["criterion"] == criterion
+
+
+def test_article_dedup_semantic_inter_run_with_unverified_history(world: World) -> None:
+    real_url = os.getenv("TEST_QDRANT_URL")
+    if not real_url:
+        pytest.skip("Set TEST_QDRANT_URL for PostgreSQL and Qdrant article deduplication")
+    older = world.scraper.add("first", "synthetic-historical", "Fictozen A.")
+    legacy = world.scraper.add("first", "synthetic-legacy", "Fictozen legacy.")
+    first_run = world.search()
+    client = QdrantClient(real_url, 8)
+    policy = Policy(
+        version="inter-run-fixture",
+        thresholds=Thresholds(title_abstract_both=0, mixed=0, title_both=0),
+    )
+    for _ in range(2):
+        assert process_next(world.deps.session, FakeEmbeddings(), client, "test-space")
+    historical = world.article(older)
+    legacy_article = world.article(legacy)
+    world.db.execute(
+        update(IndexingJob)
+        .where(IndexingJob.article_id == legacy_article.id)
+        .values(vector_profile=None)
+    )
+    world.db.commit()
+    assert process_comparison(world.deps.session, client, policy)
+    assert process_comparison(world.deps.session, client, policy)
+    newer = world.scraper.add("later", "synthetic-later", "Fictozen B.")
+    second_run = world.search()
+    recent = world.article(newer)
+    assert first_run.id != second_run.id
+    assert process_next(world.deps.session, FakeEmbeddings(), client, "test-space")
+    assert process_comparison(world.deps.session, client, policy)
+    world.db.expire_all()
+    pair = world.db.scalars(select(DuplicateCandidate)).one()
+    assert (pair.article_low_id, pair.article_high_id) == (historical.id, recent.id)
+    assert pair.search_run_id == second_run.id
+    assert world.db.get_one(ArticleDedupJob, recent.id).outcome == "partial_coverage"
+    assert (
+        world.db.get_one(ArticleDedupJob, legacy_article.id).outcome == "vector_profile_unverified"
+    )
+
+
+def test_article_dedup_exact_works_when_semantic_policy_is_unavailable(world: World) -> None:
+    world.deps = replace(world.deps, indexing_enabled=True)
+    world.monkeypatch.setattr(worker, "_deps", lambda: world.deps)
+    world.monkeypatch.setattr(article_dedup, "load_policy", lambda: None)
+    world.scraper.add("same", "Fictozen-left", "Fictozen A.", doi="10.1234/abc")
+    other = world.scraper.add("same", "Fictozen-right", "Fictozen B.", doi="10.1234/abc")
+    run = world.search()
+    article = world.article(other)
+    assert article.status == "selected"
+    assert world.db.get_one(ArticleDedupJob, article.id).outcome == "policy_not_configured"
+    assert len(world.events(run, "article.duplicate_detected")) == 1
+
+
+def test_article_policy_activation_recovers_deferred_modes_without_reindexing(world: World) -> None:
+    real_url = os.getenv("TEST_QDRANT_URL")
+    if not real_url:
+        pytest.skip("Set TEST_QDRANT_URL for PostgreSQL and Qdrant article deduplication")
+    world.deps = replace(world.deps, indexing_enabled=True)
+    world.monkeypatch.setattr(worker, "_deps", lambda: world.deps)
+    world.scraper.add("same", "brief-one", "Fictozen A.")
+    world.scraper.add("same", "brief-two", "Fictozen B.")
+    world.scraper.add("same", "study-three", "Fictozen C.", abstract="Synthetic abstract")
+    world.search()
+    client = QdrantClient(real_url, 8)
+    for _ in range(3):
+        assert process_next(world.deps.session, FakeEmbeddings(), client, "test-space")
+
+    assert not process_comparison(world.deps.session, client, article_dedup.load_policy())
+    world.db.expire_all()
+    jobs = list(world.db.scalars(select(ArticleDedupJob)))
+    assert all(job.outcome == "policy_inactive" and job.attempts == 0 for job in jobs)
+    original_profiles = {
+        job.article_id: job.vector_profile for job in world.db.scalars(select(IndexingJob))
+    }
+
+    partial = Policy(
+        version="one-mode",
+        thresholds=Thresholds(title_abstract_both=None, mixed=None, title_both=0),
+    )
+    for _ in range(3):
+        assert process_comparison(world.deps.session, client, partial)
+    assert not process_comparison(world.deps.session, client, partial)
+    world.db.expire_all()
+    assert all(job.outcome == "partial_coverage" and job.deferred_modes for job in jobs)
+    pair = world.db.scalars(select(DuplicateCandidate)).one()
+    [first] = pair.evidence.values()
+    assert first["composition"] == "title_both"
+
+    expanded = Policy(
+        version="two-modes", thresholds=Thresholds(title_abstract_both=None, mixed=0, title_both=0)
+    )
+    for _ in range(3):
+        assert process_comparison(world.deps.session, client, expanded)
+    assert not process_comparison(world.deps.session, client, expanded)
+    world.db.expire_all()
+    assert all(job.outcome == "completed_with_matches" and not job.deferred_modes for job in jobs)
+    candidates = world.db.scalars(select(DuplicateCandidate)).all()
+    assert len(candidates) == 3
+    assert {e["composition"] for pair in candidates for e in pair.evidence.values()} == {
+        "title_both",
+        "mixed",
+    }
+    assert {
+        job.article_id: job.vector_profile for job in world.db.scalars(select(IndexingJob))
+    } == (original_profiles)
+
+    fully_checked = expanded.model_copy(update={"version": "future-policy"})
+    assert not process_comparison(world.deps.session, client, fully_checked)
+
+
+def test_article_qdrant_target_revision_mismatch_retries(world: World) -> None:
+    real_url = os.getenv("TEST_QDRANT_URL")
+    if not real_url:
+        pytest.skip("Set TEST_QDRANT_URL for PostgreSQL and Qdrant article deduplication")
+    left = world.scraper.add("same", "brief-one", "Fictozen A.")
+    world.scraper.add("same", "brief-two", "Fictozen B.")
+    run = world.search()
+    source_id = world.article(left).id
+    client = QdrantClient(real_url, 8)
+    for _ in range(2):
+        assert process_next(world.deps.session, FakeEmbeddings(), client, "test-space")
+    world.db.execute(
+        update(ArticleDedupJob)
+        .where(ArticleDedupJob.article_id != source_id)
+        .values(available_at=datetime.now(UTC) + timedelta(days=1))
+    )
+    world.db.commit()
+
+    def mismatch(request: httpx.Request) -> httpx.Response:
+        with httpx.Client(timeout=5, trust_env=False) as http:
+            response = http.send(request)
+        if request.url.path.endswith("/query"):
+            data = response.json()
+            data["result"]["points"][0]["payload"]["vector_revision"] = "different-revision"
+            return httpx.Response(200, json=data)
+        return response
+
+    policy = Policy(
+        version="revision-race", thresholds=Thresholds(title_abstract_both=0, mixed=0, title_both=0)
+    )
+    assert process_comparison(
+        world.deps.session,
+        QdrantClient(real_url, 8, transport=httpx.MockTransport(mismatch)),
+        policy,
+    )
+    world.db.expire_all()
+    job = world.db.get_one(ArticleDedupJob, source_id)
+    assert job.outcome == "partial_coverage" and job.completed_at is None
+    assert not world.events(run, "article.duplicate_detected")
+    job.available_at = datetime.now(UTC) - timedelta(seconds=1)
+    world.db.commit()
+    assert process_comparison(world.deps.session, client, policy)
+    world.db.expire_all()
+    assert job.outcome == "completed_with_matches" and job.attempts == 2
+    assert len(world.events(run, "article.duplicate_detected")) == 1
+
+
+@pytest.mark.parametrize(
+    ("route", "status", "attempts", "outcome"),
+    [
+        ("query", 503, 3, "attempts_exhausted"),
+        ("query", 400, 1, "permanent_error"),
+        ("source", 503, 3, "attempts_exhausted"),
+    ],
+)
+def test_article_policy_recovers_deferred_mode_after_qdrant_failure(
+    world: World, route: str, status: int, attempts: int, outcome: str
+) -> None:
+    from agent import article_similarity
+
+    real_url = os.getenv("TEST_QDRANT_URL")
+    if not real_url:
+        pytest.skip("Set TEST_QDRANT_URL for PostgreSQL and Qdrant article deduplication")
+    world.monkeypatch.setattr(article_similarity, "BATCH_SIZE", 1)
+    source = world.scraper.add("same", "a-source", "Fictozen A.")
+    active = world.scraper.add("same", "b-active", "Fictozen B.")
+    deferred = world.scraper.add("same", "c-deferred", "Fictozen C.", abstract="Synthetic abstract")
+    world.search()
+    source_id = world.article(source).id
+    active_id = world.article(active).id
+    deferred_id = world.article(deferred).id
+    assert active_id < deferred_id
+    client = QdrantClient(real_url, 8)
+    for _ in range(3):
+        assert process_next(world.deps.session, FakeEmbeddings(), client, "test-space")
+    world.db.execute(
+        update(ArticleDedupJob)
+        .where(ArticleDedupJob.article_id != source_id)
+        .values(available_at=datetime.now(UTC) + timedelta(days=1))
+    )
+    world.db.commit()
+
+    requests = []
+
+    def fail(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/query"):
+            requests.append(json.loads(request.content)["filter"]["must"][0]["has_id"])
+            return httpx.Response(status)
+        if route == "source" and request.url.path.endswith(f"/points/{source_id}"):
+            return httpx.Response(status)
+        with httpx.Client(timeout=5, trust_env=False) as http:
+            return http.send(request)
+
+    failing = QdrantClient(real_url, 8, transport=httpx.MockTransport(fail))
+    partial = Policy(
+        version="one-mode",
+        thresholds=Thresholds(title_abstract_both=None, mixed=None, title_both=0),
+    )
+    for _ in range(attempts):
+        assert process_comparison(world.deps.session, failing, partial)
+        world.db.expire_all()
+        job = world.db.get_one(ArticleDedupJob, source_id)
+        assert job.deferred_modes
+        if job.completed_at is None:
+            job.available_at = datetime.now(UTC) - timedelta(seconds=1)
+            world.db.commit()
+    assert job.outcome == outcome and job.attempts == attempts
+    assert requests == ([[active_id]] * attempts if route == "query" else [])
+    assert not process_comparison(world.deps.session, failing, partial)
+
+    expanded = Policy(
+        version="two-modes", thresholds=Thresholds(title_abstract_both=None, mixed=0, title_both=0)
+    )
+    assert process_comparison(world.deps.session, client, expanded)
+    world.db.expire_all()
+    assert job.outcome == "completed_with_matches" and job.attempts == 1
+    assert not job.deferred_modes
+    assert {pair.article_high_id for pair in world.db.scalars(select(DuplicateCandidate))} == {
+        active_id,
+        deferred_id,
+    }

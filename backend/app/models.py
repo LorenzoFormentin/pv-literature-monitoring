@@ -17,12 +17,15 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
     false,
     func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from app.article_keys_v1 import doi_key, sha256_key, title_key
 
 
 class Base(DeclarativeBase):
@@ -115,7 +118,11 @@ class Journal(Base):
 
 class Article(Base):
     __tablename__ = "articles"
-    __table_args__ = (Index("uq_articles_source_url", "source_id", "url", unique=True),)
+    __table_args__ = (
+        Index("uq_articles_source_url", "source_id", "url", unique=True),
+        Index("ix_articles_doi_key", func.md5(text("doi_key"))),
+        Index("ix_articles_title_key", func.md5(text("title_key"))),
+    )
 
     id: Mapped[int] = pk()
     source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), index=True)
@@ -134,6 +141,45 @@ class Article(Base):
     sha256: Mapped[str | None] = mapped_column(String(64))
     storage_path: Mapped[str | None]
     status: Mapped[str]
+    doi_key: Mapped[str | None]
+    title_key: Mapped[str | None]
+    sha256_key: Mapped[str | None] = mapped_column(String(64), index=True)
+
+
+@event.listens_for(Article, "before_insert")
+@event.listens_for(Article, "before_update")
+def set_article_keys(mapper: object, connection: object, article: Article) -> None:
+    article.doi_key = doi_key(article.doi)
+    article.title_key = title_key(article.title)
+    article.sha256_key = sha256_key(article.sha256)
+
+
+class DuplicateCandidate(Base):
+    __tablename__ = "duplicate_candidates"
+    __table_args__ = (
+        CheckConstraint("article_low_id < article_high_id", name="ck_duplicate_article_order"),
+        UniqueConstraint("article_low_id", "article_high_id", name="uq_duplicate_articles"),
+    )
+
+    id: Mapped[int] = pk()
+    article_low_id: Mapped[int] = mapped_column(ForeignKey("articles.id"))
+    article_high_id: Mapped[int] = mapped_column(ForeignKey("articles.id"), index=True)
+    origin_article_id: Mapped[int] = mapped_column(ForeignKey("articles.id"))
+    search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"))
+    evidence: Mapped[dict[str, Any]]
+
+
+class ArticleDedupJob(Base):
+    __tablename__ = "article_dedup_jobs"
+
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id"), primary_key=True)
+    search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"))
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    available_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+    completed_at: Mapped[datetime | None]
+    outcome: Mapped[str]
+    policy_hash: Mapped[str | None]
+    deferred_modes: Mapped[bool] = mapped_column(server_default=false())
 
 
 class CaseSchema(Base):
@@ -201,6 +247,7 @@ class IndexingJob(Base):
     available_at: Mapped[datetime] = mapped_column(server_default=func.now())
     completed_at: Mapped[datetime | None]
     last_error: Mapped[str | None]
+    vector_profile: Mapped[dict[str, Any] | None]
 
 
 class ScreeningResult(Base):

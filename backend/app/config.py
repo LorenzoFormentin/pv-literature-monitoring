@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     extraction_enabled: bool = False
     indexing_enabled: bool = False
     qdrant_url: str = "http://localhost:6333"
+    article_embedding_space_version: str = "v1"
     embedding_dimensions: int = Field(3072, gt=0)
     # Demo auth; empty by default because migrations do not need them.
     demo_passphrase: SecretStr = SecretStr("")

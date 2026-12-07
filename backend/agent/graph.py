@@ -1,8 +1,6 @@
-"""The per-article graph (plan 6, nodes 2, 3 and 5): fetch -> extract_text -> keyword_prefilter.
+"""The per-article graph from fetch through case extraction (plan section 6).
 
-One thread per article (thread id = article id), checkpointed in PostgreSQL. The state holds only
-ids and flags: documents and text stay in the storage and the database. Every node can run again:
-what is already done is not repeated. No node calls a model (the first one is llm_screening, T15).
+One PostgreSQL-checkpointed thread per article. State holds only IDs and flags.
 """
 
 import hashlib
@@ -17,6 +15,7 @@ from langgraph.graph import END, START, StateGraph
 from psycopg.rows import dict_row
 from sqlalchemy import select
 
+from agent.article_dedup import check_article
 from agent.case_extraction import extract_cases
 from agent.deps import Deps
 from agent.prefilter import ProductTerms, find_products, products_hash
@@ -214,17 +213,25 @@ def _case_extraction(deps: Deps, state: ArticleState) -> dict:
     return {"stop": True}
 
 
+def _article_dedup(deps: Deps, state: ArticleState) -> dict:
+    with deps.session() as db:
+        check_article(db, state["article_id"], state["search_run_id"], deps.indexing_enabled)
+    return {"stop": False}
+
+
 def build_graph(deps: Deps) -> StateGraph:
     graph = StateGraph(ArticleState)
     graph.add_node("fetch", lambda state: _fetch(deps, state))
     graph.add_node("extract_text", lambda state: _extract_text(deps, state))
+    graph.add_node("article_dedup", lambda state: _article_dedup(deps, state))
     graph.add_node("keyword_prefilter", lambda state: _keyword_prefilter(deps, state))
     graph.add_node("llm_screening", lambda state: _llm_screening(deps, state))
     graph.add_node("case_extraction", lambda state: _case_extraction(deps, state))
     graph.add_edge(START, "fetch")
     steps = (
         ("fetch", "extract_text"),
-        ("extract_text", "keyword_prefilter"),
+        ("extract_text", "article_dedup"),
+        ("article_dedup", "keyword_prefilter"),
         ("keyword_prefilter", "llm_screening"),
         ("llm_screening", "case_extraction"),
     )

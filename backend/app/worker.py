@@ -8,6 +8,8 @@ from celery.signals import worker_init, worker_ready
 from sqlalchemy import NullPool, create_engine, select
 from sqlalchemy.orm import Session
 
+from agent.article_dedup import fingerprint, load_policy
+from agent.article_similarity import process_comparison
 from agent.azure import azure_embeddings, azure_llm
 from agent.deps import Deps
 from agent.graph import process_article
@@ -60,6 +62,11 @@ celery_app.conf.update(
             "task": "search.check_schedule",
             "schedule": SCHEDULE_CHECK_SECONDS,
         },
+        "poll-article-dedup-jobs": {
+            "task": "article_dedup.poll",
+            "schedule": 15,
+            "options": {"expires": 15},
+        },
         "poll-indexing-jobs": {
             "task": "indexing.poll",
             "schedule": 15,
@@ -79,6 +86,7 @@ def _deps() -> Deps:
         azure_llm(settings),
         settings.screening_enabled,
         settings.extraction_enabled,
+        settings.indexing_enabled,
     )
 
 
@@ -156,6 +164,26 @@ def poll_indexing() -> None:
             get_session,
             azure_embeddings(settings),
             QdrantClient(settings.qdrant_url, settings.embedding_dimensions),
+            fingerprint(
+                [
+                    settings.azure_openai_endpoint,
+                    settings.azure_openai_embedding_deployment,
+                    settings.article_embedding_space_version,
+                ]
+            ),
+        )
+
+
+@celery_app.task(
+    name="article_dedup.poll", soft_time_limit=SOFT_LIMIT_SECONDS, time_limit=HARD_LIMIT_SECONDS
+)
+def poll_article_dedup() -> None:
+    settings = Settings()
+    if settings.indexing_enabled:
+        process_comparison(
+            get_session,
+            QdrantClient(settings.qdrant_url, settings.embedding_dimensions),
+            load_policy(),
         )
 
 
