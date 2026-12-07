@@ -42,3 +42,68 @@ def test_repeated_spaces_are_removed_from_metadata() -> None:
 def test_a_page_that_is_not_an_article() -> None:
     with pytest.raises(ParseError):
         ADAPTERS["ojs"].parse_article(fixture("ojs_issue.html"), BASE)
+
+
+def test_abstract_requires_explicit_article_markup() -> None:
+    adapter = ADAPTERS["ojs"]
+    url = "https://journal.invalid/article/view/1"
+    title = '<meta name="citation_title" content="Invented article">'
+    description = '<meta name="description" content="Generic site description">'
+    assert adapter.parse_article(title + description, url).abstract is None
+
+    unlabeled = '<section class="item abstract"><p>Unlabeled summary.</p></section>'
+    assert adapter.parse_article(title + unlabeled, url).abstract is None
+
+    section = (
+        '<section class="item abstract"><h2>Abstract</h2>'
+        "<div><p>Synthetic <em>result</em>.</p><p>Second paragraph.</p></div></section>"
+    )
+    assert adapter.parse_article(title + section, url).abstract == (
+        "Synthetic result. Second paragraph."
+    )
+    metadata = '<meta name="citation_abstract" content="  Explicit   metadata  ">'
+    assert adapter.parse_article(title + section + metadata, url).abstract == "Explicit metadata"
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        '<div class="item abstract"><h2>Plain <em>Language</em> Summary</h2>'
+        "<p>A summary for a general audience.</p></div>",
+        '<section class="item abstract" aria-label="Plain-language summary">'
+        "<p>A summary for a general audience.</p></section>",
+    ],
+)
+def test_plain_language_summary_is_not_an_abstract(section: str) -> None:
+    adapter = ADAPTERS["ojs"]
+    url = f"{BASE}/article/view/1"
+    title = '<meta name="citation_title" content="Invented article">'
+    abstract = '<div class="item abstract"><h2>Abstract</h2><p>Technical abstract.</p></div>'
+    metadata = '<meta name="citation_abstract" content="Metadata abstract">'
+
+    assert adapter.parse_article(title + section, url).abstract is None
+    assert adapter.parse_article(title + section + abstract, url).abstract == "Technical abstract."
+    assert adapter.parse_article(title + abstract + section, url).abstract == "Technical abstract."
+    assert adapter.parse_article(title + section + abstract + metadata, url).abstract == (
+        "Metadata abstract"
+    )
+
+
+def test_italian_article_uses_the_technical_abstract() -> None:
+    adapter = ADAPTERS["ojs"]
+    url = f"{BASE}/article/view/1"
+    title = '<meta name="citation_title" content="Articolo di esempio">'
+    lay_summary = (
+        '<div class="item abstract"><h2>Riassunto <em>divulgativo</em></h2>'
+        "<p>Una sintesi per il pubblico.</p></div>"
+    )
+    abstract = (
+        '<section class="item abstract"><h2>Riassunto:</h2>'
+        "<p>Risultati tecnici dello studio.</p></section>"
+    )
+
+    assert adapter.parse_article(title + lay_summary, url).abstract is None
+    for sections in (lay_summary + abstract, abstract + lay_summary):
+        assert adapter.parse_article(title + sections, url).abstract == (
+            "Risultati tecnici dello studio."
+        )

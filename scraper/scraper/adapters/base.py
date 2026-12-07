@@ -21,6 +21,7 @@ class Toc(BaseModel):
 class ArticleMetadata(BaseModel):
     url: str
     title: str
+    abstract: str | None = None
     authors: list[str] = []
     journal: str | None = None
     issn: str | None = None

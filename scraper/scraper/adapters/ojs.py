@@ -10,6 +10,8 @@ from scraper.adapters.base import ArticleMetadata, ParseError, SourceAdapter, To
 
 _ARTICLE = re.compile(r"/article/view/[^/]+/?$")  # one more segment is a galley, not an article
 _ISSUE = re.compile(r"/issue/view/[^/]+/?$")
+_HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+_ABSTRACT_LABELS = {"abstract", "riassunto"}
 
 
 class _Page(HTMLParser):
@@ -17,15 +19,60 @@ class _Page(HTMLParser):
         super().__init__()
         self.links: list[str] = []
         self.meta: dict[str, list[str]] = {}
+        self.abstract: str | None = None
+        self._section_text: list[str] = []
+        self._section_heading: list[str] = []
+        self._section_label: str | None = None
+        self._abstract_tag: str | None = None
+        self._abstract_depth = 0
+        self._in_heading = False
         self.feed(html)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
+        classes = set((values.get("class") or "").split())
+        if (
+            self._abstract_tag is None
+            and tag in {"div", "section"}
+            and {"item", "abstract"} <= classes
+            and self.abstract is None
+        ):
+            self._abstract_tag = tag
+            self._section_text.clear()
+            self._section_label = None
+        if tag == self._abstract_tag:
+            self._abstract_depth += 1
+        if self._abstract_tag and tag in _HEADINGS:
+            self._in_heading = True
+            self._section_heading.clear()
+        if self._abstract_tag and tag in {"p", "br", "li"}:
+            self._section_text.append(" ")
         if tag == "a" and values.get("href"):
             self.links.append(values["href"])
         elif tag == "meta" and values.get("name") and (values.get("content") or "").strip():
             content = " ".join(values["content"].split())  # sites leave double spaces
             self.meta.setdefault(values["name"].lower(), []).append(content)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == self._abstract_tag:
+            self._abstract_depth -= 1
+            if self._abstract_depth == 0:
+                self._abstract_tag = None
+                if self._section_label in _ABSTRACT_LABELS:
+                    self.abstract = " ".join("".join(self._section_text).split()) or None
+                self._in_heading = False
+        if self._in_heading and tag in _HEADINGS:
+            if self._section_label is None:
+                label = " ".join("".join(self._section_heading).split())
+                self._section_label = label.rstrip(":").strip().casefold()
+            self._in_heading = False
+
+    def handle_data(self, data: str) -> None:
+        if self._abstract_tag:
+            if self._in_heading:
+                self._section_heading.append(data)
+            else:
+                self._section_text.append(data)
 
 
 def _date(value: str | None) -> date | None:
@@ -52,7 +99,8 @@ class OjsAdapter(SourceAdapter):
         )
 
     def parse_article(self, html: str, url: str) -> ArticleMetadata:
-        meta = _Page(html).meta
+        page = _Page(html)
+        meta = page.meta
 
         def first(name: str) -> str | None:
             return meta.get(f"citation_{name}", [None])[0]
@@ -67,6 +115,7 @@ class OjsAdapter(SourceAdapter):
         return ArticleMetadata(
             url=url,
             title=title,
+            abstract=first("abstract") or page.abstract,
             authors=meta.get("citation_author", []),
             journal=first("journal_title"),
             issn=first("issn"),
