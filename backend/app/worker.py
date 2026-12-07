@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session
 from agent.article_dedup import fingerprint, load_policy
 from agent.article_similarity import process_comparison
 from agent.azure import azure_embeddings, azure_llm
+from agent.case_dedup import process_comparison as process_case_comparison
+from agent.case_duplicate_explanation import process_explanation
+from agent.case_similarity import load_policy as load_case_policy
 from agent.deps import Deps
 from agent.graph import process_article
 from agent.indexing import HARD_LIMIT_SECONDS, SOFT_LIMIT_SECONDS, process_next
@@ -64,6 +67,16 @@ celery_app.conf.update(
         },
         "poll-article-dedup-jobs": {
             "task": "article_dedup.poll",
+            "schedule": 15,
+            "options": {"expires": 15},
+        },
+        "poll-case-dedup-jobs": {
+            "task": "case_dedup.poll",
+            "schedule": 15,
+            "options": {"expires": 15},
+        },
+        "poll-case-explanation-jobs": {
+            "task": "case_dedup.explain",
             "schedule": 15,
             "options": {"expires": 15},
         },
@@ -154,6 +167,12 @@ def extract_text(article_id: int, search_run_id: int | None = None) -> None:
         )
 
 
+def embedding_space(settings: Settings, revision: str) -> str:
+    return fingerprint(
+        [settings.azure_openai_endpoint, settings.azure_openai_embedding_deployment, revision]
+    )
+
+
 @celery_app.task(
     name="indexing.poll", soft_time_limit=SOFT_LIMIT_SECONDS, time_limit=HARD_LIMIT_SECONDS
 )
@@ -164,13 +183,8 @@ def poll_indexing() -> None:
             get_session,
             azure_embeddings(settings),
             QdrantClient(settings.qdrant_url, settings.embedding_dimensions),
-            fingerprint(
-                [
-                    settings.azure_openai_endpoint,
-                    settings.azure_openai_embedding_deployment,
-                    settings.article_embedding_space_version,
-                ]
-            ),
+            embedding_space(settings, settings.article_embedding_space_version),
+            embedding_space(settings, settings.case_embedding_space_version),
         )
 
 
@@ -185,6 +199,29 @@ def poll_article_dedup() -> None:
             QdrantClient(settings.qdrant_url, settings.embedding_dimensions),
             load_policy(),
         )
+
+
+@celery_app.task(
+    name="case_dedup.poll", soft_time_limit=SOFT_LIMIT_SECONDS, time_limit=HARD_LIMIT_SECONDS
+)
+def poll_case_dedup() -> None:
+    settings = Settings()
+    if settings.indexing_enabled:
+        process_case_comparison(
+            get_session,
+            QdrantClient(settings.qdrant_url, settings.embedding_dimensions),
+            load_case_policy(),
+            embedding_space(settings, settings.case_embedding_space_version),
+        )
+
+
+@celery_app.task(
+    name="case_dedup.explain", soft_time_limit=SOFT_LIMIT_SECONDS, time_limit=HARD_LIMIT_SECONDS
+)
+def poll_case_explanation() -> None:
+    settings = Settings()
+    if settings.case_explanation_enabled and settings.azure_openai_llm_deployment:
+        process_explanation(get_session, azure_llm(settings))
 
 
 @celery_app.task(name="search.check_schedule")

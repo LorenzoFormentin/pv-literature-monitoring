@@ -25,7 +25,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T18 Case detail | Done, screens not tried in a browser | #19 | `GET /cases/{id}` and the page: article data, case fields with passages and `[n]` links, screening reason, source link; Reject and Approve disabled until T24; sample pages only for sample ids; also fixes the sample data banner (T17 oversight); ADR 0017 |
 | T19 Dashboard | Done | #20 | `GET /dashboard` (numbers, last search, notices) and the page on it; work queue = `/cases` with open statuses by priority; "Approved this week" has no number until T24; "new articles" instead of "articles read"; demo sign-in and opening the Dashboard verified by the operator on Windows; ADR 0018 |
 | T20 Qdrant indexing | Done | #21 | Optional source abstract, transactional indexing jobs and bounded retries. Verified with synthetic records on PostgreSQL and Qdrant 1.20.3. Disabled by default. ADR 0019 |
-| T21 Article duplicate candidates | Implemented on feature branch | - | Exact matching and deferred semantic matching across and within runs. Pre-merge follow-up preserves deferred modes across Qdrant errors. 366 backend tests passed on Windows with isolated PostgreSQL and Qdrant. Thresholds inactive pending calibration. ADR 0020 |
+| T21 Article duplicate candidates | Done | #22 | Exact matching and deferred semantic matching across and within runs. Pre-merge follow-up preserves deferred modes across Qdrant errors. 366 backend tests passed on Windows with isolated PostgreSQL and Qdrant. Thresholds inactive pending calibration. ADR 0020 |
+| T22 Case duplicate candidates | Implemented locally, pending review | - | Exact Qdrant batches, deterministic weighted scoring, immutable evidence and asynchronous explanations. 400 backend tests passed after critical review on Windows with isolated PostgreSQL 17 and Qdrant 1.20.3, zero failed or skipped. Policy and explanations inactive by default. ADR 0021 |
 
 ## Open points
 
@@ -121,3 +122,11 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 
 - **T21**: calibrate cosine thresholds for all three article text compositions on the golden set and verify the actual embeddings deployment. Confirm the interpretation of deterministic article explanations with the functional team if formal approval is still pending. Historical vectors without a verified profile require controlled reindexing.
 - **T22 and T23**: require case matching within and across runs (including within one article). Decide how late article candidates and new evidence are presented after a run closes or an operator has already reviewed a candidate (ADR 0020).
+
+- **T22:** calibrate weights, thresholds, clinical normalization, age and onset tolerances,
+  coverage floors and primary versus extended retrieval on the golden set. Measure exact
+  search, worker memory and explanation latency. Review embedding overlap with structured
+  signals, structured-only scoring and low-coverage review as separate decisions. Reindex
+  unverified case profiles in a controlled operation. T23 owns late review behavior and T24
+  owns refresh after clinical edits. Confirm access, retention, Azure and data handling before
+  operational use.

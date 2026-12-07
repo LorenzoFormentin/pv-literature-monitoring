@@ -293,3 +293,43 @@ vector dimensions and provider revision, requeue selected articles against the n
 and verify the new profiles and point revisions. The worker's Qdrant endpoint is shared by
 article and case indexing. Plan the case index migration as part of an endpoint switch. There is no bulk historical
 operation in T21. The same Azure and data handling prerequisites listed above continue to apply.
+
+## Case duplicate candidates (T22)
+
+The case comparison worker polls committed work when indexing is enabled and a calibrated
+backend case policy is active. The shipped agent/case_dedup_v1.json is inactive. Synthetic
+test thresholds belong to fixtures. Publish a new version of the policy in the backend for
+any approved scoring or retrieval change. The primary policy excludes disjoint resolved
+substances. The extended policy includes those pairs. Both modes include uncertain
+substances and apply the PostgreSQL status filter before exact Qdrant batches.
+
+Inspect `case_dedup_jobs` for the last population counts, coverage, outcomes, diagnostics and
+remaining retry state. When a pending peer confirms its point, comparison work resumes for
+the waiting snapshot and for the newly indexed peer. A terminal job under the same policy
+needs targeted requeue or a newly confirmed case revision. Jobs and findings may outlive the search run.
+A budget-limited comparison can resume from the last fully verified batch if its population,
+case inputs, policy, catalog and vector profiles still match. A Qdrant error or exhausted
+retry budget can leave partial or failed work. Inspect the recorded diagnostics before requeue.
+A retry of an interrupted explanation can repeat a provider request after a crash.
+
+Use the same worker invocation as for T21 with one of these module arguments:
+
+- `python -m app.requeue_indexing cases 42 --comparison-only` requeues one comparison.
+- `python -m app.requeue_indexing cases 42` requeues indexing and comparison.
+- `python -m app.requeue_indexing case-explanations 17` retries one incomplete explanation.
+  Add `--prompt-version N` to queue an existing released prompt for that evidence.
+
+Set `CASE_EXPLANATION_ENABLED` only after the required data handling and provider approvals.
+Explanations are generated independently from immutable candidate evidence. The request
+contains structured comparison outcomes and references, with no free text from articles.
+A failed explanation leaves the candidate available.
+
+Bump `CASE_EMBEDDING_SPACE_VERSION` when a case embedding deployment changes behind its alias.
+Pause indexing and comparison for controlled migrations. Case points without a verified
+profile, with a stale revision, or from an incompatible space must be reindexed before
+they can participate. An endpoint switch affects articles and cases together. Qdrant
+collection recreation and bulk historic comparison are separate activities.
+
+Use the isolated PostgreSQL and Qdrant procedure above for the full backend suite. Keep
+the DEV secrets and model configuration out of the test process and use FakeEmbeddings
+and simulated LLM providers.
