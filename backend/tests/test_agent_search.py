@@ -1514,6 +1514,20 @@ def test_pause_recovers_between_obligations_and_interrupt(world: World) -> None:
         snapshot = compiled.get_state({"configurable": {"thread_id": str(article_id)}})
         assert snapshot.interrupts[0].value == {"pause_id": pause.id}
 
+    from app.requeue_duplicate_pause import requeue_failed_pause
+
+    recovered.state = "failed"
+    recovered.diagnostic = "incompatible_checkpoint"
+    recovered.checkpoint_id = "different-checkpoint"
+    recovered.available_at = None
+    world.db.commit()
+    with pytest.raises(ValueError, match="Incompatible checkpoint"):
+        requeue_failed_pause(world.deps, pause.id)
+    world.db.refresh(recovered)
+    assert recovered.state == "failed"
+    assert recovered.checkpoint_id == "different-checkpoint"
+    assert recovered.available_at is None
+
 
 def test_resume_reconciles_checkpoint_after_finalization_failure(world: World) -> None:
     from app.duplicate_decisions import DecisionRequest, decide
@@ -1561,11 +1575,25 @@ def test_resume_reconciles_checkpoint_after_finalization_failure(world: World) -
     world.db.expire_all()
     saved = world.db.get_one(DuplicatePause, pause.id)
     assert saved.diagnostic == "RuntimeError", (saved.state, saved.attempts, saved.available_at)
+    saved.attempts = duplicate_pause.MAX_ATTEMPTS
     saved.available_at = world.db.scalar(select(func.clock_timestamp()))
     world.db.commit()
     graph.resume_duplicate_review(world.deps)
     world.db.expire_all()
+    saved = world.db.get_one(DuplicatePause, pause.id)
+    assert saved.state == "failed"
+    assert saved.diagnostic == "attempts_exhausted"
+
+    from app.requeue_duplicate_pause import requeue_failed_pause
+
+    cutoff = saved.created_at
+    requeue_failed_pause(world.deps, pause.id)
+    graph.resume_duplicate_review(world.deps)
+    world.db.expire_all()
     assert world.db.get_one(DuplicatePause, pause.id).state == "resumed"
+    assert world.db.get_one(DuplicatePause, pause.id).created_at == cutoff
+    with pytest.raises(ValueError, match="failed, incomplete pause"):
+        requeue_failed_pause(world.deps, pause.id)
 
 
 def test_late_case_candidate_stays_outside_finished_cutoff(world: World) -> None:

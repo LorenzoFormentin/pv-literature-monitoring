@@ -238,18 +238,27 @@ def read_evidence(db: Session, pair: Candidate, settings: Settings) -> list[Evid
             search_run_id=row.search_run_id,
             recorded_at=row.created_at,
             details=row.details,
-            compatibility=(
-                "unknown"
-                if "case_statuses" not in row.details
-                else "changed"
-                if row.details["case_statuses"] != statuses
-                else profile_compatibility(latest, row.details.get("profiles"))
+            compatibility=case_input_compatibility(row.details, latest, statuses),
+            compatibility_scope=(
+                "Only indexed profiles and recorded clinical statuses were checked. "
+                "Structured inputs, their provenance, catalog and scoring policy were not verified."
             ),
-            compatibility_scope="Indexed profiles and recorded clinical statuses",
             explanations=explanations.get(row.id, []),
         )
         for row in rows
     ]
+
+
+def case_input_compatibility(details: dict, current_profiles: list, statuses: dict) -> str:
+    observed = details.get("case_statuses")
+    if isinstance(observed, dict) and any(
+        key in observed and observed[key] != status for key, status in statuses.items()
+    ):
+        return "changed"
+    if profile_compatibility(current_profiles, details.get("profiles")) == "changed":
+        return "changed"
+    # Equal embeddings and statuses cannot establish equivalence of scoring inputs.
+    return "unknown"
 
 
 def exact_compatibility(left: Article, checks: dict, key: str, data: dict) -> str:
@@ -376,6 +385,7 @@ def view(db: Session, level: Level, pair: Candidate) -> PairDetail:
             REVIEW_CYCLE,
             [item.model_dump(mode="json") for item in (left, right)],
             ids,
+            [item.model_dump(mode="json") for item in evidence] if level == "article" else None,
             state,
             options,
         ]

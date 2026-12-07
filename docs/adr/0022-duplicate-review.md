@@ -161,6 +161,39 @@ Status: prototype decisions approved by the requester, subject to functional tea
   A historical pair without an applicable review rejects a new decision. Activity log-only
   navigation and its final access policy remain a T26 decision.
 
+### Follow-up on PR 24
+
+- The first comparison that inserts a canonical pair sets its origin. Reverse matches can add
+  evidence without changing the origin. With A–B dismissed and A–C pending from C, C remains
+  blocked and A becomes visible if it has no other impediment. The behavior also applies to
+  an open draft and to same-run and cross-run pairs. Reversing the first write can reverse the
+  blocked case. An approved origin is an exception that shifts the check to its open peer.
+  Detection provenance is not a reliable clinical ownership signal. Before replacing the
+  provisional rule, choose between an explicit review-subject assignment at intake or an
+  operator-assigned subject. Blocking both open endpoints avoids replay-order dependence but
+  could hide historical open records. A timestamp or job order is insufficient on its own.
+- For weighted T22 evidence, matching vector profiles and observed statuses now leave the
+  outcome unknown. A known mismatch in those checked attributes still reports changed.
+  Structured inputs, provenance, catalog and policy are outside that verification. T24 must
+  reschedule changes to scoring inputs even when the indexed summary stays unchanged.
+- New decisions snapshot T21 evidence as served and snapshot the cited explanation text,
+  timestamp and prompt version. The review version includes T21 evidence content. A merge of
+  T21 evidence adds new keys while preserving original values through the normal writer.
+  Explanation references must belong to selected evidence and be available at submission.
+  This records server-side availability and the client's claimed selection, not actual reading.
+  Earlier decisions retain their original manifest format.
+- A failed pause remains active for the article. Decisions can still commit while it is failed.
+  After the cause is resolved, the operator can requeue the same generation through
+  `python -m app.requeue_duplicate_pause <pause_id>`. The command refuses an incompatible
+  checkpoint and a live owner. The normal worker reconciles a compatible checkpoint, including
+  a consumed but unfinalized resume. Neither automatic retries nor the command edit the cutoff.
+- The concurrent clearance-event limitation remains open for T25. Clinical projections use
+  committed state, and pause rechecks reference durable obligations and decisions directly.
+- The follow-up passed 438 backend tests on fresh PostgreSQL 17 and Qdrant 1.20.3,
+  53 frontend tests, and an isolated Edge check of the T22 compatibility message and
+  explanation manifest. Real checkpointer regressions cover refusal of an incompatible
+  checkpoint and recovery of a consumed, unfinalized pause after attempts are exhausted.
+
 ### Change map
 
 | Possible team request | Implementation and regression boundary |

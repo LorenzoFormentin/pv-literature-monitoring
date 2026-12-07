@@ -223,7 +223,8 @@ def test_changes_stale_review_and_late_evidence_preserves_decision(review):
     assert client.get("/duplicates/counts").json()["reviewed_with_new_evidence"] >= 1
 
 
-def test_late_explanation_does_not_change_review_version(review):
+@pytest.mark.parametrize("presented", [False, True])
+def test_late_explanation_does_not_change_review_version(review, presented):
     db, client = review
     first, second = cases(db, "to_be_reviewed", "approved")
     candidate = pair(db, first, second)
@@ -241,6 +242,13 @@ def test_late_explanation_does_not_change_review_version(review):
     url = path(candidate)
     original = client.get(url).json()
     assert original["evidence"][0]["explanations"][0]["status"] == "disabled"
+    references = {
+        "selected_evidence_ids": [str(evidence.id)],
+        "presented_explanation_ids": [job.id],
+    }
+    assert (
+        decision(client, url, version=original["review_version"], **references).status_code == 422
+    )
     job.outcome = "succeeded"
     job.explanation = "Synthetic explanation"
     job.completed_at = datetime.now(UTC)
@@ -248,9 +256,16 @@ def test_late_explanation_does_not_change_review_version(review):
     updated = client.get(url).json()
     assert updated["evidence"][0]["explanations"][0]["status"] == "available"
     assert updated["review_version"] == original["review_version"]
-    saved = decision(client, url, version=original["review_version"])
+    saved = decision(
+        client, url, version=original["review_version"], **(references if presented else {})
+    )
     assert saved.status_code == 200, saved.text
-    assert saved.json()["manifest"]["presented_explanations"] == []
+    manifest = saved.json()["manifest"]["presented_explanations"]
+    if presented:
+        assert manifest[0]["text"] == "Synthetic explanation"
+        assert manifest[0]["evidence_id"] == str(evidence.id)
+    else:
+        assert manifest == []
 
 
 def test_typed_routes_filters_roles_and_json_origin(review):
@@ -446,3 +461,113 @@ def test_concurrent_confirmations_cannot_exclude_each_others_reference(
     with Session(engine) as db:
         assert db.get(Case, saved.excluded_case_id).status == "excluded_duplicate"
         assert db.get(Case, saved.retained_case_id).status == "to_be_reviewed"
+
+
+@pytest.mark.parametrize("reverse_first", [False, True])
+@pytest.mark.parametrize("different_runs", [False, True])
+@pytest.mark.parametrize("peer_state", ["to_be_reviewed", "in_progress"])
+def test_first_t22_origin_controls_visibility(review, reverse_first, different_runs, peer_state):
+    from types import SimpleNamespace
+
+    from agent.case_dedup import persist
+
+    db, client = review
+    a, b, c = cases(db, "to_be_reviewed", "approved", peer_state)
+    ab = pair(db, a, b)
+    run = SearchRun(trigger="manual", finished_at=datetime.now(UTC), outcome="succeeded")
+    other_run = SearchRun(trigger="manual", finished_at=datetime.now(UTC), outcome="succeeded")
+    db.add_all([run, other_run])
+    db.flush()
+    db.get(Article, a.article_id).search_run_id = run.id
+    db.get(Article, c.article_id).search_run_id = other_run.id if different_runs else run.id
+    source_a = SimpleNamespace(case_id=a.id, article_id=a.article_id, profile={"revision": "a"})
+    source_c = SimpleNamespace(case_id=c.id, article_id=c.article_id, profile={"revision": "c"})
+    origin, peer = (source_c, source_a) if reverse_first else (source_a, source_c)
+    persist(db, origin, peer, run.id, {"input_fingerprints": ["one"]}, "policy", "catalog")
+    persist(db, peer, origin, run.id, {"input_fingerprints": ["two"]}, "policy", "catalog")
+    db.commit()
+
+    assert decision(client, path(ab)).status_code == 200
+    ac = db.scalars(
+        select(CaseDuplicateCandidate).where(
+            CaseDuplicateCandidate.case_low_id == a.id,
+            CaseDuplicateCandidate.case_high_id == c.id,
+        )
+    ).one()
+    assert ac.origin_case_id == origin.case_id
+    assert client.get(path(ac)).json()["state"] == "pending"
+    assert client.get(f"/cases/{a.id}").status_code == (200 if reverse_first else 404)
+    assert client.get(f"/cases/{c.id}").status_code == (404 if reverse_first else 200)
+
+
+def test_matching_profiles_do_not_verify_scoring_inputs(review):
+    from app.models import IndexingJob
+
+    db, client = review
+    a, b = cases(db, "to_be_reviewed", "approved")
+    candidate = pair(db, a, b)
+    profiles = [{"revision": "a"}, {"revision": "b"}]
+    for item, profile in zip((a, b), profiles, strict=True):
+        db.add(IndexingJob(case_id=item.id, vector_profile=profile, completed_at=datetime.now(UTC)))
+    db.add(
+        CaseDuplicateEvidence(
+            candidate_id=candidate.id,
+            origin_case_id=a.id,
+            fingerprint=uuid4().hex,
+            details={
+                "profiles": profiles,
+                "case_statuses": {str(a.id): a.status, str(b.id): b.status},
+                "input_fingerprints": ["old-a", "old-b"],
+                "policy": {"version": "old"},
+                "catalog_version": "old",
+            },
+        )
+    )
+    field_id = db.scalar(select(CaseSchema.id).where(CaseSchema.field_key == "event_onset"))
+    field = CaseField(case_id=a.id, field_id=field_id, ai_value="2025-01-01")
+    db.add(field)
+    db.commit()
+    assert client.get(path(candidate)).json()["evidence"][0]["compatibility"] == "unknown"
+    field.operator_value = "2025-03-01"
+    db.commit()
+    evidence = client.get(path(candidate)).json()["evidence"][0]
+    assert evidence["compatibility"] == "unknown"
+    assert "scoring policy were not verified" in evidence["compatibility_scope"]
+
+
+def test_article_manifest_survives_candidate_enrichment(review):
+    from agent.article_dedup import save_candidate
+
+    db, client = review
+    a, b = cases(db, "to_be_reviewed", "approved")
+    key = "exact:old"
+    save_candidate(
+        db, a.article_id, b.article_id, None, {key: {"criterion": "title", "reason": "original"}}
+    )
+    candidate_id = db.scalar(
+        select(DuplicateCandidate.id).where(
+            DuplicateCandidate.article_low_id == a.article_id,
+            DuplicateCandidate.article_high_id == b.article_id,
+        )
+    )
+    db.commit()
+    url = f"/duplicates/article/{candidate_id}"
+    shown = client.get(url).json()["evidence"][0]
+    result = decision(client, url, selected_evidence_ids=[key])
+    assert result.status_code == 200
+    save_candidate(
+        db,
+        b.article_id,
+        a.article_id,
+        None,
+        {
+            key: {"criterion": "title", "reason": "replacement"},
+            "exact:new": {"criterion": "doi", "reason": "new"},
+        },
+    )
+    db.commit()
+    changed = client.get(url).json()
+    assert changed["has_new_evidence"]
+    assert next(item for item in changed["evidence"] if item["id"] == key) == shown
+    history = client.get(f"{url}/decisions").json()["items"][0]
+    assert history["manifest"]["article_evidence"] == {key: shown}

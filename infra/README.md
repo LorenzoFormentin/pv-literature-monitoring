@@ -357,9 +357,15 @@ is accidentally started. Keep the existing FIFO search completion topology.
 For stuck work, inspect duplicate_pauses, duplicate_obligations, duplicate.pause_updated audit
 events and the latest checkpoint of the same article thread. A pause with unresolved obligations
 awaits review. For exhausted retries, diagnose the condition first. With the worker stopped and
-no live lease or checkpoint connection, a compatible generation can be scheduled again by its
-operator after clearing the failed attempt count and setting a new available_at. Investigate an
-incompatible checkpoint before rescheduling. Preserve its thread and the pending history.
+no live lease or checkpoint connection, run `python -m app.requeue_duplicate_pause <pause_id>`
+from the backend environment, or run the same command in the backend container. This is an
+operator maintenance command and requires the application's database settings. It accepts a
+failed, incomplete pause and verifies the latest checkpoint under the article execution
+guard. An incompatible checkpoint is refused and preserved for investigation. For a compatible
+checkpoint, the command audits the requeue, resets the bounded attempt budget and schedules
+the existing generation. Restart the worker for polling. The command itself invokes no graph
+nodes and sends no resume. A checkpoint that already consumed the generation is finalized
+without another resume. No manual SQL edits are needed for a compatible pause.
 
 Back up application data and LangGraph checkpoints before upgrading or rolling back.
 Stop graph workers before running the migration or a rollback. A preserved execution

@@ -184,6 +184,38 @@ def claim_pause(session):  # noqa: ANN001, ANN201
         return claim
 
 
+def checkpoint_action(pause: DuplicatePause, snapshot) -> str:  # noqa: ANN001
+    if (
+        snapshot.values.get("article_id") != pause.article_id
+        or snapshot.values.get("search_run_id") != pause.search_run_id
+    ):
+        return "incompatible"
+    if snapshot.values.get("resumed_duplicate_pause_id") == pause.id:
+        return "incompatible" if snapshot.next or snapshot.interrupts else "finalize"
+    config = (snapshot.config or {}).get("configurable", {})
+    if any(
+        item.value == {"pause_id": pause.id}
+        and pause.interrupt_id in (None, item.id)
+        and pause.checkpoint_id in (None, config.get("checkpoint_id"))
+        for item in snapshot.interrupts
+    ):
+        return "interrupt"
+    if (
+        pause.checkpoint_id is None
+        and pause.interrupt_id is None
+        and not snapshot.interrupts
+        and (
+            "prepare_duplicate_review" in snapshot.next
+            or (
+                "review_duplicates" in snapshot.next
+                and snapshot.values.get("duplicate_pause_id") == pause.id
+            )
+        )
+    ):
+        return "continue"
+    return "incompatible"
+
+
 def update_checkpoint(session, pause_id: int, lease: str | None, snapshot) -> str:  # noqa: ANN001
     """Use only the latest checkpoint. A consumed generation must never receive a second Command."""
     with session() as db:
@@ -201,24 +233,17 @@ def update_checkpoint(session, pause_id: int, lease: str | None, snapshot) -> st
         interrupt = next(
             (item for item in snapshot.interrupts if item.value == {"pause_id": pause.id}), None
         )
-        consumed = snapshot.values.get("resumed_duplicate_pause_id") == pause.id
+        action = checkpoint_action(pause, snapshot)
         ready = resolve_obligations(db, pause)
         now = db.scalar(select(func.clock_timestamp()))
-        if consumed and not snapshot.next:
+        if action == "finalize":
             pause.state, pause.completed_at, pause.available_at = "resumed", now, None
             pause.lease = None
             pause.diagnostic = None
             audit(db, pause, "resumed")
             result = "skip"
-        elif (
-            interrupt is not None
-            and snapshot.values.get("search_run_id") == pause.search_run_id
-            and (pause.interrupt_id is None or pause.interrupt_id == interrupt.id)
-            and (
-                pause.checkpoint_id is None
-                or pause.checkpoint_id == snapshot.config["configurable"]["checkpoint_id"]
-            )
-        ):
+        elif action == "interrupt":
+            assert interrupt is not None
             pause.interrupt_id = interrupt.id
             pause.checkpoint_id = snapshot.config["configurable"]["checkpoint_id"]
             pause.state = "waiting"
@@ -229,11 +254,7 @@ def update_checkpoint(session, pause_id: int, lease: str | None, snapshot) -> st
                 pause.attempts = 0
                 pause.available_at = now if ready else None
                 result = "skip"
-        elif consumed or (
-            not snapshot.interrupts
-            and snapshot.values.get("search_run_id") == pause.search_run_id
-            and set(snapshot.next) & {"prepare_duplicate_review", "review_duplicates"}
-        ):
+        elif action == "continue":
             result = "continue"
         else:
             pause.state, pause.diagnostic, pause.available_at = (

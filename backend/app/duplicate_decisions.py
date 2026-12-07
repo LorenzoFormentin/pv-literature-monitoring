@@ -173,8 +173,13 @@ def decide(
             "evidence_id": item.id,
             "id": explanation.id,
             "prompt_version": explanation.prompt_version,
+            "text": explanation.text,
+            "completed_at": explanation.completed_at.isoformat()
+            if explanation.completed_at is not None
+            else None,
         }
         for item in evidence.values()
+        if item.id in body.selected_evidence_ids
         for explanation in item.explanations
         if explanation.status == "available"
     }
@@ -208,6 +213,11 @@ def decide(
         review_version=body.review_version,
         rule_version=RULE_VERSION,
         manifest={
+            "article_evidence": {
+                item.id: item.model_dump(mode="json") for item in evidence.values()
+            }
+            if level == "article"
+            else {},
             "evidence_ids": sorted(evidence),
             "selected_evidence_ids": sorted(set(body.selected_evidence_ids)),
             "presented_explanations": [
