@@ -12,20 +12,22 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-06:** T01–T11 and T13–T19 done except T12 (deferred); T13, T15 and T16 **not verified against Azure**,
-T14 **not verified on a real source**; T08b done, the pilot source stays inactive until its terms of use are confirmed.
+**State on 2026-12-07:** T01-T11 and T13-T19 done. T20 is implemented locally. T13, T15 and T16
+are **not verified against Azure**. T14 is **not verified on a real source**. T08b done, with the pilot
+source inactive until its terms of use are confirmed.
 Works today: stack, database with append-only audit, demo sign-in, scheduled/manual search running the agent graph
 (discover, fetch, extract text, keyword pre-filter, LLM screening, case extraction; ADR 0013–0015), generic `ojs`
 scraper adapter (used by the first pilot source, ADR 0011), LLM and embedding providers with versioned prompts
 (ADR 0012), Settings for sources, products and search frequency, the Dashboard, the three Adverse events lists and the
-case detail on the API (ADR 0016–0018; screens not tried in a browser); the other pages show **sample data**, and approval, rejection
-and duplicates are disabled or show a notice for a real case. Screening and
+case detail on the API (ADR 0016–0018). The operator verified demo sign-in and opening the
+Dashboard. The other pages show **sample data**, and approval, rejection and duplicates are
+disabled or show a notice for a real case. Screening and
 case extraction exist but are **off** (`SCREENING_ENABLED` and `EXTRACTION_ENABLED` false): until a person confirms the
 data processing agreement and an EU region, no article text goes to a model, and articles wait as `selected` or
 `screened_in`. The screening criteria, the case fields (16 placeholders) and the priority rules are placeholders. No
 deduplication yet.
 **Next:** first real search by 31 December 2026 (terms of use confirmed in writing, products given); `check_azure` with the
-Azure details in `infra/.env`; then T20. **Deferred:** T12 (more pilot sources).
+Azure details in `infra/.env`. T20 indexing is implemented and disabled by default (ADR 0019). **Deferred:** T12 (more pilot sources).
 
 | Missing information | Needed before |
 |---|---|

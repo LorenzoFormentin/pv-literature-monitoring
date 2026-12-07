@@ -8,15 +8,17 @@ from celery.signals import worker_init, worker_ready
 from sqlalchemy import NullPool, create_engine, select
 from sqlalchemy.orm import Session
 
-from agent.azure import azure_llm
+from agent.azure import azure_embeddings, azure_llm
 from agent.deps import Deps
 from agent.graph import process_article
+from agent.indexing import HARD_LIMIT_SECONDS, SOFT_LIMIT_SECONDS, process_next
 from agent.search import finish_search, start_search
 from app.config import BrokerSettings, Settings
 from app.db import get_session
 from app.extraction import extract_article
 from app.models import Product
 from app.ocr import DoclingClient
+from app.qdrant_client import QdrantClient
 from app.scraper_client import ScraperClient
 from app.search_runs import (
     RunAlreadyActive,
@@ -57,7 +59,12 @@ celery_app.conf.update(
         "check-search-schedule": {
             "task": "search.check_schedule",
             "schedule": SCHEDULE_CHECK_SECONDS,
-        }
+        },
+        "poll-indexing-jobs": {
+            "task": "indexing.poll",
+            "schedule": 15,
+            "options": {"expires": 15},
+        },
     },
 )
 
@@ -136,6 +143,19 @@ def extract_text(article_id: int, search_run_id: int | None = None) -> None:
     with get_session() as db:
         extract_article(
             db, article_id, settings.storage_path, DoclingClient(settings.ocr_url), search_run_id
+        )
+
+
+@celery_app.task(
+    name="indexing.poll", soft_time_limit=SOFT_LIMIT_SECONDS, time_limit=HARD_LIMIT_SECONDS
+)
+def poll_indexing() -> None:
+    settings = Settings()
+    if settings.indexing_enabled:
+        process_next(
+            get_session,
+            azure_embeddings(settings),
+            QdrantClient(settings.qdrant_url, settings.embedding_dimensions),
         )
 
 

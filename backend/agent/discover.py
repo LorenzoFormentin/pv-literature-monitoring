@@ -142,6 +142,7 @@ def _register(
             search_run_id=run_id,
             journal_id=_journal(db, metadata.journal),
             title=metadata.title,
+            abstract=metadata.abstract,
             authors=metadata.authors or None,
             publication_year=metadata.publication_year,
             publication_date=metadata.publication_date,
