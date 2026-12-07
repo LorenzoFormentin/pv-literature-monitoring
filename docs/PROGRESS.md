@@ -24,6 +24,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T17 Adverse events: the three lists | Done, screens not tried in a browser | #18 | Read-only API (`/cases`, `by-journal`, `by-article`, `status-counts`) and the three views on it: filters, search, sort, paging; real cases never show sample detail (guard until T18); tested on PostgreSQL and in a throwaway stack; ADR 0016 |
 | T18 Case detail | Done, screens not tried in a browser | #19 | `GET /cases/{id}` and the page: article data, case fields with passages and `[n]` links, screening reason, source link; Reject and Approve disabled until T24; sample pages only for sample ids; also fixes the sample data banner (T17 oversight); ADR 0017 |
 | T19 Dashboard | Done | #20 | `GET /dashboard` (numbers, last search, notices) and the page on it; work queue = `/cases` with open statuses by priority; "Approved this week" has no number until T24; "new articles" instead of "articles read"; demo sign-in and opening the Dashboard verified by the operator on Windows; ADR 0018 |
+| T20 Qdrant indexing | Implemented locally | - | Optional source abstract, transactional indexing jobs and bounded retries. Verified with synthetic records on PostgreSQL and Qdrant 1.20.3. Disabled by default. ADR 0019 |
 
 ## Open points
 

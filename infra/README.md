@@ -197,3 +197,60 @@ plan section 7.4. `init-storage.sh` creates it. Backend, worker and scraper moun
 
 `docker-compose.yml` · `.env.example` · `postgres/init/` · `scripts/` (`init-storage.sh`, `seed.sh` placeholder, `reset.sh`,
 `check-multiarch.sh`, `measure-ocr-memory.sh`).
+
+## Vector indexing (T20)
+
+The worker processes saved PostgreSQL indexing jobs when `INDEXING_ENABLED=true`. The default
+is false. Before enabling for real records, confirm the data processing agreement and the EU
+region or Data Zone. Run the existing Azure check with its synthetic text and set
+`EMBEDDING_DIMENSIONS` to the verified vector size. The default assumes the full 3072-dimensional
+output. Qdrant collections are created on first use. Rebuild and restart the worker and scraper
+when deploying the T20 changes.
+
+Requeue a single existing record from PowerShell after correcting the cause of the failure
+(replace `42` with its PostgreSQL ID and use `cases` for a case):
+
+```powershell
+docker compose --env-file infra/.env -f infra/docker-compose.yml exec worker python -m app.requeue_indexing articles 42
+```
+
+This resets the attempt count and completion marker. Articles must have saved extracted text.
+The worker picks up the record on a later beat tick if indexing is enabled. PostgreSQL table
+`indexing_jobs` exposes `attempts`, `last_error`, and `completed_at` for diagnosis.
+
+### Verify with a disposable stack from PowerShell
+
+From the repository root:
+
+```powershell
+$previousPostgresPort = $env:POSTGRES_PORT
+$previousQdrantPort = $env:QDRANT_PORT
+try {
+  $env:POSTGRES_PORT = '55432'
+  $env:QDRANT_PORT = '56333'
+  docker compose -p lm-t20-verify --env-file infra/.env.example -f infra/docker-compose.yml up -d --wait postgres qdrant
+  if ($LASTEXITCODE -ne 0) { throw 'Could not start the T20 verification stack.' }
+
+  $repo = (Get-Location).Path
+  docker run --rm --network lm-t20-verify_default `
+    --mount "type=bind,source=$repo,target=/repo,readonly" -w /repo/backend `
+    -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e PYTHONDONTWRITEBYTECODE=1 `
+    -e DB_HOST=postgres -e DB_NAME=literature_monitoring -e DB_USER=lm_app -e DB_PASSWORD=change-me `
+    -e TEST_DB_OWNER_USER=lm_owner -e TEST_DB_OWNER_PASSWORD=change-me `
+    -e TEST_QDRANT_URL=http://qdrant:6333 ghcr.io/astral-sh/uv:python3.12-bookworm-slim `
+    sh -c 'uv sync --locked -q && uv run pytest -q -p no:cacheprovider'
+  if ($LASTEXITCODE -ne 0) { throw 'The T20 backend tests failed.' }
+} finally {
+  try {
+    docker compose -p lm-t20-verify --env-file infra/.env.example -f infra/docker-compose.yml down -v
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not remove the T20 verification stack.' }
+  } finally {
+    $env:POSTGRES_PORT = $previousPostgresPort
+    $env:QDRANT_PORT = $previousQdrantPort
+  }
+}
+```
+
+Use a dedicated Qdrant instance for `TEST_QDRANT_URL`. The test writes synthetic vectors with
+`FakeEmbeddings` to both collections, verifies payloads and similarity queries, and exercises
+replaying the same IDs. The Compose project and its volumes are separate from the DEV stack.

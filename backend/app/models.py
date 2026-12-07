@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import (
     ARRAY,
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -121,6 +122,7 @@ class Article(Base):
     search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"), index=True)
     journal_id: Mapped[int | None] = mapped_column(ForeignKey("journals.id"), index=True)
     title: Mapped[str]
+    abstract: Mapped[str | None]
     authors: Mapped[list[str] | None]
     publication_year: Mapped[int | None] = mapped_column(Integer)
     volume: Mapped[str | None]
@@ -171,6 +173,34 @@ class CaseField(Base):
     passage: Mapped[Any | None]
     model: Mapped[str | None]
     prompt_version: Mapped[str | None]
+
+
+class IndexingJob(Base):
+    __tablename__ = "indexing_jobs"
+    __table_args__ = (
+        CheckConstraint("(article_id IS NULL) <> (case_id IS NULL)", name="ck_indexing_job_target"),
+        Index(
+            "ix_indexing_jobs_due",
+            "available_at",
+            "id",
+            postgresql_where=text("completed_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    article_id: Mapped[int | None] = mapped_column(
+        ForeignKey("articles.id", ondelete="CASCADE"), unique=True
+    )
+    case_id: Mapped[int | None] = mapped_column(
+        ForeignKey("cases.id", ondelete="CASCADE"), unique=True
+    )
+    search_run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("search_runs.id", ondelete="SET NULL")
+    )
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    available_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    completed_at: Mapped[datetime | None]
+    last_error: Mapped[str | None]
 
 
 class ScreeningResult(Base):

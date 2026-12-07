@@ -34,6 +34,9 @@
   worded in the frontend; `/cases` takes several `status` values for the work queue (ADR 0018).
 - Article text comes from `app/extraction.py` (`storage/extracted/<id>.json`, blocks with page and position,
   ADR 0008).
+- Text extraction and case creation enqueue Qdrant jobs in the same transaction. The worker
+  polls independently of the graph and only marks a job complete after the confirmed upsert
+  (ADR 0019). Use the single-record command in `infra/README.md` to requeue a record.
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.
 - Models are used only through `agent/providers.py` (adapter in `agent/azure.py`). Outputs subclass `LLMOutput`;
   prompts are loaded by exact version (`agent/prompt_registry.py`): a released prompt gets a new `v<N>.md`, not an edit.

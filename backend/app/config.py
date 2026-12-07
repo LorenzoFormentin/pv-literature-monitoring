@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # Case extraction creates the cases, with patient data. It also needs screening_enabled, and
     # stays off while the fields and the priority rules are placeholders (ADR 0015).
     extraction_enabled: bool = False
+    indexing_enabled: bool = False
+    qdrant_url: str = "http://localhost:6333"
+    embedding_dimensions: int = Field(3072, gt=0)
     # Demo auth; empty by default because migrations do not need them.
     demo_passphrase: SecretStr = SecretStr("")
     jwt_secret: SecretStr = SecretStr("")

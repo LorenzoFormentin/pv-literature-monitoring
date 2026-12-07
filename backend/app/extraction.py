@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.audit import AgentDetails, Event, record_event
+from app.indexing_jobs import enqueue_indexing
 from app.models import Article
 from app.ocr import ExtractedText, OcrClient, OcrError, parse_markdown
 
@@ -76,6 +77,8 @@ def extract_article(
                 **fields,
             ),
         )
+        if status == "text_extracted":
+            enqueue_indexing(db, article_id=article_id, search_run_id=search_run_id)
         db.commit()
 
     def duration() -> int:

@@ -6,6 +6,7 @@ All journals, articles and products are invented.
 
 import hashlib
 import json
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -13,14 +14,16 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
+import httpx
 import pytest
-from fakes import FakeLLM
+from fakes import FakeEmbeddings, FakeLLM
 from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session
 
 from agent import case_extraction, graph, screening
 from agent.criteria_registry import Criteria, Criterion
 from agent.deps import Deps
+from agent.indexing import MAX_ATTEMPTS, process_next, requeue_record
 from agent.providers import Outcome
 from app import search_runs, worker
 from app.models import (
@@ -29,6 +32,7 @@ from app.models import (
     Case,
     CaseField,
     CaseSchema,
+    IndexingJob,
     Journal,
     Product,
     ScreeningResult,
@@ -36,6 +40,7 @@ from app.models import (
     Source,
 )
 from app.ocr import Block, ExtractedText, OcrError
+from app.qdrant_client import QdrantClient
 from app.scraper_client import ArticleMetadata, Download, ScraperError, SourceRef, Toc
 from app.search_runs import (
     close_interrupted_runs,
@@ -813,3 +818,171 @@ def test_a_search_does_not_start_with_an_unusable_schema(
     assert run.outcome == "failed" and world.scraper.requests == []
     [completed] = world.events(run, "search_run.completed")
     assert completed.reason.startswith("The screening cannot start: ValueError")
+
+
+def test_indexing_recovers_after_graph_completion(world: World) -> None:
+    with_abstract = world.scraper.add(
+        "new", "with-abstract", "Fictozen rash in two patients.", abstract="Invented summary"
+    )
+    title_only = world.scraper.add("new", "title-only", "Fictozen aggregate results.")
+    world.enable_screening(
+        RELEVANT,
+        {
+            "cases": [
+                case(
+                    world,
+                    active_substance=("Fictozen", [0]),
+                    reported_term=("rash", [0]),
+                    patient_age=("6 months", [0]),
+                ),
+                case(world, reported_term=("rash", [0])),
+            ]
+        },
+        RELEVANT,
+        {"cases": []},
+        extraction=True,
+    )
+    run = world.search()
+    first, second = world.article(with_abstract), world.article(title_only)
+    assert (first.status, second.status) == ("cases_created", "no_case_found")
+    assert (first.abstract, second.abstract) == ("Invented summary", None)
+    cases = list(world.db.scalars(select(Case).order_by(Case.id)))
+    assert len(cases) == 2 and all(row.article_id == first.id for row in cases)
+    assert len(world.db.scalars(select(IndexingJob)).all()) == 4
+
+    embeddings = FakeEmbeddings()
+    real_url = os.getenv("TEST_QDRANT_URL")
+    collections = {}
+    points = {"articles": {}, "cases": {}}
+    fail_writes = True
+    transient_article_id = None
+
+    def qdrant(request: httpx.Request) -> httpx.Response:
+        nonlocal transient_article_id
+        _, _, collection, *route = request.url.path.split("/")
+        if route:
+            assert request.url.params["wait"] == "true"
+            if fail_writes:
+                return httpx.Response(503)
+            [point] = json.loads(request.content)["points"]
+            if collection == "articles" and point["id"] == transient_article_id:
+                transient_article_id = None
+                return httpx.Response(503)
+            points[collection][point["id"]] = point
+        if real_url:
+            with httpx.Client(timeout=5, trust_env=False) as client:
+                return client.send(request)
+        if route:
+            return httpx.Response(200, json={"status": "ok", "result": {"status": "completed"}})
+        if request.method == "PUT":
+            collections[collection] = json.loads(request.content)["vectors"]
+            return httpx.Response(200, json={"status": "ok", "result": True})
+        if collection not in collections:
+            return httpx.Response(404)
+        return httpx.Response(
+            200,
+            json={
+                "result": {"config": {"params": {"vectors": collections[collection]}}},
+            },
+        )
+
+    client = QdrantClient(
+        real_url or "http://qdrant.test", 8, transport=httpx.MockTransport(qdrant)
+    )
+
+    def due_again() -> None:
+        world.db.execute(update(IndexingJob).values(available_at=datetime.now(UTC)))
+        world.db.commit()
+        world.db.expire_all()
+
+    first_job = select(IndexingJob).order_by(IndexingJob.id).limit(1)
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        assert process_next(world.deps.session, embeddings, client)
+        world.db.expire_all()
+        job = world.db.scalar(first_job)
+        assert job.attempts == attempt
+        assert job.completed_at is None and job.last_error == "qdrant_http_503"
+        # Run only this job until its retry budget is exhausted.
+        world.db.execute(
+            update(IndexingJob).values(available_at=datetime.now(UTC) + timedelta(days=1))
+        )
+        job.available_at = datetime.now(UTC)
+        world.db.commit()
+    assert not process_next(world.deps.session, embeddings, client)
+    assert len(world.events(run, "article.index_failed")) == MAX_ATTEMPTS
+
+    fail_writes = False
+    transient_article_id = second.id
+    due_again()
+    with world.deps.session() as db:
+        requeue_record(db, "articles", first.id, world.deps.storage_path)
+        db.commit()
+    for _ in range(4):
+        assert process_next(world.deps.session, embeddings, client)
+    assert not process_next(world.deps.session, embeddings, client)
+    due_again()
+    assert process_next(world.deps.session, embeddings, client)
+    assert not process_next(world.deps.session, embeddings, client)
+    world.db.expire_all()
+    recovered = world.db.scalar(select(IndexingJob).where(IndexingJob.article_id == second.id))
+    assert recovered.attempts == 2 and recovered.completed_at is not None
+    assert set(points["articles"]) == {first.id, second.id}
+    assert set(points["cases"]) == {row.id for row in cases}
+    for article_id, description, has_abstract in (
+        (first.id, "Title of with-abstract\n\nInvented summary", True),
+        (second.id, "Title of title-only", False),
+    ):
+        point = points["articles"][article_id]
+        assert point["payload"]["has_abstract"] == has_abstract
+        assert point["vector"] == embeddings.embed([description]).vectors[0]
+    point = points["cases"][cases[0].id]
+    assert point["payload"]["patient_age"] == "6 months"
+    assert point["payload"]["patient_sex"] is None
+    assert (
+        point["vector"]
+        == embeddings.embed(
+            ["Active substance: Fictozen\nReported event: rash\nAge: 6 months"]
+        ).vectors[0]
+    )
+
+    # An article indexed before its job was tracked can be queued from the saved text.
+    world.db.execute(delete(IndexingJob).where(IndexingJob.article_id == second.id))
+    world.db.commit()
+    for collection, record_id in (("articles", second.id), ("cases", cases[0].id)):
+        with world.deps.session() as db:
+            requeue_record(db, collection, record_id, world.deps.storage_path)
+            db.commit()
+        assert process_next(world.deps.session, embeddings, client)
+    world.db.expire_all()
+    assert all(job.completed_at for job in world.db.scalars(select(IndexingJob)))
+    assert [len(records) for records in points.values()] == [2, 2]
+
+    if real_url:
+        # These points must have been made visible by wait=true.
+        with httpx.Client(base_url=real_url, timeout=5, trust_env=False) as qdrant_api:
+            for collection, records in points.items():
+                stored = (
+                    qdrant_api.post(
+                        f"/collections/{collection}/points",
+                        json={"ids": list(records), "with_payload": True},
+                    )
+                    .raise_for_status()
+                    .json()["result"]
+                )
+                assert {point["id"]: point["payload"] for point in stored} == {
+                    point_id: point["payload"] for point_id, point in records.items()
+                }
+                point = next(iter(records.values()))
+                matches = (
+                    qdrant_api.post(
+                        f"/collections/{collection}/points/query",
+                        json={
+                            "query": point["vector"],
+                            "filter": {"must": [{"has_id": list(records)}]},
+                            "limit": 1,
+                        },
+                    )
+                    .raise_for_status()
+                    .json()["result"]["points"]
+                )
+                assert matches[0]["id"] == point["id"]

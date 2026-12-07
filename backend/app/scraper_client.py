@@ -35,6 +35,7 @@ class Toc(BaseModel):
 
 class ArticleMetadata(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    abstract: str | None = None
     authors: list[str] = []
     journal: str | None = None
     publication_year: int | None = None
