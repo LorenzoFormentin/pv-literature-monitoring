@@ -53,3 +53,17 @@ a Qdrant revision change between snapshot and query, a stale ORM identity during
 concurrent metadata updates, uppercase SHA-256 and unverifiable embedding spaces. Ruff lint,
 format checks, Git whitespace checks and Compose validation with a synthetic Qdrant endpoint
 override passed.
+
+### Pre-merge follow-up
+
+When Qdrant interrupts a comparison, the worker finishes classifying the PostgreSQL
+snapshot without making further Qdrant requests. The job preserves deferred modes
+independently of its outcome, including permanent errors and exhausted attempts.
+Deferred modes found by an earlier attempt under the same policy are retained.
+Permanent Qdrant errors stop the current attempt sequence. Transient errors use the
+existing bounded retries. A changed policy fingerprint can reopen the deferred work
+with a fresh budget. The same fingerprint cannot reopen a terminal job.
+
+The three follow-up regressions exercise a failed source lookup, a retryable failure
+in the first batch and a permanent failure in that batch. The full isolated backend
+suite passed with 366 passed, zero failed and zero skipped.

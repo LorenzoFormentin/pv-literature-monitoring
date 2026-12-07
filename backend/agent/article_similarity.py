@@ -52,8 +52,6 @@ def compare_vectors(
     profile: dict,
     targets: dict[int, dict],
 ) -> tuple[dict[int, dict], set[str]]:
-    if profile["dimensions"] != qdrant.dimensions:
-        raise QdrantError("vector_profile_incompatible")
     matches, anomalies = {}, set()
 
     def eligible_targets():
@@ -68,31 +66,39 @@ def compare_vectors(
                 continue
             yield key, (mode, threshold)
 
-    with qdrant.article_reader() as reader:
-        vector = reader.article_vector(article_id, profile["revision"])
-        for items in batched(eligible_targets(), BATCH_SIZE):
-            eligible = dict(items)
-            batch = {key: targets[key]["revision"] for key in eligible}
-            try:
+    eligible_iterator = eligible_targets()
+    try:
+        if profile["dimensions"] != qdrant.dimensions:
+            raise QdrantError("vector_profile_incompatible")
+        with qdrant.article_reader() as reader:
+            vector = reader.article_vector(article_id, profile["revision"])
+            for items in batched(eligible_iterator, BATCH_SIZE):
+                eligible = dict(items)
+                batch = {key: targets[key]["revision"] for key in eligible}
                 scores, problems = reader.article_scores(article_id, vector, batch)
-            except QdrantError as error:
-                anomalies.add(str(error))
-                break
-            anomalies.update(problems)
-            for key, score in scores.items():
-                mode, threshold = eligible[key]
-                if score >= threshold:
-                    side_profiles = [
-                        value for _, value in sorted(((article_id, profile), (key, targets[key])))
-                    ]
-                    matches[key] = {
-                        "version": policy.version,
-                        "score": score,
-                        "threshold": threshold,
-                        "composition": mode,
-                        "profiles": side_profiles,
-                        "reason": "The cosine similarity meets the threshold for this composition.",
-                    }
+                anomalies.update(problems)
+                for key, score in scores.items():
+                    mode, threshold = eligible[key]
+                    if score >= threshold:
+                        side_profiles = [
+                            value
+                            for _, value in sorted(((article_id, profile), (key, targets[key])))
+                        ]
+                        matches[key] = {
+                            "version": policy.version,
+                            "score": score,
+                            "threshold": threshold,
+                            "composition": mode,
+                            "profiles": side_profiles,
+                            "reason": (
+                                "The cosine similarity meets the threshold for this composition."
+                            ),
+                        }
+    except QdrantError as error:
+        anomalies.add(str(error))
+        # Finish classifying the snapshot without issuing more Qdrant requests.
+        for _ in eligible_iterator:
+            pass
     return matches, anomalies
 
 
@@ -134,11 +140,11 @@ def process_comparison(
             job.available_at = indexed.available_at
             db.commit()
             return True
+        previously_deferred = job.policy_hash == policy_hash and job.deferred_modes
         if job.policy_hash != policy_hash:
             job.attempts = 0
             job.policy_hash = policy_hash
         job.completed_at = None
-        job.deferred_modes = False
         if (
             indexed.completed_at is None
             or not verified_profile(profile)
@@ -177,12 +183,8 @@ def process_comparison(
             else:
                 targets[key] = other_profile
                 input_hash.update(fingerprint([key, other_profile]).encode())
-    matches = {}
-    try:
-        matches, problems = compare_vectors(qdrant, policy, article_id, profile, targets)
-        anomalies.update(problems)
-    except QdrantError as error:
-        anomalies.add(str(error))
+    matches, problems = compare_vectors(qdrant, policy, article_id, profile, targets)
+    anomalies.update(problems)
 
     with session() as db:
         job = db.scalar(
@@ -225,17 +227,21 @@ def process_comparison(
             or problem.startswith(("qdrant_http_5", "qdrant_invalid", "qdrant_unexpected"))
             for problem in anomalies
         )
-        terminal_error = any(problem.startswith("qdrant_http_4") for problem in anomalies)
-        if retry and job.attempts < MAX_ATTEMPTS:
+        terminal_error = any(
+            problem.startswith("qdrant_http_4")
+            and problem not in {"qdrant_http_408", "qdrant_http_429"}
+            for problem in anomalies
+        )
+        if retry and not terminal_error and job.attempts < MAX_ATTEMPTS:
             outcome = (
                 "qdrant_unavailable" if "qdrant_unavailable" in anomalies else "partial_coverage"
             )
             job.available_at = datetime.now(UTC) + RETRY_DELAY
         else:
-            if retry:
-                outcome = "attempts_exhausted"
-            elif terminal_error:
+            if terminal_error:
                 outcome = "permanent_error"
+            elif retry:
+                outcome = "attempts_exhausted"
             elif anomalies:
                 outcome = "partial_coverage"
             else:
@@ -243,7 +249,7 @@ def process_comparison(
             job.completed_at = datetime.now(UTC)
             job.available_at = job.completed_at
         job.outcome = outcome
-        job.deferred_modes = outcome == "partial_coverage" and "mode_policy_inactive" in anomalies
+        job.deferred_modes = previously_deferred or "mode_policy_inactive" in anomalies
         audit(
             db,
             article_id,

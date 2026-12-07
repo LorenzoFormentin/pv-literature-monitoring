@@ -1333,3 +1333,79 @@ def test_article_qdrant_target_revision_mismatch_retries(world: World) -> None:
     world.db.expire_all()
     assert job.outcome == "completed_with_matches" and job.attempts == 2
     assert len(world.events(run, "article.duplicate_detected")) == 1
+
+
+@pytest.mark.parametrize(
+    ("route", "status", "attempts", "outcome"),
+    [
+        ("query", 503, 3, "attempts_exhausted"),
+        ("query", 400, 1, "permanent_error"),
+        ("source", 503, 3, "attempts_exhausted"),
+    ],
+)
+def test_article_policy_recovers_deferred_mode_after_qdrant_failure(
+    world: World, route: str, status: int, attempts: int, outcome: str
+) -> None:
+    from agent import article_similarity
+
+    real_url = os.getenv("TEST_QDRANT_URL")
+    if not real_url:
+        pytest.skip("Set TEST_QDRANT_URL for PostgreSQL and Qdrant article deduplication")
+    world.monkeypatch.setattr(article_similarity, "BATCH_SIZE", 1)
+    source = world.scraper.add("same", "a-source", "Fictozen A.")
+    active = world.scraper.add("same", "b-active", "Fictozen B.")
+    deferred = world.scraper.add("same", "c-deferred", "Fictozen C.", abstract="Synthetic abstract")
+    world.search()
+    source_id = world.article(source).id
+    active_id = world.article(active).id
+    deferred_id = world.article(deferred).id
+    assert active_id < deferred_id
+    client = QdrantClient(real_url, 8)
+    for _ in range(3):
+        assert process_next(world.deps.session, FakeEmbeddings(), client, "test-space")
+    world.db.execute(
+        update(ArticleDedupJob)
+        .where(ArticleDedupJob.article_id != source_id)
+        .values(available_at=datetime.now(UTC) + timedelta(days=1))
+    )
+    world.db.commit()
+
+    requests = []
+
+    def fail(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/query"):
+            requests.append(json.loads(request.content)["filter"]["must"][0]["has_id"])
+            return httpx.Response(status)
+        if route == "source" and request.url.path.endswith(f"/points/{source_id}"):
+            return httpx.Response(status)
+        with httpx.Client(timeout=5, trust_env=False) as http:
+            return http.send(request)
+
+    failing = QdrantClient(real_url, 8, transport=httpx.MockTransport(fail))
+    partial = Policy(
+        version="one-mode",
+        thresholds=Thresholds(title_abstract_both=None, mixed=None, title_both=0),
+    )
+    for _ in range(attempts):
+        assert process_comparison(world.deps.session, failing, partial)
+        world.db.expire_all()
+        job = world.db.get_one(ArticleDedupJob, source_id)
+        assert job.deferred_modes
+        if job.completed_at is None:
+            job.available_at = datetime.now(UTC) - timedelta(seconds=1)
+            world.db.commit()
+    assert job.outcome == outcome and job.attempts == attempts
+    assert requests == ([[active_id]] * attempts if route == "query" else [])
+    assert not process_comparison(world.deps.session, failing, partial)
+
+    expanded = Policy(
+        version="two-modes", thresholds=Thresholds(title_abstract_both=None, mixed=0, title_both=0)
+    )
+    assert process_comparison(world.deps.session, client, expanded)
+    world.db.expire_all()
+    assert job.outcome == "completed_with_matches" and job.attempts == 1
+    assert not job.deferred_modes
+    assert {pair.article_high_id for pair in world.db.scalars(select(DuplicateCandidate))} == {
+        active_id,
+        deferred_id,
+    }
