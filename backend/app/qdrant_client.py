@@ -23,7 +23,8 @@ class QdrantClient:
         self.url = url
         self.dimensions = dimensions
         self.transport = transport
-        self._article_http: httpx.Client | None = None
+        self._read_http: httpx.Client | None = None
+        self._collection: Collection = "articles"
 
     def upsert(
         self,
@@ -59,16 +60,23 @@ class QdrantClient:
             raise QdrantError("qdrant_invalid_response") from None
 
     @contextmanager
-    def article_reader(self) -> Iterator["QdrantClient"]:
+    def reader(self, collection: Collection) -> Iterator["QdrantClient"]:
         with httpx.Client(
             base_url=self.url, timeout=5, transport=self.transport, trust_env=False
         ) as client:
             reader = copy(self)
-            reader._article_http = client
+            reader._read_http = client
+            reader._collection = collection
             yield reader
 
+    def article_reader(self):
+        return self.reader("articles")
+
     def article_vector(self, point_id: int, revision: str) -> list[float]:
-        collection = self._read_articles("get", "", None)
+        return self.vector(point_id, revision)
+
+    def vector(self, point_id: int, revision: str) -> list[float]:
+        collection = self._read("get", "", None)
         try:
             vectors = collection["config"]["params"]["vectors"]
         except (KeyError, TypeError):
@@ -77,7 +85,7 @@ class QdrantClient:
             vectors.get("size") != self.dimensions or vectors.get("distance") != "Cosine"
         ):
             raise QdrantError("vector_profile_incompatible")
-        point = self._read_articles("get", f"/points/{point_id}?with_vector=true", None)
+        point = self._read("get", f"/points/{point_id}?with_vector=true", None)
         if point is None:
             raise QdrantError("point_missing")
         if (
@@ -104,7 +112,13 @@ class QdrantClient:
     def article_scores(
         self, point_id: int, vector: list[float], targets: dict[int, str]
     ) -> tuple[dict[int, float], set[str]]:
-        result = self._read_articles(
+        scores, anomalies = self.scores(point_id, vector, targets)
+        return {key: max(-1.0, min(1.0, score)) for key, score in scores.items()}, anomalies
+
+    def scores(
+        self, point_id: int, vector: list[float], targets: dict[int, str]
+    ) -> tuple[dict[int, float], set[str]]:
+        result = self._read(
             "post",
             "/points/query",
             {
@@ -141,18 +155,18 @@ class QdrantClient:
             elif type(score) not in (int, float) or not -1.000001 <= score <= 1.000001:
                 anomalies.add("qdrant_invalid_response")
             else:
-                scores[key] = max(-1.0, min(1.0, score))
+                scores[key] = score
         if targets.keys() - seen:
             anomalies.add("point_missing")
         return scores, anomalies
 
-    def _read_articles(self, method: str, suffix: str, body: dict | None) -> object:
-        if self._article_http is None:
-            with self.article_reader() as reader:
-                return reader._read_articles(method, suffix, body)
+    def _read(self, method: str, suffix: str, body: dict | None) -> object:
+        if self._read_http is None:
+            with self.reader(self._collection) as reader:
+                return reader._read(method, suffix, body)
         try:
-            response = self._article_http.request(
-                method, f"/collections/articles{suffix}", json=body
+            response = self._read_http.request(
+                method, f"/collections/{self._collection}{suffix}", json=body
             )
             if response.status_code == 404:
                 raise QdrantError("point_missing")

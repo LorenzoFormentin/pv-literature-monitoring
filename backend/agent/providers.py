@@ -3,7 +3,7 @@ vendor: results carry what the audit trail needs, failures are one explicit erro
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
@@ -30,6 +30,8 @@ class LLMOutput(BaseModel):
     """Base of every structured output, nested objects included."""
 
     model_config = ConfigDict(extra="forbid")
+    max_output_tokens: ClassVar[int | None] = None
+    retry_in_provider: ClassVar[bool] = True
 
 
 @dataclass(frozen=True, kw_only=True)

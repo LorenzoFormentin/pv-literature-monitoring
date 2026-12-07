@@ -250,6 +250,73 @@ class IndexingJob(Base):
     vector_profile: Mapped[dict[str, Any] | None]
 
 
+class CaseDedupJob(Base):
+    __tablename__ = "case_dedup_jobs"
+
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), primary_key=True)
+    search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"))
+    revision: Mapped[str | None]
+    policy_hash: Mapped[str | None]
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    available_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+    completed_at: Mapped[datetime | None]
+    lease: Mapped[str | None]
+    outcome: Mapped[str] = mapped_column(server_default=text("'deferred'"))
+    coverage: Mapped[dict[str, Any] | None]
+    pending_case_ids: Mapped[list[int]] = mapped_column(server_default="{}")
+
+
+class CaseDuplicateCandidate(Base):
+    __tablename__ = "case_duplicate_candidates"
+    __table_args__ = (
+        CheckConstraint("case_low_id < case_high_id", name="ck_duplicate_case_order"),
+        CheckConstraint(
+            "origin_case_id IN (case_low_id, case_high_id)", name="ck_duplicate_case_origin"
+        ),
+        UniqueConstraint("case_low_id", "case_high_id", name="uq_duplicate_cases"),
+    )
+
+    id: Mapped[int] = pk()
+    case_low_id: Mapped[int] = mapped_column(ForeignKey("cases.id"))
+    case_high_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
+    origin_case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"))
+    search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class CaseDuplicateEvidence(Base):
+    __tablename__ = "case_duplicate_evidence"
+    __table_args__ = (
+        UniqueConstraint("candidate_id", "fingerprint", name="uq_case_duplicate_evidence"),
+    )
+
+    id: Mapped[int] = pk()
+    candidate_id: Mapped[int] = mapped_column(ForeignKey("case_duplicate_candidates.id"))
+    fingerprint: Mapped[str]
+    origin_case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"))
+    search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"))
+    details: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class CaseDuplicateExplanation(Base):
+    __tablename__ = "case_duplicate_explanations"
+    __table_args__ = (
+        UniqueConstraint("evidence_id", "prompt_version", name="uq_case_duplicate_explanation"),
+    )
+
+    id: Mapped[int] = pk()
+    evidence_id: Mapped[int] = mapped_column(ForeignKey("case_duplicate_evidence.id"))
+    prompt_version: Mapped[str]
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    available_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+    completed_at: Mapped[datetime | None]
+    lease: Mapped[str | None]
+    outcome: Mapped[str] = mapped_column(server_default=text("'pending'"))
+    explanation: Mapped[str | None]
+    metadata_details: Mapped[dict[str, Any] | None]
+
+
 class ScreeningResult(Base):
     """One judgement of llm_screening. A call that did not judge leaves only an audit event."""
 

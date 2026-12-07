@@ -40,6 +40,10 @@
 - Article deduplication (ADR 0020) follows text extraction. Exact checks run in the graph and semantic checks
   run from durable PostgreSQL jobs. The shipped three-mode policy is inactive until thresholds are validated.
   Candidate enrichment preserves the canonical pair, previous evidence and its provenance.
+- Case deduplication (ADR 0021) runs from committed case index revisions and uses its own
+  versioned inactive-by-default policy. Compare the PostgreSQL eligibility snapshot with verified
+  Qdrant case points. Preserve coverage diagnostics and immutable evidence. An independent job
+  explains evidence with validated references. Detection and explanation leave cases unchanged.
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.
 - Models are used only through `agent/providers.py` (adapter in `agent/azure.py`). Outputs subclass `LLMOutput`;
   prompts are loaded by exact version (`agent/prompt_registry.py`): a released prompt gets a new `v<N>.md`, not an edit.

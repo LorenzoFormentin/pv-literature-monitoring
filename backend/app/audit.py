@@ -47,6 +47,10 @@ class Action(StrEnum):
     CASE_INDEXED = "case.indexed"
     CASE_INDEX_FAILED = "case.index_failed"
     CASE_CREATED = "case.created"
+    CASE_DEDUP_CHECKED = "case.dedup_checked"
+    CASE_DEDUP_REQUEUED = "case.dedup_requeued"
+    CASE_DUPLICATE_EXPLAINED = "case.duplicate_explained"
+    CASE_EXPLANATION_REQUEUED = "case.explanation_requeued"
     CASE_DUPLICATE_DETECTED = "case.duplicate_detected"
     CASE_DUPLICATE_CONFIRMED = "case.duplicate_confirmed"
     CASE_DUPLICATE_DISMISSED = "case.duplicate_dismissed"
@@ -105,6 +109,10 @@ RULES: dict[Action, Rule] = {
     Action.CASE_INDEXED: Rule("case"),
     Action.CASE_INDEX_FAILED: Rule("case", ("reason",)),
     Action.CASE_CREATED: Rule("case", ("new_value",)),
+    Action.CASE_DEDUP_CHECKED: Rule("case", ("new_value",)),
+    Action.CASE_DEDUP_REQUEUED: Rule("case", ("new_value",)),
+    Action.CASE_DUPLICATE_EXPLAINED: Rule("case", ("new_value",)),
+    Action.CASE_EXPLANATION_REQUEUED: Rule("case", ("new_value",)),
     Action.CASE_DUPLICATE_DETECTED: Rule("case", ("new_value",)),
     Action.CASE_DUPLICATE_CONFIRMED: Rule(
         "case", ("reason",), user_only=True, status="excluded_duplicate"

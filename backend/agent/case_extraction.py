@@ -22,7 +22,7 @@ from agent.prompt_registry import RenderedPrompt, load_prompt
 from agent.providers import LLMError, LLMOutput, LLMResult, Outcome
 from app.audit import AgentDetails, Event, record_event
 from app.extraction import ExtractedArticle
-from app.indexing_jobs import enqueue_indexing
+from app.indexing_jobs import enqueue_case_comparison, enqueue_indexing
 from app.models import Article, Case, CaseField
 
 PROMPT = ("case_extraction", 1)
@@ -193,6 +193,7 @@ def _record_cases(
             db.add(case)
             db.flush()
             enqueue_indexing(db, case_id=case.id, search_run_id=run_id)
+            enqueue_case_comparison(db, case.id, run_id)
             filled = proposed = 0
             for field in fields.fields:
                 extracted_value = values[field.key]

@@ -1,0 +1,13 @@
+{
+  "version": "case-dedup-v1",
+  "active": false,
+  "retrieval": "primary",
+  "rules": {
+    "active_substance": "catalog-jaccard-v1",
+    "reported_term": "conservative-equality-v1",
+    "patient_age": "age-distance-v1",
+    "patient_sex": "closed-sex-v1",
+    "event_onset": "iso-date-distance-v1",
+    "semantic": "positive-cosine-v1"
+  }
+}

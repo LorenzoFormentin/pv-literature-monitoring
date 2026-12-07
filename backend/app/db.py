@@ -11,7 +11,10 @@ from app.config import Settings
 @lru_cache(maxsize=1)
 def session_factory() -> sessionmaker[Session]:
     engine = create_engine(
-        Settings().database_url, pool_pre_ping=True, connect_args={"connect_timeout": 3}
+        Settings().database_url,
+        pool_pre_ping=True,
+        hide_parameters=True,
+        connect_args={"connect_timeout": 3},
     )
     return sessionmaker(engine)
 

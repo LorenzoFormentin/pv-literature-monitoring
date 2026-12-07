@@ -96,7 +96,9 @@ class _AzureApi:
                 "AZURE_OPENAI_ENDPOINT must be https://<resource host> without a path",
             )
 
-    def _send(self, path: str, body: dict[str, Any], sent: list[int]) -> dict[str, Any]:
+    def _send(
+        self, path: str, body: dict[str, Any], sent: list[int], attempts: int = SEND_ATTEMPTS
+    ) -> dict[str, Any]:
         """POST with retries. sent[0] counts the requests."""
         params = {"api-version": self.api_version} if self.api_version else None
         with httpx.Client(
@@ -105,7 +107,7 @@ class _AzureApi:
             timeout=self.timeout_seconds,
             transport=self.transport,
         ) as http:
-            for attempt in range(1, SEND_ATTEMPTS + 1):
+            for attempt in range(1, attempts + 1):
                 sent[0] += 1
                 wait = float(2**attempt)
                 try:
@@ -124,9 +126,9 @@ class _AzureApi:
                     if response.status_code != 429 and response.status_code < 500:
                         raise _Failure(Outcome.REJECTED, problem)
                     wait = _retry_after(response, wait)
-                if attempt < SEND_ATTEMPTS:
+                if attempt < attempts:
                     self.sleep(min(wait, MAX_WAIT_SECONDS))
-        raise _Failure(Outcome.UNAVAILABLE, f"{problem} after {SEND_ATTEMPTS} attempts")
+        raise _Failure(Outcome.UNAVAILABLE, f"{problem} after {attempts} attempts")
 
 
 def _json_object(response: httpx.Response) -> dict[str, Any]:
@@ -234,6 +236,10 @@ class AzureLLM(_AzureApi):
                 }
             },
         }
+        if output_model.max_output_tokens is not None:
+            request["max_output_tokens"] = output_model.max_output_tokens
+        answer_attempts = ANSWER_ATTEMPTS if output_model.retry_in_provider else 1
+        send_attempts = SEND_ATTEMPTS if output_model.retry_in_provider else 1
         started = time.monotonic()
         sent = [0]
         model = self.deployment or None
@@ -253,13 +259,14 @@ class AzureLLM(_AzureApi):
 
         try:
             self._check_configuration()
-            for attempt in range(1, ANSWER_ATTEMPTS + 1):
+            for attempt in range(1, answer_attempts + 1):
                 try:
                     # store: the service must not keep the request and the answer.
                     data = self._send(
                         "responses",
                         {"model": self.deployment, "store": False, **request},
                         sent,
+                        send_attempts,
                     )
                     model = _model(data, model)
                     usage = data.get("usage")
@@ -281,7 +288,7 @@ class AzureLLM(_AzureApi):
                             f"the answer does not match {output_model.__name__}",
                         ) from None
                 except _Failure as failure:
-                    if failure.outcome is Outcome.INVALID_OUTPUT and attempt < ANSWER_ATTEMPTS:
+                    if failure.outcome is Outcome.INVALID_OUTPUT and attempt < answer_attempts:
                         continue
                     raise
                 result = LLMResult(output=output, **info())

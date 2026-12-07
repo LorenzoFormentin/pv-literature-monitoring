@@ -1,5 +1,6 @@
 """Index committed records without resuming their LangGraph thread."""
 
+import json
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import UTC, datetime, timedelta
@@ -9,12 +10,12 @@ from uuid import uuid4
 
 from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import JsonValue
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agent.providers import EmbeddingProvider, LLMError
 from app.audit import AgentDetails, Event, record_event
-from app.indexing_jobs import enqueue_indexing
+from app.indexing_jobs import enqueue_case_comparison, enqueue_indexing
 from app.models import Article, Case, CaseField, CaseSchema, IndexingJob
 from app.qdrant_client import Collection, QdrantClient, QdrantError
 
@@ -44,7 +45,7 @@ def article_document(article: Article) -> tuple[str, dict[str, JsonValue]]:
     }
 
 
-def case_document(db: Session, case: Case) -> tuple[str, dict[str, JsonValue]]:
+def case_document(db: Session, case: Case) -> tuple[str, dict[str, JsonValue], str]:
     fields = db.execute(
         select(CaseSchema.field_key, CaseField.operator_value, CaseField.ai_value)
         .join(CaseField, CaseField.field_id == CaseSchema.id)
@@ -52,20 +53,41 @@ def case_document(db: Session, case: Case) -> tuple[str, dict[str, JsonValue]]:
             CaseField.case_id == case.id, CaseSchema.field_key.in_([key for key, _ in CASE_FIELDS])
         )
     )
+    values = {key: edited if edited is not None else extracted for key, edited, extracted in fields}
+    summary, payload = case_document_values(case.id, case.article_id, case.status, values)
+    return summary, payload, case_preprocessing(values.get("active_substance"))
+
+
+def case_preprocessing(active_substance: object) -> str:
+    if (
+        isinstance(active_substance, list)
+        and active_substance
+        and all(isinstance(item, str) and item.strip() for item in active_substance)
+    ):
+        return "case-document-v2"
+    return "case-document-v1"
+
+
+def case_document_values(
+    case_id: int, article_id: int, status: str, fields: dict
+) -> tuple[str, dict[str, JsonValue]]:
     values: dict[str, str] = {}
-    for key, edited, extracted in fields:
-        value = edited if edited is not None else extracted
+    for key, _ in CASE_FIELDS:
+        value = fields.get(key)
         if isinstance(value, str) and value.strip():
             values[key] = " ".join(value.split())
+        elif key == "active_substance" and case_preprocessing(value) == "case-document-v2":
+            items = sorted({" ".join(item.split()) for item in value})
+            values[key] = json.dumps(items, ensure_ascii=False)
     summary = "\n".join(f"{label}: {values[key]}" for key, label in CASE_FIELDS if key in values)
     return summary, {
-        "case_id": case.id,
-        "article_id": case.article_id,
+        "case_id": case_id,
+        "article_id": article_id,
         "active_substance": values.get("active_substance"),
         "reported_term": values.get("reported_term"),
         "patient_age": values.get("patient_age"),
         "patient_sex": values.get("patient_sex"),
-        "status": case.status,
+        "status": status,
     }
 
 
@@ -74,6 +96,7 @@ def process_next(
     embeddings: EmbeddingProvider,
     qdrant: QdrantClient,
     vector_space: str = "unspecified",
+    case_vector_space: str | None = None,
 ) -> bool:
     """Claim one job durably before remote I/O, including attempts interrupted by a hard kill."""
     now = datetime.now(UTC)
@@ -107,7 +130,7 @@ def process_next(
             case = db.get_one(Case, job.case_id)
             article_id, record_id = case.article_id, case.id
             collection = "cases"
-            description, payload = case_document(db, case)
+            description, payload, preprocessing = case_document(db, case)
         else:
             article = db.get_one(Article, job.article_id)
             article_id = record_id = article.id
@@ -134,7 +157,35 @@ def process_next(
                 "revision": uuid4().hex,
                 "input_hash": sha256(description.encode()).hexdigest(),
             }
-            payload["vector_revision"] = profile["revision"]
+        else:
+            profile = {
+                "version": "case-index-v1",
+                "space": case_vector_space or vector_space,
+                "model": model,
+                "dimensions": qdrant.dimensions,
+                "preprocessing": preprocessing,
+                "revision": uuid4().hex,
+                "input_hash": sha256(description.encode()).hexdigest(),
+            }
+        payload["vector_revision"] = profile["revision"]
+        if collection == "cases":
+            with session() as db:
+                current = db.get_one(Case, record_id)
+                current_description, _, current_preprocessing = case_document(db, current)
+                owns_lease = (
+                    db.scalar(
+                        select(IndexingJob.id).where(
+                            IndexingJob.id == job_id,
+                            IndexingJob.available_at == lease_until,
+                            IndexingJob.available_at > func.clock_timestamp(),
+                        )
+                    )
+                    is not None
+                )
+            if not owns_lease:
+                return True
+            if (current_description, current_preprocessing) != (description, preprocessing):
+                raise QdrantError("case_input_changed")
         qdrant.upsert(collection, record_id, result.vectors[0], payload)
     except LLMError as error:
         reason = error.outcome.value
@@ -151,9 +202,20 @@ def process_next(
         )
         if job is not None:
             now = datetime.now(UTC)
+            if case_id is not None:
+                if job.available_at <= now:
+                    return True
+                if reason is None:
+                    current_description, _, current_preprocessing = case_document(
+                        db, db.get_one(Case, case_id)
+                    )
+                    if (current_description, current_preprocessing) != (description, preprocessing):
+                        reason = "case_input_changed"
             if reason is None:
                 job.completed_at = now
                 job.vector_profile = profile
+                if case_id is not None:
+                    enqueue_case_comparison(db, case_id, run_id, profile["revision"])
             else:
                 job.available_at = now + RETRY_DELAY
             job.last_error = reason
