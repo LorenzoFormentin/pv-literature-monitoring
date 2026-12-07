@@ -26,7 +26,8 @@ case extraction exist but are **off** (`SCREENING_ENABLED` and `EXTRACTION_ENABL
 data processing agreement and an EU region, no article text goes to a model, and articles wait as `selected` or
 `screened_in`. The screening criteria, the case fields (16 placeholders) and the priority rules are placeholders. T21 adds article duplicate candidates in PostgreSQL (ADR 0020).
 T22 adds case duplicate evidence and asynchronous explanations (ADR 0021). The T22 policy
-and explanations ship inactive.
+and explanations ship inactive. T22 is merged in PR #23. T23 adds prototype duplicate review,
+explicit logical exclusion, and durable graph resume (ADR 0022).
 **Next:** first real search by 31 December 2026 (terms of use confirmed in writing, products given); `check_azure` with the
 Azure details in `infra/.env`. T20 indexing is implemented and disabled by default (ADR 0019). **Deferred:** T12 (more pilot sources).
 
@@ -38,7 +39,7 @@ Azure details in `infra/.env`. T20 indexing is implemented and disabled by defau
 | Data processing agreement and EU region or Data Zone, confirmed by whoever creates the deployment | `SCREENING_ENABLED=true` |
 | Screening exclusion criteria (v1 has none) and PV team decision on non-case safety information and special situations | Real use of the screening |
 | Definitive case fields, priority rules, how to count cases, and day zero (discovery or publication, time zone) with the QPPV | `EXTRACTION_ENABLED=true` |
-| Confirmation of status `excluded_duplicate` | T23 |
+| Functional ratification of the prototype `excluded_duplicate` workflow | T23 |
 | Help guide content | T27 |
 
 ## How to work with the team

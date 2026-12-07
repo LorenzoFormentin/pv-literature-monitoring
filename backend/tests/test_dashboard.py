@@ -125,7 +125,7 @@ def test_a_visitor_is_refused_and_both_roles_can_read(db: Session) -> None:
     read("superadmin")
 
 
-def test_the_numbers_split_the_duplicates_of_the_cases_to_be_reviewed(db: Session) -> None:
+def test_legacy_case_types_are_not_counted_as_candidate_pairs(db: Session) -> None:
     cases(db, "to_be_reviewed", "possible_adverse_case", 2)
     cases(db, "to_be_reviewed", "possible_duplicate", 1)
     cases(db, "in_progress", "possible_adverse_case", 2)
@@ -134,7 +134,7 @@ def test_the_numbers_split_the_duplicates_of_the_cases_to_be_reviewed(db: Sessio
     body = read()
     assert (body["to_be_reviewed"], body["to_be_reviewed_duplicates"], body["in_progress"]) == (
         3,
-        1,
+        0,
         3,
     )
 
@@ -256,6 +256,9 @@ def test_the_answer_holds_counts_and_source_names_only_and_reading_writes_no_aud
     assert set(body) == {
         "to_be_reviewed",
         "to_be_reviewed_duplicates",
+        "duplicates",
+        "cases_awaiting_duplicate_review",
+        "cases_excluded_duplicate",
         "in_progress",
         "last_search",
         "notices",

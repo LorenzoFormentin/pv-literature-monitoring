@@ -17,7 +17,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from fakes import FakeEmbeddings, FakeLLM
-from sqlalchemy import Engine, delete, select, update
+from sqlalchemy import Engine, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from agent import article_dedup, case_extraction, graph, screening
@@ -223,6 +223,7 @@ def test_a_search_keeps_what_names_a_product(world: World) -> None:
 
     assert run.outcome == "succeeded"
     assert run.counts == {
+        "awaiting_duplicate_review": 0,
         "sources": 1,
         "sources_failed": 0,
         "new_articles": 3,
@@ -1409,3 +1410,289 @@ def test_article_policy_recovers_deferred_mode_after_qdrant_failure(
         active_id,
         deferred_id,
     }
+
+
+def test_duplicate_pause_releases_worker_and_waits_for_both_pairs(world: World) -> None:
+    from app.duplicate_decisions import DecisionRequest, decide
+    from app.duplicate_detail import view
+    from app.models import DuplicatePause
+
+    one = world.scraper.add("issue", "one", "examplamine first", doi="10.1234/duplicate")
+    two = world.scraper.add("issue", "two", "examplamine second", doi="10.1234/duplicate")
+    three = world.scraper.add("issue", "three", "examplamine third", doi="10.1234/duplicate")
+    independent = world.scraper.add("issue", "independent", "examplamine independent")
+    run = world.search()
+    target = world.article(three)
+    assert world.article(independent).status == "selected"
+    assert run.finished_at is not None
+    pause = world.db.scalar(graph.active_pause(target.id))
+    assert pause is not None
+    assert pause.state == "waiting"
+    later = world.search()
+    assert later.finished_at is not None
+
+    pairs = list(
+        world.db.scalars(
+            select(DuplicateCandidate)
+            .where(DuplicateCandidate.article_high_id == target.id)
+            .order_by(DuplicateCandidate.id)
+        )
+    )
+    assert len(pairs) == 2
+    for candidate in pairs:
+        detail = view(world.db, "article", candidate)
+        decide(
+            world.db,
+            "article",
+            candidate.id,
+            "user",
+            uuid4().hex,
+            DecisionRequest(
+                outcome="dismissed",
+                justification="Synthetic document match",
+                review_version=detail.review_version,
+            ),
+        )
+        world.db.commit()
+        for _ in range(6):
+            graph.resume_duplicate_review(world.deps)
+        world.db.expire_all()
+        saved = world.db.get_one(DuplicatePause, pause.id)
+        assert saved.state == ("resumed" if candidate.id == pairs[-1].id else "waiting")
+    assert world.article(one).status == world.article(two).status == "selected"
+
+
+def test_second_checkpoint_session_cannot_enter_the_same_article(world: World) -> None:
+    url = world.scraper.add("issue", "executor", "examplamine")
+    run = world.search()
+    article = world.article(url)
+    with graph.checkpointer() as first, graph.checkpointer() as second:
+        with graph.graph_execution(first, article.id, run.id) as acquired:
+            assert acquired
+            with graph.graph_execution(second, article.id, run.id) as competing:
+                assert not competing
+        with graph.graph_execution(second, article.id, run.id) as reclaimed:
+            assert reclaimed
+
+
+def test_pause_recovers_between_obligations_and_interrupt(world: World) -> None:
+    from app.models import DuplicatePause
+
+    doi = f"10.1234/{uuid4().hex}"
+    world.scraper.add("issue", "reference", "examplamine reference", doi=doi)
+    world.scraper.add("issue", "interrupted", "examplamine interrupted", doi=doi)
+    prepare = graph.prepare_pause
+
+    def stop_after_commit(*args):
+        pause_id = prepare(*args)
+        if pause_id:
+            raise RuntimeError("synthetic crash before checkpoint")
+        return pause_id
+
+    with world.monkeypatch.context() as patch:
+        patch.setattr(graph, "prepare_pause", stop_after_commit)
+        with pytest.raises(RuntimeError, match="synthetic crash"):
+            world.search()
+    pause = world.db.scalars(
+        select(DuplicatePause)
+        .join(
+            Article,
+            Article.id == DuplicatePause.article_id,
+        )
+        .where(Article.source_id == world.source.id, DuplicatePause.state == "preparing")
+    ).one()
+    article_id = pause.article_id
+    assert pause.state == "preparing"
+    graph.resume_duplicate_review(world.deps)
+    world.db.expire_all()
+    recovered = world.db.get_one(DuplicatePause, pause.id)
+    assert recovered.state == "waiting"
+    assert recovered.interrupt_id
+    assert recovered.checkpoint_id
+    with graph.checkpointer() as saver:
+        compiled = graph.build_graph(world.deps).compile(checkpointer=saver)
+        snapshot = compiled.get_state({"configurable": {"thread_id": str(article_id)}})
+        assert snapshot.interrupts[0].value == {"pause_id": pause.id}
+
+
+def test_resume_reconciles_checkpoint_after_finalization_failure(world: World) -> None:
+    from app.duplicate_decisions import DecisionRequest, decide
+    from app.duplicate_detail import view
+    from app.models import DuplicatePause
+
+    world.scraper.add("issue", "reference", "examplamine reference", doi="10.1234/duplicate")
+    target = world.scraper.add("issue", "resume", "examplamine resume", doi="10.1234/duplicate")
+    world.search()
+    article = world.article(target)
+    pause = world.db.scalar(graph.active_pause(article.id))
+    assert pause is not None
+    candidate = world.db.scalars(
+        select(DuplicateCandidate).where(DuplicateCandidate.article_high_id == article.id)
+    ).one()
+    detail = view(world.db, "article", candidate)
+    decide(
+        world.db,
+        "article",
+        candidate.id,
+        "user",
+        uuid4().hex,
+        DecisionRequest(
+            outcome="dismissed",
+            justification="Synthetic recovery",
+            review_version=detail.review_version,
+        ),
+    )
+    world.db.commit()
+
+    from agent import duplicate_pause
+
+    checkpoint = duplicate_pause.update_checkpoint
+
+    def fail_finalization(session, pause_id, lease, snapshot):
+        if snapshot.values.get("resumed_duplicate_pause_id") == pause_id:
+            raise RuntimeError("synthetic crash after checkpoint")
+        return checkpoint(session, pause_id, lease, snapshot)
+
+    with world.monkeypatch.context() as patch:
+        patch.setattr(duplicate_pause, "update_checkpoint", fail_finalization)
+        # Both endpoints may have admitted the same pair at their cutoff.
+        for _ in range(3):
+            graph.resume_duplicate_review(world.deps)
+    world.db.expire_all()
+    saved = world.db.get_one(DuplicatePause, pause.id)
+    assert saved.diagnostic == "RuntimeError", (saved.state, saved.attempts, saved.available_at)
+    saved.available_at = world.db.scalar(select(func.clock_timestamp()))
+    world.db.commit()
+    graph.resume_duplicate_review(world.deps)
+    world.db.expire_all()
+    assert world.db.get_one(DuplicatePause, pause.id).state == "resumed"
+
+
+def test_late_case_candidate_stays_outside_finished_cutoff(world: World) -> None:
+    from datetime import date
+
+    from app.duplicate_detail import view
+    from app.duplicate_rules import clinical_blocked
+    from app.models import CaseDuplicateCandidate, DuplicateObligation
+
+    urls = [
+        world.scraper.add("issue", "late-origin", "examplamine reference"),
+        world.scraper.add("issue", "late-peer", "examplamine peer"),
+    ]
+    run = world.search()
+    older, incoming = [
+        Case(
+            article_id=world.article(url).id,
+            type="possible_adverse_case",
+            status=status,
+            day_zero=date.today(),
+        )
+        for url, status in zip(urls, ("approved", "in_progress"), strict=True)
+    ]
+    world.db.add_all([older, incoming])
+    world.db.flush()
+    low, high = sorted([older.id, incoming.id])
+    candidate = CaseDuplicateCandidate(
+        case_low_id=low,
+        case_high_id=high,
+        origin_case_id=older.id,
+        search_run_id=run.id,
+        created_at=world.db.scalar(select(func.clock_timestamp())),
+    )
+    world.db.add(candidate)
+    world.db.commit()
+    assert view(world.db, "case", candidate).late
+    assert world.db.scalars(select(Case.id).where(clinical_blocked())).all() == [incoming.id]
+    assert (
+        world.db.scalar(
+            select(DuplicateObligation).where(DuplicateObligation.case_candidate_id == candidate.id)
+        )
+        is None
+    )
+    with graph.checkpointer() as saver:
+        compiled = graph.build_graph(world.deps).compile(checkpointer=saver)
+        snapshot = compiled.get_state({"configurable": {"thread_id": str(incoming.article_id)}})
+        assert not snapshot.interrupts
+
+
+def test_checkpoint_recovers_crash_before_preparing_a_pause(world: World) -> None:
+    doi = f"10.1234/{uuid4().hex}"
+    world.scraper.add("issue", "first", "examplamine first", doi=doi)
+    world.scraper.add("issue", "second", "examplamine second", doi=doi)
+    interrupted = []
+
+    def fail_before_prepare(session, article_id, run_id):
+        interrupted.append(article_id)
+        raise RuntimeError("synthetic crash before pause")
+
+    with world.monkeypatch.context() as patch:
+        patch.setattr(graph, "prepare_pause", fail_before_prepare)
+        with pytest.raises(RuntimeError, match="synthetic crash before pause"):
+            world.search()
+    [article_id] = interrupted
+    assert world.db.scalar(graph.active_pause(article_id)) is None
+    for _ in range(5):
+        graph.resume_duplicate_review(world.deps)
+        if pause := world.db.scalar(graph.active_pause(article_id)):
+            break
+    assert pause is not None
+    assert pause.state == "waiting"
+    assert pause.interrupt_id
+
+
+def test_committed_clear_cutoff_is_reused_after_candidate_arrives(world: World) -> None:
+    from app.models import DuplicatePause
+
+    first = world.scraper.add("issue", "clear-cutoff-a", "examplamine first")
+    second = world.scraper.add("issue", "clear-cutoff-b", "examplamine second")
+    run = world.search()
+    target = world.article(first)
+    peer = world.article(second)
+    low, high = sorted([target.id, peer.id])
+    cutoff = world.db.scalars(
+        select(DuplicatePause).where(DuplicatePause.article_id == target.id)
+    ).one()
+    world.db.add(
+        DuplicateCandidate(
+            article_low_id=low,
+            article_high_id=high,
+            origin_article_id=target.id,
+            search_run_id=run.id,
+            evidence={},
+        )
+    )
+    world.db.commit()
+
+    assert graph.prepare_pause(world.deps.session, target.id, run.id) is None
+    assert world.db.scalars(
+        select(DuplicatePause.id).where(DuplicatePause.article_id == target.id)
+    ).all() == [cutoff.id]
+
+
+def test_stale_orphan_scan_cannot_replace_newer_registration(world: World) -> None:
+    from app.models import ArticleGraphExecution
+
+    url = world.scraper.add("issue", "orphan-owner", "examplamine")
+    run = world.search()
+    article = world.article(url)
+
+    def abandon_session():
+        with pytest.raises(RuntimeError, match="synthetic lost worker"):
+            with (
+                graph.checkpointer() as saver,
+                graph.graph_execution(saver, article.id, run.id) as acquired,
+            ):
+                assert acquired
+                raise RuntimeError("synthetic lost worker")
+        world.db.expire_all()
+        saved = world.db.get_one(ArticleGraphExecution, article.id)
+        return saved.backend_pid, saved.backend_start
+
+    old = abandon_session()
+    new = abandon_session()
+    assert new != old
+    with graph.checkpointer() as saver:
+        with graph.graph_execution(saver, article.id, run.id, orphan=old) as stale:
+            assert not stale
+        with graph.graph_execution(saver, article.id, run.id, orphan=new) as current:
+            assert current

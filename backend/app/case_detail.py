@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
+from app.duplicate_rules import clinical_visible
 from app.models import Article, Case, CaseField, CaseSchema, Journal, ScreeningResult, Source
 
 SERIOUSNESS_KEY = (
@@ -180,14 +181,17 @@ def _fields(db: Session, case_id: int) -> tuple[list[FieldInfo], list[PassageInf
     return fields, sorted(passages.values(), key=lambda p: p.number)
 
 
-def load_detail(db: Session, case_id: int) -> CaseDetail | None:
-    row = db.execute(
+def load_detail(db: Session, case_id: int, *, operative: bool = False) -> CaseDetail | None:
+    stmt = (
         select(Case, Article, Journal.name, Source)
         .join(Article, Article.id == Case.article_id)
         .join(Source, Source.id == Article.source_id)
         .outerjoin(Journal, Journal.id == Article.journal_id)
         .where(Case.id == case_id)
-    ).first()
+    )
+    if operative:
+        stmt = stmt.where(clinical_visible())
+    row = db.execute(stmt).first()
     if row is None:
         return None
     case, article, journal_name, source = row

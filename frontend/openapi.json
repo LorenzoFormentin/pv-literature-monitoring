@@ -379,6 +379,17 @@
       },
       "DashboardInfo": {
         "properties": {
+          "cases_awaiting_duplicate_review": {
+            "title": "Cases Awaiting Duplicate Review",
+            "type": "integer"
+          },
+          "cases_excluded_duplicate": {
+            "title": "Cases Excluded Duplicate",
+            "type": "integer"
+          },
+          "duplicates": {
+            "$ref": "#/components/schemas/DuplicateCounts"
+          },
           "in_progress": {
             "title": "In Progress",
             "type": "integer"
@@ -412,11 +423,311 @@
         "required": [
           "to_be_reviewed",
           "to_be_reviewed_duplicates",
+          "duplicates",
+          "cases_awaiting_duplicate_review",
+          "cases_excluded_duplicate",
           "in_progress",
           "last_search",
           "notices"
         ],
         "title": "DashboardInfo",
+        "type": "object"
+      },
+      "DecisionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionResult"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": ["total", "page", "page_size", "items"],
+        "title": "DecisionPage",
+        "type": "object"
+      },
+      "DecisionRequest": {
+        "properties": {
+          "excluded_case_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 9.223372036854776e18,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Case Id"
+          },
+          "justification": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Justification",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": ["confirmed", "dismissed"],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "presented_explanation_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Presented Explanation Ids",
+            "type": "array"
+          },
+          "review_version": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Review Version",
+            "type": "string"
+          },
+          "selected_evidence_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Selected Evidence Ids",
+            "type": "array"
+          }
+        },
+        "required": ["outcome", "justification", "review_version"],
+        "title": "DecisionRequest",
+        "type": "object"
+      },
+      "DecisionResult": {
+        "properties": {
+          "actor_role": {
+            "enum": ["user", "superadmin"],
+            "title": "Actor Role",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "cycle": {
+            "title": "Cycle",
+            "type": "integer"
+          },
+          "excluded_case_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Case Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "justification": {
+            "title": "Justification",
+            "type": "string"
+          },
+          "manifest": {
+            "additionalProperties": true,
+            "title": "Manifest",
+            "type": "object"
+          },
+          "outcome": {
+            "enum": ["confirmed", "dismissed"],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "retained_case_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retained Case Id"
+          },
+          "review_version": {
+            "title": "Review Version",
+            "type": "string"
+          },
+          "rule_version": {
+            "title": "Rule Version",
+            "type": "string"
+          },
+          "transition": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transition"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "justification",
+          "actor_role",
+          "created_at",
+          "cycle",
+          "review_version",
+          "rule_version",
+          "excluded_case_id",
+          "retained_case_id",
+          "transition",
+          "manifest"
+        ],
+        "title": "DecisionResult",
+        "type": "object"
+      },
+      "DuplicateCounts": {
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "integer"
+          },
+          "case": {
+            "title": "Case",
+            "type": "integer"
+          },
+          "late": {
+            "title": "Late",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "reviewed_with_new_evidence": {
+            "title": "Reviewed With New Evidence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "article",
+          "case",
+          "pending",
+          "late",
+          "reviewed_with_new_evidence"
+        ],
+        "title": "DuplicateCounts",
+        "type": "object"
+      },
+      "Endpoint": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
+            "type": "integer"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "case": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doi"
+          },
+          "fields": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FieldInfo"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "article_id",
+          "title",
+          "authors",
+          "doi",
+          "year",
+          "source",
+          "url"
+        ],
+        "title": "Endpoint",
         "type": "object"
       },
       "EventPage": {
@@ -588,6 +899,155 @@
           "day_zero"
         ],
         "title": "EventRow",
+        "type": "object"
+      },
+      "Evidence": {
+        "properties": {
+          "compatibility": {
+            "default": "unknown",
+            "enum": ["unknown", "changed", "verified_for_inputs"],
+            "title": "Compatibility",
+            "type": "string"
+          },
+          "compatibility_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatibility Scope"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "explanations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Explanation"
+            },
+            "title": "Explanations",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "enum": ["article_exact", "article_semantic", "case_weighted"],
+            "title": "Method",
+            "type": "string"
+          },
+          "origin_id": {
+            "title": "Origin Id",
+            "type": "integer"
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
+          "search_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Run Id"
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "recorded_at",
+          "origin_id",
+          "search_run_id",
+          "details"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
+      "EvidencePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": ["total", "page", "page_size", "items"],
+        "title": "EvidencePage",
+        "type": "object"
+      },
+      "Explanation": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "status": {
+            "enum": ["available", "pending", "disabled", "failed"],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": ["id", "prompt_version", "status", "text", "completed_at"],
+        "title": "Explanation",
         "type": "object"
       },
       "FieldInfo": {
@@ -939,6 +1399,310 @@
         },
         "required": ["code", "level"],
         "title": "Notice",
+        "type": "object"
+      },
+      "PairDetail": {
+        "properties": {
+          "can_confirm": {
+            "title": "Can Confirm",
+            "type": "boolean"
+          },
+          "can_dismiss": {
+            "title": "Can Dismiss",
+            "type": "boolean"
+          },
+          "comparison": {
+            "items": {
+              "$ref": "#/components/schemas/WorkStatus"
+            },
+            "title": "Comparison",
+            "type": "array"
+          },
+          "cycle": {
+            "title": "Cycle",
+            "type": "integer"
+          },
+          "detected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected At"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "exclusion_options": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Exclusion Options",
+            "type": "array"
+          },
+          "has_new_evidence": {
+            "title": "Has New Evidence",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "late": {
+            "title": "Late",
+            "type": "boolean"
+          },
+          "left": {
+            "$ref": "#/components/schemas/Endpoint"
+          },
+          "level": {
+            "enum": ["article", "case"],
+            "title": "Level",
+            "type": "string"
+          },
+          "origin_id": {
+            "title": "Origin Id",
+            "type": "integer"
+          },
+          "related_candidate_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Related Candidate Ids",
+            "type": "array"
+          },
+          "related_other_level_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Related Other Level Ids",
+            "type": "array"
+          },
+          "review_version": {
+            "title": "Review Version",
+            "type": "string"
+          },
+          "right": {
+            "$ref": "#/components/schemas/Endpoint"
+          },
+          "search_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Run Id"
+          },
+          "state": {
+            "enum": ["pending", "confirmed", "dismissed", "unavailable"],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "id",
+          "origin_id",
+          "search_run_id",
+          "detected_at",
+          "late",
+          "left",
+          "right",
+          "state",
+          "cycle",
+          "review_version",
+          "has_new_evidence",
+          "evidence",
+          "comparison",
+          "can_dismiss",
+          "can_confirm",
+          "exclusion_options",
+          "related_candidate_ids",
+          "related_other_level_ids"
+        ],
+        "title": "PairDetail",
+        "type": "object"
+      },
+      "PairPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PairRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": ["total", "page", "page_size", "items"],
+        "title": "PairPage",
+        "type": "object"
+      },
+      "PairRow": {
+        "properties": {
+          "article_exact_criteria": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article Exact Criteria"
+          },
+          "article_semantic_cosine": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article Semantic Cosine"
+          },
+          "case_weighted_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Weighted Score"
+          },
+          "day_zero": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Zero"
+          },
+          "detected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "late": {
+            "title": "Late",
+            "type": "boolean"
+          },
+          "left_id": {
+            "title": "Left Id",
+            "type": "integer"
+          },
+          "left_title": {
+            "title": "Left Title",
+            "type": "string"
+          },
+          "level": {
+            "enum": ["article", "case"],
+            "title": "Level",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "right_id": {
+            "title": "Right Id",
+            "type": "integer"
+          },
+          "right_title": {
+            "title": "Right Title",
+            "type": "string"
+          },
+          "search_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Run Id"
+          },
+          "seriousness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seriousness"
+          }
+        },
+        "required": [
+          "level",
+          "id",
+          "left_id",
+          "right_id",
+          "left_title",
+          "right_title",
+          "search_run_id",
+          "detected_at",
+          "late",
+          "priority",
+          "seriousness",
+          "day_zero",
+          "article_exact_criteria",
+          "article_semantic_cosine",
+          "case_weighted_score"
+        ],
+        "title": "PairRow",
         "type": "object"
       },
       "PassageInfo": {
@@ -1368,6 +2132,41 @@
         },
         "required": ["loc", "msg", "type"],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkStatus": {
+        "properties": {
+          "diagnostic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnostic"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "disabled",
+              "waiting_for_index",
+              "pending",
+              "partial",
+              "failed",
+              "completed",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": ["record_id", "status"],
+        "title": "WorkStatus",
         "type": "object"
       }
     }
@@ -2614,6 +3413,656 @@
         },
         "summary": "Dashboard",
         "tags": ["dashboard"]
+      }
+    },
+    "/duplicates": {
+      "get": {
+        "operationId": "list_duplicates_duplicates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["article", "case"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "case_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 9223372036854775807,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Case Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 9223372036854775807,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "method",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "article_exact",
+                    "article_semantic",
+                    "case_weighted"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Method"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["high", "medium", "low", "not_stated"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seriousness",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["serious", "non_serious", "not_stated"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seriousness"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day_zero_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day Zero From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day_zero_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day Zero To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "late",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Late"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Duplicates",
+        "tags": ["duplicates"]
+      }
+    },
+    "/duplicates/counts": {
+      "get": {
+        "operationId": "duplicate_counts_duplicates_counts_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateCounts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate Counts",
+        "tags": ["duplicates"]
+      }
+    },
+    "/duplicates/{level}/{candidate_id}": {
+      "get": {
+        "operationId": "duplicate_detail_duplicates__level___candidate_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "level",
+            "required": true,
+            "schema": {
+              "enum": ["article", "case"],
+              "title": "Level",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Candidate Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate Detail",
+        "tags": ["duplicates"]
+      }
+    },
+    "/duplicates/{level}/{candidate_id}/decisions": {
+      "get": {
+        "operationId": "duplicate_history_duplicates__level___candidate_id__decisions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "level",
+            "required": true,
+            "schema": {
+              "enum": ["article", "case"],
+              "title": "Level",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Candidate Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate History",
+        "tags": ["duplicates"]
+      },
+      "post": {
+        "operationId": "submit_decision_duplicates__level___candidate_id__decisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "level",
+            "required": true,
+            "schema": {
+              "enum": ["article", "case"],
+              "title": "Level",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Candidate Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Decision",
+        "tags": ["duplicates"]
+      }
+    },
+    "/duplicates/{level}/{candidate_id}/evidence": {
+      "get": {
+        "operationId": "duplicate_evidence_duplicates__level___candidate_id__evidence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "level",
+            "required": true,
+            "schema": {
+              "enum": ["article", "case"],
+              "title": "Level",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Candidate Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidencePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate Evidence",
+        "tags": ["duplicates"]
       }
     },
     "/health": {

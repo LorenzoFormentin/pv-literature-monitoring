@@ -344,3 +344,27 @@ can reopen a comparison that recorded the peer as pending, even after an interru
 Text-based case summaries keep the case-document-v1 profile. Valid structured substance
 lists use case-document-v2 in the same embedding space. Reindex a case with a legacy v1
 profile that omitted a valid list. Empty or malformed lists provide no substance segment.
+
+
+## Duplicate review and graph recovery (T23)
+
+The DEV worker polls review work in PostgreSQL. Decisions and exclusions commit independently
+of Redis. When Redis and the worker are back, polling rechecks the recorded pause and its
+obligations. One Celery worker at concurrency 1 remains the supported setting. The checkpointer
+session registration rejects simultaneous starts of the same article even if a second worker
+is accidentally started. Keep the existing FIFO search completion topology.
+
+For stuck work, inspect duplicate_pauses, duplicate_obligations, duplicate.pause_updated audit
+events and the latest checkpoint of the same article thread. A pause with unresolved obligations
+awaits review. For exhausted retries, diagnose the condition first. With the worker stopped and
+no live lease or checkpoint connection, a compatible generation can be scheduled again by its
+operator after clearing the failed attempt count and setting a new available_at. Investigate an
+incompatible checkpoint before rescheduling. Preserve its thread and the pending history.
+
+Back up application data and LangGraph checkpoints before upgrading or rolling back.
+Stop graph workers before running the migration or a rollback. A preserved execution
+registration whose session no longer exists is examined by recovery on the next poll.
+Rescheduling a pause must preserve the original cutoff and its obligations.
+Migration 0014 refuses downgrade when T23 review or cutoff history exists. Application rollback
+after pauses are in use also needs a checkpoint-compatible plan. Use the isolated PostgreSQL and
+Qdrant procedure above for verification with synthetic inputs.

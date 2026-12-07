@@ -167,6 +167,7 @@ class DuplicateCandidate(Base):
     origin_article_id: Mapped[int] = mapped_column(ForeignKey("articles.id"))
     search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"))
     evidence: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime | None]
 
 
 class ArticleDedupJob(Base):
@@ -315,6 +316,111 @@ class CaseDuplicateExplanation(Base):
     outcome: Mapped[str] = mapped_column(server_default=text("'pending'"))
     explanation: Mapped[str | None]
     metadata_details: Mapped[dict[str, Any] | None]
+
+
+class DuplicateDecision(Base):
+    __tablename__ = "duplicate_decisions"
+    __table_args__ = (
+        CheckConstraint(
+            "(article_candidate_id IS NULL) <> (case_candidate_id IS NULL)",
+            name="ck_duplicate_decision_level",
+        ),
+        CheckConstraint(
+            "outcome IN ('confirmed', 'dismissed') AND length(btrim(justification)) "
+            "BETWEEN 1 AND 2000 AND cycle > 0 AND actor_role IN ('user', 'superadmin')",
+            name="ck_duplicate_decision_values",
+        ),
+        CheckConstraint(
+            "CASE WHEN case_candidate_id IS NOT NULL AND outcome = 'confirmed' "
+            "THEN excluded_case_id IS NOT NULL AND retained_case_id IS NOT NULL "
+            "AND excluded_case_id <> retained_case_id AND transition IS NOT NULL "
+            "ELSE excluded_case_id IS NULL AND retained_case_id IS NULL AND transition IS NULL END",
+            name="ck_duplicate_decision_transition",
+        ),
+        UniqueConstraint("article_candidate_id", "cycle", name="uq_duplicate_decision_article"),
+        UniqueConstraint("case_candidate_id", "cycle", name="uq_duplicate_decision_case"),
+    )
+
+    id: Mapped[int] = pk()
+    article_candidate_id: Mapped[int | None] = mapped_column(ForeignKey("duplicate_candidates.id"))
+    case_candidate_id: Mapped[int | None] = mapped_column(
+        ForeignKey("case_duplicate_candidates.id")
+    )
+    cycle: Mapped[int]
+    outcome: Mapped[str]
+    justification: Mapped[str]
+    actor_role: Mapped[str]
+    provenance: Mapped[str]
+    idempotency_key: Mapped[str] = mapped_column(unique=True)
+    request_hash: Mapped[str]
+    review_version: Mapped[str]
+    manifest: Mapped[dict[str, Any]]
+    rule_version: Mapped[str]
+    excluded_case_id: Mapped[int | None] = mapped_column(ForeignKey("cases.id"), index=True)
+    retained_case_id: Mapped[int | None] = mapped_column(ForeignKey("cases.id"), index=True)
+    transition: Mapped[dict[str, Any] | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+
+
+class DuplicatePause(Base):
+    """A pause generation and its durable reconciliation/resume work."""
+
+    __tablename__ = "duplicate_pauses"
+    __table_args__ = (
+        Index(
+            "uq_duplicate_pause_active",
+            "article_id",
+            unique=True,
+            postgresql_where=text("completed_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id"), index=True)
+    search_run_id: Mapped[int] = mapped_column(ForeignKey("search_runs.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    completed_at: Mapped[datetime | None]
+    state: Mapped[str]
+    interrupt_id: Mapped[str | None]
+    checkpoint_id: Mapped[str | None]
+    available_at: Mapped[datetime | None] = mapped_column(index=True)
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    lease: Mapped[str | None]
+    diagnostic: Mapped[str | None]
+
+
+class DuplicateObligation(Base):
+    __tablename__ = "duplicate_obligations"
+    __table_args__ = (
+        CheckConstraint(
+            "(article_candidate_id IS NULL) <> (case_candidate_id IS NULL)",
+            name="ck_duplicate_obligation_level",
+        ),
+        UniqueConstraint("pause_id", "article_candidate_id", name="uq_obligation_article"),
+        UniqueConstraint("pause_id", "case_candidate_id", name="uq_obligation_case"),
+    )
+
+    id: Mapped[int] = pk()
+    pause_id: Mapped[int] = mapped_column(ForeignKey("duplicate_pauses.id"), index=True)
+    article_candidate_id: Mapped[int | None] = mapped_column(
+        ForeignKey("duplicate_candidates.id"), index=True
+    )
+    case_candidate_id: Mapped[int | None] = mapped_column(
+        ForeignKey("case_duplicate_candidates.id"), index=True
+    )
+    cycle: Mapped[int]
+    resolution: Mapped[str | None]
+
+
+class ArticleGraphExecution(Base):
+    __tablename__ = "article_graph_executions"
+
+    # This coordination record is written on the checkpointer connection, which
+    # has its own transaction boundary. Durable review records enforce their FKs.
+    article_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    search_run_id: Mapped[int]
+    backend_pid: Mapped[int] = mapped_column(Integer)
+    backend_start: Mapped[datetime]
 
 
 class ScreeningResult(Base):

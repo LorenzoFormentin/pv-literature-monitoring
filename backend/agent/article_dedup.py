@@ -105,6 +105,7 @@ def save_candidate(
             origin_article_id=article_id,
             search_run_id=run_id,
             evidence={},
+            created_at=func.clock_timestamp(),
         )
         .on_conflict_do_nothing(constraint="uq_duplicate_articles")
         .returning(DuplicateCandidate.id)
@@ -124,7 +125,12 @@ def save_candidate(
     candidate.evidence = {
         **candidate.evidence,
         **{
-            key: {**value, "origin_article_id": article_id, "search_run_id": run_id}
+            key: {
+                **value,
+                "origin_article_id": article_id,
+                "search_run_id": run_id,
+                "recorded_at": datetime.now(UTC).isoformat(),
+            }
             for key, value in new.items()
         },
     }

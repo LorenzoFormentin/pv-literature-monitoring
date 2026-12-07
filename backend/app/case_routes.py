@@ -240,7 +240,7 @@ def detail(case_id: str) -> CaseDetail:
     if not (case_id.isascii() and case_id.isdigit()) or not 0 < int(case_id) <= MAX_CASE_ID:
         raise HTTPException(404, NOT_FOUND)
     with get_session() as db:
-        found = load_detail(db, int(case_id))
+        found = load_detail(db, int(case_id), operative=True)
     if found is None:
         raise HTTPException(404, NOT_FOUND)
     return found

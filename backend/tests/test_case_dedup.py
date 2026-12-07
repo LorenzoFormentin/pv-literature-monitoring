@@ -413,8 +413,10 @@ def test_migration_0013_preserves_t21_and_immutable_evidence(engines):
     from sqlalchemy.exc import DBAPIError
 
     migration = import_module("migrations.versions.0013_case_dedup")
+    review_migration = import_module("migrations.versions.0014_duplicate_review")
     with engines[0].connect() as connection, connection.begin() as transaction:
         with Operations.context(MigrationContext.configure(connection)):
+            review_migration.downgrade()
             migration.downgrade()
             with Session(connection) as db:
                 a, b = new_case(db), new_case(db)

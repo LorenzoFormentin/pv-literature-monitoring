@@ -25,6 +25,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
+from app.duplicate_rules import clinical_visible
 from app.models import Article, Case, CaseField, CaseSchema, Journal, Source
 
 STATUSES = ("to_be_reviewed", "in_progress", "approved", "excluded_rejected", "excluded_duplicate")
@@ -74,7 +75,7 @@ def _field_values(key: str):  # noqa: ANN202 - a SQLAlchemy subquery
 
 
 def _conditions(f: Filters, *, status: bool = True) -> list[ColumnElement[bool]]:
-    found: list[ColumnElement[bool]] = []
+    found: list[ColumnElement[bool]] = [clinical_visible()]
     if f.type:
         found.append(Case.type == f.type)
     if status and f.status:

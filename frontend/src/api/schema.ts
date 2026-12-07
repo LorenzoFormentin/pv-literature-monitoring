@@ -163,6 +163,92 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/duplicates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Duplicates */
+    get: operations["list_duplicates_duplicates_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/duplicates/counts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Duplicate Counts */
+    get: operations["duplicate_counts_duplicates_counts_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/duplicates/{level}/{candidate_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Duplicate Detail */
+    get: operations["duplicate_detail_duplicates__level___candidate_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/duplicates/{level}/{candidate_id}/decisions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Duplicate History */
+    get: operations["duplicate_history_duplicates__level___candidate_id__decisions_get"];
+    put?: never;
+    /** Submit Decision */
+    post: operations["submit_decision_duplicates__level___candidate_id__decisions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/duplicates/{level}/{candidate_id}/evidence": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Duplicate Evidence */
+    get: operations["duplicate_evidence_duplicates__level___candidate_id__evidence_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -440,6 +526,11 @@ export interface components {
     };
     /** DashboardInfo */
     DashboardInfo: {
+      /** Cases Awaiting Duplicate Review */
+      cases_awaiting_duplicate_review: number;
+      /** Cases Excluded Duplicate */
+      cases_excluded_duplicate: number;
+      duplicates: components["schemas"]["DuplicateCounts"];
       /** In Progress */
       in_progress: number;
       last_search: components["schemas"]["LastSearch"] | null;
@@ -449,6 +540,119 @@ export interface components {
       to_be_reviewed: number;
       /** To Be Reviewed Duplicates */
       to_be_reviewed_duplicates: number;
+    };
+    /** DecisionPage */
+    DecisionPage: {
+      /** Items */
+      items: components["schemas"]["DecisionResult"][];
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total: number;
+    };
+    /** DecisionRequest */
+    DecisionRequest: {
+      /** Excluded Case Id */
+      excluded_case_id?: number | null;
+      /** Justification */
+      justification: string;
+      /**
+       * Outcome
+       * @enum {string}
+       */
+      outcome: "confirmed" | "dismissed";
+      /**
+       * Presented Explanation Ids
+       * @default []
+       */
+      presented_explanation_ids: number[];
+      /** Review Version */
+      review_version: string;
+      /**
+       * Selected Evidence Ids
+       * @default []
+       */
+      selected_evidence_ids: string[];
+    };
+    /** DecisionResult */
+    DecisionResult: {
+      /**
+       * Actor Role
+       * @enum {string}
+       */
+      actor_role: "user" | "superadmin";
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Cycle */
+      cycle: number;
+      /** Excluded Case Id */
+      excluded_case_id: number | null;
+      /** Id */
+      id: number;
+      /** Justification */
+      justification: string;
+      /** Manifest */
+      manifest: {
+        [key: string]: unknown;
+      };
+      /**
+       * Outcome
+       * @enum {string}
+       */
+      outcome: "confirmed" | "dismissed";
+      /** Retained Case Id */
+      retained_case_id: number | null;
+      /** Review Version */
+      review_version: string;
+      /** Rule Version */
+      rule_version: string;
+      /** Transition */
+      transition: {
+        [key: string]: unknown;
+      } | null;
+    };
+    /** DuplicateCounts */
+    DuplicateCounts: {
+      /** Article */
+      article: number;
+      /** Case */
+      case: number;
+      /** Late */
+      late: number;
+      /** Pending */
+      pending: number;
+      /** Reviewed With New Evidence */
+      reviewed_with_new_evidence: number;
+    };
+    /** Endpoint */
+    Endpoint: {
+      /** Article Id */
+      article_id: number;
+      /** Authors */
+      authors: string[];
+      case?: components["schemas"]["CaseInfo"] | null;
+      /** Doi */
+      doi: string | null;
+      /**
+       * Fields
+       * @default []
+       */
+      fields: components["schemas"]["FieldInfo"][];
+      /** Id */
+      id: number;
+      /** Source */
+      source: string;
+      /** Title */
+      title: string;
+      /** Url */
+      url: string | null;
+      /** Year */
+      year: number | null;
     };
     /** EventPage */
     EventPage: {
@@ -505,6 +709,66 @@ export interface components {
        * @enum {string}
        */
       type: "possible_adverse_case" | "possible_duplicate";
+    };
+    /** Evidence */
+    Evidence: {
+      /**
+       * Compatibility
+       * @default unknown
+       * @enum {string}
+       */
+      compatibility: "unknown" | "changed" | "verified_for_inputs";
+      /** Compatibility Scope */
+      compatibility_scope?: string | null;
+      /** Details */
+      details: {
+        [key: string]: unknown;
+      };
+      /**
+       * Explanations
+       * @default []
+       */
+      explanations: components["schemas"]["Explanation"][];
+      /** Id */
+      id: string;
+      /**
+       * Method
+       * @enum {string}
+       */
+      method: "article_exact" | "article_semantic" | "case_weighted";
+      /** Origin Id */
+      origin_id: number;
+      /** Recorded At */
+      recorded_at: string | null;
+      /** Search Run Id */
+      search_run_id: number | null;
+    };
+    /** EvidencePage */
+    EvidencePage: {
+      /** Items */
+      items: components["schemas"]["Evidence"][];
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total: number;
+    };
+    /** Explanation */
+    Explanation: {
+      /** Completed At */
+      completed_at: string | null;
+      /** Id */
+      id: number;
+      /** Prompt Version */
+      prompt_version: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "available" | "pending" | "disabled" | "failed";
+      /** Text */
+      text: string | null;
     };
     /** FieldInfo */
     FieldInfo: {
@@ -633,6 +897,98 @@ export interface components {
        * @default []
        */
       names: string[];
+    };
+    /** PairDetail */
+    PairDetail: {
+      /** Can Confirm */
+      can_confirm: boolean;
+      /** Can Dismiss */
+      can_dismiss: boolean;
+      /** Comparison */
+      comparison: components["schemas"]["WorkStatus"][];
+      /** Cycle */
+      cycle: number;
+      /** Detected At */
+      detected_at: string | null;
+      /** Evidence */
+      evidence: components["schemas"]["Evidence"][];
+      /** Exclusion Options */
+      exclusion_options: number[];
+      /** Has New Evidence */
+      has_new_evidence: boolean;
+      /** Id */
+      id: number;
+      /** Late */
+      late: boolean;
+      left: components["schemas"]["Endpoint"];
+      /**
+       * Level
+       * @enum {string}
+       */
+      level: "article" | "case";
+      /** Origin Id */
+      origin_id: number;
+      /** Related Candidate Ids */
+      related_candidate_ids: number[];
+      /** Related Other Level Ids */
+      related_other_level_ids: number[];
+      /** Review Version */
+      review_version: string;
+      right: components["schemas"]["Endpoint"];
+      /** Search Run Id */
+      search_run_id: number | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "pending" | "confirmed" | "dismissed" | "unavailable";
+    };
+    /** PairPage */
+    PairPage: {
+      /** Items */
+      items: components["schemas"]["PairRow"][];
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total: number;
+    };
+    /** PairRow */
+    PairRow: {
+      /** Article Exact Criteria */
+      article_exact_criteria: string[] | null;
+      /** Article Semantic Cosine */
+      article_semantic_cosine: number | null;
+      /** Case Weighted Score */
+      case_weighted_score: number | null;
+      /** Day Zero */
+      day_zero: string | null;
+      /** Detected At */
+      detected_at: string | null;
+      /** Id */
+      id: number;
+      /** Late */
+      late: boolean;
+      /** Left Id */
+      left_id: number;
+      /** Left Title */
+      left_title: string;
+      /**
+       * Level
+       * @enum {string}
+       */
+      level: "article" | "case";
+      /** Priority */
+      priority: string | null;
+      /** Right Id */
+      right_id: number;
+      /** Right Title */
+      right_title: string;
+      /** Search Run Id */
+      search_run_id: number | null;
+      /** Seriousness */
+      seriousness: string | null;
     };
     /** PassageInfo */
     PassageInfo: {
@@ -793,6 +1149,25 @@ export interface components {
       msg: string;
       /** Error Type */
       type: string;
+    };
+    /** WorkStatus */
+    WorkStatus: {
+      /** Diagnostic */
+      diagnostic?: string | null;
+      /** Record Id */
+      record_id: number;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        | "disabled"
+        | "waiting_for_index"
+        | "pending"
+        | "partial"
+        | "failed"
+        | "completed"
+        | "unknown";
     };
   };
   responses: never;
@@ -1178,6 +1553,231 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["DashboardInfo"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_duplicates_duplicates_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        page_size?: number;
+        level?: ("article" | "case") | null;
+        q?: string | null;
+        case_id?: number | null;
+        source_id?: number | null;
+        source?: string | null;
+        method?:
+          ("article_exact" | "article_semantic" | "case_weighted") | null;
+        priority?: ("high" | "medium" | "low" | "not_stated") | null;
+        seriousness?: ("serious" | "non_serious" | "not_stated") | null;
+        day_zero_from?: string | null;
+        day_zero_to?: string | null;
+        late?: boolean | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PairPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  duplicate_counts_duplicates_counts_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DuplicateCounts"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  duplicate_detail_duplicates__level___candidate_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        level: "article" | "case";
+        candidate_id: number;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PairDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  duplicate_history_duplicates__level___candidate_id__decisions_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        page_size?: number;
+      };
+      header?: never;
+      path: {
+        level: "article" | "case";
+        candidate_id: number;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DecisionPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  submit_decision_duplicates__level___candidate_id__decisions_post: {
+    parameters: {
+      query?: never;
+      header: {
+        "idempotency-key": string;
+      };
+      path: {
+        level: "article" | "case";
+        candidate_id: number;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DecisionRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DecisionResult"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  duplicate_evidence_duplicates__level___candidate_id__evidence_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        page_size?: number;
+      };
+      header?: never;
+      path: {
+        level: "article" | "case";
+        candidate_id: number;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvidencePage"];
         };
       };
       /** @description Validation Error */

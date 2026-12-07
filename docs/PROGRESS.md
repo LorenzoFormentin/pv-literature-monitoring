@@ -26,7 +26,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T19 Dashboard | Done | #20 | `GET /dashboard` (numbers, last search, notices) and the page on it; work queue = `/cases` with open statuses by priority; "Approved this week" has no number until T24; "new articles" instead of "articles read"; demo sign-in and opening the Dashboard verified by the operator on Windows; ADR 0018 |
 | T20 Qdrant indexing | Done | #21 | Optional source abstract, transactional indexing jobs and bounded retries. Verified with synthetic records on PostgreSQL and Qdrant 1.20.3. Disabled by default. ADR 0019 |
 | T21 Article duplicate candidates | Done | #22 | Exact matching and deferred semantic matching across and within runs. Pre-merge follow-up preserves deferred modes across Qdrant errors. 366 backend tests passed on Windows with isolated PostgreSQL and Qdrant. Thresholds inactive pending calibration. ADR 0020 |
-| T22 Case duplicate candidates | PR open, pending review | #23 | Exact Qdrant batches, deterministic weighted scoring, immutable evidence and asynchronous explanations. 408 backend tests passed after the independent review follow-up on Windows with isolated PostgreSQL 17 and Qdrant 1.20.3, zero failed or skipped. Policy and explanations inactive by default. ADR 0021 |
+| T22 Case duplicate candidates | Merged | #23 | Exact Qdrant batches, deterministic weighted scoring, immutable evidence and asynchronous explanations. 408 backend tests passed after the independent review follow-up on Windows with isolated PostgreSQL 17 and Qdrant 1.20.3, zero failed or skipped. Policy and explanations inactive by default. ADR 0021 |
+| T23 Duplicate review and graph resume | Local prototype, pending review | — | Typed queue, motivated decisions, explicit logical exclusion, shared clinical eligibility and fixed-cutoff resume. Critical review fixed cutoff replay, orphan registration, validation, search and UI races. 427 backend and 53 frontend tests passed on synthetic inputs. Browser and checkpoint recovery exercised in isolation. Prototype behavior requires functional ratification. ADR 0022 |
 
 ## Open points
 
@@ -85,7 +86,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
   references and the disabled buttons (ADR 0016, 0017).
 - **T17 differs from the Figma:** the Year filter became a day zero range (plan 9.1) and the Journal drop-down is not
   built (needs an endpoint with the journals); tell the designers (ADR 0016).
-- **Until T23 and T24** `/approve`, `/approved` and `/duplicates/:id` show a notice for a real case number and Approve
+- **Until T24** `/approve` and `/approved` show a notice for a real case number and Approve
   and Reject are disabled; the sample records of the dashboard keep their sample pages (ADR 0017, decision 11).
 - **T18 differs from the Figma:** passages are labelled by the fields that cite them and a "Case data" card is added
   (the plan asks for the link field → passage); the abstract and the issue are not stored. Tell the designers
@@ -118,10 +119,10 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 - Repository audit (2026-12-04): fixed on the T10 branch the unrecorded long extraction, the search run lock, the
   hidden active filter, lint after a build and the Markdown write and hash. Still open: unreachable `robots.txt` answering 500, silent sign-out failure, absolute
   `STORAGE_PATH` in `init-storage.sh`, no image build in CI, `apiUrl` helper to remove.
-- Duplicate confirmed: final case status `excluded_duplicate` to be confirmed with the team before T23 (plan 12).
+- Duplicate confirmed: T23 uses `excluded_duplicate` provisionally after explicit selection. Functional ratification remains open (ADR 0022).
 
 - **T21**: calibrate cosine thresholds for all three article text compositions on the golden set and verify the actual embeddings deployment. Confirm the interpretation of deterministic article explanations with the functional team if formal approval is still pending. Historical vectors without a verified profile require controlled reindexing.
-- **T22 and T23**: require case matching within and across runs (including within one article). Decide how late article candidates and new evidence are presented after a run closes or an operator has already reviewed a candidate (ADR 0020).
+- **T23** shows late candidates in the queue and signals new evidence on reviewed pairs. The fixed cutoff and rules for a future new review cycle still require functional ratification (ADR 0022).
 
 - **T22:** calibrate weights, thresholds, clinical normalization, age and onset tolerances,
   coverage floors and primary versus extended retrieval on the golden set. Measure exact

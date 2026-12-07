@@ -29,6 +29,26 @@ export function DashboardPage() {
           <Notices notices={data.notices} />
           {/* More statistics will be added: new cards in lib/dashboard, new panels as sections below. */}
           <StatGrid stats={statCards(data)} />
+          <p>
+            <ButtonLink to="/duplicates" icon="git-compare">
+              Duplicates · {data.duplicates.pending}
+            </ButtonLink>{" "}
+            {data.duplicates.article} article pairs · {data.duplicates.case}{" "}
+            case pairs
+            {" · "}
+            {data.cases_awaiting_duplicate_review} cases awaiting duplicate
+            review
+            {" · "}
+            {data.cases_excluded_duplicate} cases excluded
+            {data.duplicates.late > 0 && (
+              <>
+                {" · "}
+                <ButtonLink to="/duplicates?late=true">
+                  {data.duplicates.late} late
+                </ButtonLink>
+              </>
+            )}
+          </p>
         </>
       )}
       <WorkQueue />

@@ -7,17 +7,27 @@ import hashlib
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 import psycopg
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
 from psycopg.rows import dict_row
 from sqlalchemy import select
 
 from agent.article_dedup import check_article
 from agent.case_extraction import extract_cases
 from agent.deps import Deps
+from agent.duplicate_pause import (
+    active_pause,
+    claim_pause,
+    defer_pause,
+    prepare_pause,
+    reconcile,
+    update_checkpoint,
+)
+from agent.graph_execution import ORPHAN, graph_execution
 from agent.prefilter import ProductTerms, find_products, products_hash
 from agent.screening import screen_article
 from app.audit import AgentDetails, Event, record_event
@@ -37,6 +47,8 @@ class ArticleState(TypedDict):
     search_run_id: int
     pdf_url: str | None  # "": the article has no PDF; None: not known, read it again
     stop: bool  # a step failed: the article is not judged and is tried again later
+    duplicate_pause_id: NotRequired[int | None]
+    resumed_duplicate_pause_id: NotRequired[int | None]
 
 
 def monitored_products(deps: Deps) -> list[ProductTerms]:
@@ -219,6 +231,22 @@ def _article_dedup(deps: Deps, state: ArticleState) -> dict:
     return {"stop": False}
 
 
+def _prepare_review(deps: Deps, state: ArticleState) -> dict:
+    return {
+        "duplicate_pause_id": prepare_pause(
+            deps.session, state["article_id"], state["search_run_id"]
+        )
+    }
+
+
+def _review_duplicates(state: ArticleState) -> dict:
+    pause_id = state["duplicate_pause_id"]
+    response = interrupt({"pause_id": pause_id})
+    if response != {"pause_id": pause_id}:
+        raise ValueError("Incompatible duplicate review generation")
+    return {"resumed_duplicate_pause_id": pause_id}
+
+
 def build_graph(deps: Deps) -> StateGraph:
     graph = StateGraph(ArticleState)
     graph.add_node("fetch", lambda state: _fetch(deps, state))
@@ -227,6 +255,8 @@ def build_graph(deps: Deps) -> StateGraph:
     graph.add_node("keyword_prefilter", lambda state: _keyword_prefilter(deps, state))
     graph.add_node("llm_screening", lambda state: _llm_screening(deps, state))
     graph.add_node("case_extraction", lambda state: _case_extraction(deps, state))
+    graph.add_node("prepare_duplicate_review", lambda state: _prepare_review(deps, state))
+    graph.add_node("review_duplicates", _review_duplicates)
     graph.add_edge(START, "fetch")
     steps = (
         ("fetch", "extract_text"),
@@ -236,12 +266,21 @@ def build_graph(deps: Deps) -> StateGraph:
         ("llm_screening", "case_extraction"),
     )
     for node, following in steps:
+        stop_at = END if node in {"fetch", "extract_text"} else "prepare_duplicate_review"
         graph.add_conditional_edges(
             node,
-            lambda state, following=following: END if state["stop"] else following,
-            [following, END],
+            lambda state, following=following, stop_at=stop_at: (
+                stop_at if state["stop"] else following
+            ),
+            [following, stop_at],
         )
-    graph.add_edge("case_extraction", END)
+    graph.add_edge("case_extraction", "prepare_duplicate_review")
+    graph.add_conditional_edges(
+        "prepare_duplicate_review",
+        lambda state: "review_duplicates" if state["duplicate_pause_id"] else END,
+        ["review_duplicates", END],
+    )
+    graph.add_edge("review_duplicates", END)
     return graph
 
 
@@ -260,19 +299,96 @@ def checkpointer() -> Iterator[PostgresSaver]:
 
 def process_article(deps: Deps, article_id: int, run_id: int, pdf_url: str | None) -> None:
     with deps.session() as db:
-        run = db.get(SearchRun, run_id)
-        article = db.get(Article, article_id)
-        if run is None or run.finished_at is not None:
-            return  # closed as failed or interrupted: the next search takes the article again
-        if article is None or article.status in FINAL_STATUSES:
+        if db.get(Article, article_id) is None or db.get(SearchRun, run_id) is None:
             return
-        # Nothing to do until the next stage is enabled: no checkpoint, no event.
-        if article.status in AWAITING_SCREENING and not deps.screening_enabled:
+    with checkpointer() as saver, graph_execution(saver, article_id, run_id) as claimed:
+        if not claimed:
             return
-        if article.status in AWAITING_EXTRACTION and not deps.extraction_active:
-            return
-    state = ArticleState(article_id=article_id, search_run_id=run_id, pdf_url=pdf_url, stop=False)
-    with checkpointer() as saver:
-        build_graph(deps).compile(checkpointer=saver).invoke(
-            state, {"configurable": {"thread_id": str(article_id)}}
+        with deps.session() as db:
+            run = db.get_one(SearchRun, run_id)
+            article = db.get(Article, article_id)
+            if article is None:
+                return
+            if run.finished_at is not None or db.scalar(active_pause(article_id)):
+                return
+            if article.status in FINAL_STATUSES:
+                return
+            if article.status in AWAITING_SCREENING and not deps.screening_enabled:
+                return
+            if article.status in AWAITING_EXTRACTION and not deps.extraction_active:
+                return
+        state = ArticleState(
+            article_id=article_id,
+            search_run_id=run_id,
+            pdf_url=pdf_url,
+            stop=False,
+            duplicate_pause_id=None,
+            resumed_duplicate_pause_id=None,
         )
+        graph = build_graph(deps).compile(checkpointer=saver)
+        config = {"configurable": {"thread_id": str(article_id)}}
+        graph.invoke(state, config, durability="sync")
+        snapshot = graph.get_state(config)
+        if pause_id := snapshot.values.get("duplicate_pause_id"):
+            update_checkpoint(deps.session, pause_id, None, snapshot)
+
+
+def resume_duplicate_review(deps: Deps) -> None:
+    claim = claim_pause(deps.session)
+    if claim is None:
+        recover_review_boundary(deps)
+        return
+    pause_id, article_id, run_id, lease = claim
+    try:
+        with checkpointer() as saver, graph_execution(saver, article_id, run_id) as claimed:
+            if not claimed:
+                defer_pause(deps.session, pause_id, lease, "checkpoint_session_busy", busy=True)
+                return
+            graph = build_graph(deps).compile(checkpointer=saver)
+            reconcile(
+                deps.session,
+                graph,
+                {"configurable": {"thread_id": str(article_id)}},
+                pause_id,
+                lease,
+            )
+    except Exception as error:
+        defer_pause(deps.session, pause_id, lease, type(error).__name__)
+
+
+def recover_review_boundary(deps: Deps) -> None:
+    """Recover a crashed task at the T23 boundary. Earlier clinical nodes retain search retry."""
+    with deps.session() as db:
+        orphan = db.execute(ORPHAN).first()
+    if orphan is None:
+        return
+    article_id, run_id, backend_pid, backend_start = orphan
+    with (
+        checkpointer() as saver,
+        graph_execution(saver, article_id, run_id, orphan=(backend_pid, backend_start)) as claimed,
+    ):
+        if not claimed:
+            return
+        with deps.session() as db:
+            # A pause can have been registered between the orphan scan and the claim.
+            if db.scalar(active_pause(article_id)):
+                return
+            article = db.get(Article, article_id)
+            if article is None:
+                return
+        config = {"configurable": {"thread_id": str(article_id)}}
+        graph = build_graph(deps).compile(checkpointer=saver)
+        snapshot = graph.get_state(config)
+        boundary = {"prepare_duplicate_review", "review_duplicates"}
+        if article.status in {"cases_created", "no_case_found"}:
+            boundary.add("case_extraction")
+        if (
+            snapshot.values.get("search_run_id") != run_id
+            or snapshot.interrupts
+            or not set(snapshot.next) & boundary
+        ):
+            return
+        graph.invoke(None, config, durability="sync")
+        snapshot = graph.get_state(config)
+        if pause_id := snapshot.values.get("duplicate_pause_id"):
+            update_checkpoint(deps.session, pause_id, None, snapshot)

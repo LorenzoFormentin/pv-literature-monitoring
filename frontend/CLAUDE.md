@@ -28,7 +28,9 @@
 - Sample data lives only in `src/mocks/`, never inline in components, until the backend endpoint exists. Adverse events
   lists read the API (state in the address, `lib/caseList.ts`); case pages show a notice for a real case number until T18
   (`RealCaseGuard`, ADR 0016). The detail of a real case reads the API (`features/cases/detail/`, `lib/caseDetail.ts`);
-  `/approve`, `/approved` and `/duplicates/:id` keep the notice until T23 and T24 (ADR 0017). The Dashboard reads the API
+  `/approve` and `/approved` keep the notice until T24 (ADR 0017). The T23 comparison routes are typed
+  (`/duplicates/:level/:id`), and a legacy numeric case URL filters the queue. Use backend-provided
+  exclusion options and review versions (ADR 0022). The Dashboard reads the API
   (`lib/dashboard.ts`; its work queue is the T17 event list with `QUEUE_DEFAULTS`); times are shown in UTC (ADR 0018).
 - API types are generated from the backend OpenAPI schema: after an API change run, from the repo root,
   `(cd backend && uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))" > ../frontend/openapi.json)`,

@@ -9,7 +9,7 @@ from agent import case_extraction, screening
 from agent.deps import Deps
 from agent.discover import discover_source, window_start
 from agent.graph import AWAITING_EXTRACTION, AWAITING_SCREENING, FINAL_STATUSES, monitored_products
-from app.models import Article, AuditEvent, SearchRun, Source
+from app.models import Article, AuditEvent, DuplicatePause, SearchRun, Source
 from app.scraper_client import SourceRef
 from app.search_runs import close_run, open_run
 
@@ -70,6 +70,13 @@ def start_search(deps: Deps, run_id: int) -> list[tuple[int, str | None]] | None
             select(Article.id)
             .where(Article.source_id.in_([source.id for source in sources]))
             .where(Article.status.not_in(done))
+            .where(
+                ~select(DuplicatePause.id)
+                .where(
+                    DuplicatePause.article_id == Article.id, DuplicatePause.completed_at.is_(None)
+                )
+                .exists()
+            )
             .order_by(Article.id)
         ).all()
     return [(article_id, new.get(article_id)) for article_id in pending]
@@ -96,6 +103,13 @@ def finish_search(deps: Deps, run_id: int) -> None:
 
         screened = AuditEvent.new_value["decision"].astext
         counts = {
+            "awaiting_duplicate_review": db.scalar(
+                select(func.count())
+                .select_from(DuplicatePause)
+                .where(
+                    DuplicatePause.search_run_id == run_id, DuplicatePause.completed_at.is_(None)
+                )
+            ),
             "sources": len(run.source_ids),
             "sources_failed": count(
                 "source.consulted", AuditEvent.new_value["outcome"].astext == "failed"

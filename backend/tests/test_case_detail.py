@@ -346,7 +346,8 @@ def test_a_duplicate_and_the_excluded_states(world: dict) -> None:
     assert body["rejection_reason"] == "Not related to a monitored product"
     case.status = "excluded_duplicate"
     world["db"].flush()
-    assert get(world)["case"]["rejection_reason"] is None
+    response = client().get(f"/cases/{case.id}")
+    assert response.status_code == 404
 
 
 def test_reading_writes_no_audit_event_and_does_not_ask_once_per_field(world: dict) -> None:

@@ -62,14 +62,8 @@ export const routes: RouteObject[] = [
             ),
           },
           { path: "duplicates", element: <DuplicatesPage /> },
-          {
-            path: "duplicates/:id",
-            element: (
-              <RealCaseGuard message="The comparison of possible duplicates arrives with T23.">
-                <ComparePage />
-              </RealCaseGuard>
-            ),
-          },
+          { path: "duplicates/:level/:id", element: <ComparePage /> },
+          { path: "duplicates/:id", element: <ComparePage /> },
           { path: "activity-log", element: <ActivityLogPage /> },
           settings,
           { path: "help", element: <HelpPage /> },

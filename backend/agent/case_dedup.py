@@ -574,6 +574,15 @@ def process_comparison(
         )
     now = datetime.now(UTC)
     with session() as db:
+        # Acquire case rows before the job, following the review and clinical write order.
+        # The snapshot remains historical if fields changed during the vector search.
+        if matches:
+            db.execute(
+                select(Case.id)
+                .where(Case.id.in_({case_id, *matches}))
+                .order_by(Case.id)
+                .with_for_update(key_share=True)
+            ).all()
         job = db.scalar(
             select(CaseDedupJob)
             .where(

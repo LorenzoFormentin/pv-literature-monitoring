@@ -17,14 +17,20 @@ export type EventPage = Schemas["EventPage"];
 export type StatusCounts = Schemas["StatusCounts"];
 export type CaseDetail = Schemas["CaseDetail"];
 export type DashboardInfo = Schemas["DashboardInfo"];
+export type DuplicateRow = Schemas["PairRow"];
+export type DuplicateDetail = Schemas["PairDetail"];
+export type DuplicateEvidence = Schemas["Evidence"];
+export type DuplicateDecision = Schemas["DecisionResult"];
 
 export class ApiError extends Error {
   readonly status: number;
   readonly detail?: string;
-  constructor(status: number, detail?: string) {
+  readonly code?: string;
+  constructor(status: number, detail?: string, code?: string) {
     super(`Request failed with status ${status}`);
     this.status = status;
     this.detail = detail;
+    this.code = code;
   }
 }
 
@@ -40,7 +46,12 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(apiUrl("/api", path), init);
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
-    throw new ApiError(response.status, errorDetail(body));
+    const code = (body as { detail?: { code?: unknown } } | null)?.detail?.code;
+    throw new ApiError(
+      response.status,
+      errorDetail(body),
+      typeof code === "string" ? code : undefined,
+    );
   }
   return response;
 }
@@ -102,6 +113,25 @@ export const api = {
     get<ArticlePage>(`/cases/by-article?${query}`),
   caseEvents: (query: string) => get<EventPage>(`/cases?${query}`),
   dashboard: () => get<DashboardInfo>("/dashboard"),
+  duplicates: (query: string) =>
+    get<Schemas["PairPage"]>(`/duplicates?${query}`),
+  duplicateCounts: () => get<Schemas["DuplicateCounts"]>("/duplicates/counts"),
+  duplicateDetail: (level: DuplicateRow["level"], id: number) =>
+    get<DuplicateDetail>(`/duplicates/${level}/${id}`),
+  duplicateHistory: (level: DuplicateRow["level"], id: number) =>
+    get<Schemas["DecisionPage"]>(`/duplicates/${level}/${id}/decisions`),
+  decideDuplicate: async (
+    level: DuplicateRow["level"],
+    id: number,
+    key: string,
+    body: Schemas["DecisionRequest"],
+  ): Promise<DuplicateDecision> =>
+    (
+      await request(`/duplicates/${level}/${id}/decisions`, {
+        ...withBody("POST", body),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      })
+    ).json(),
   caseDetail: (id: number) => get<CaseDetail>(`/cases/${id}`),
   caseStatusCounts: (query: string) =>
     get<StatusCounts>(`/cases/status-counts?${query}`),
