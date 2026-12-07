@@ -1034,3 +1034,280 @@ def test_real_qdrant_population_exceeds_production_batch_size(qdrant, policy):
     assert coverage["evaluated"] == BATCH_SIZE + 1
     assert list(matches) == [base_id + BATCH_SIZE + 1]
     assert matches[base_id + BATCH_SIZE + 1]["parameters"]["semantic"]["cosine"] == -1
+
+
+def test_exhausted_claim_preserves_pending_peer_and_consumes_wakeup(sessions, qdrant, policy):
+    from agent.article_dedup import fingerprint
+
+    with sessions() as db:
+        db.add(Product(active_ingredient="alpha"))
+        a_id, b_id = [setup_case(db, "alpha").id for _ in range(2)]
+        db.commit()
+    assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    with sessions() as db:
+        job = db.get(CaseDedupJob, a_id)
+        job.policy_hash = fingerprint(policy.model_dump())
+        job.attempts = MAX_ATTEMPTS
+        job.pending_case_ids = [b_id]
+        job.available_at = datetime.now(UTC) - timedelta(minutes=5)
+        job.lease = "expired"
+        db.commit()
+    assert process_comparison(sessions, qdrant, policy)
+    assert not process_comparison(sessions, qdrant, policy)
+    with sessions() as db:
+        assert db.get(CaseDedupJob, a_id).pending_case_ids == [b_id]
+    assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    with sessions() as db:
+        # Simulate the peer having no reverse comparison job to recover this pair.
+        db.delete(db.get(CaseDedupJob, b_id))
+        db.commit()
+    assert process_comparison(sessions, qdrant, policy)
+    with sessions() as db:
+        assert db.get(CaseDedupJob, a_id).pending_case_ids == []
+        assert (
+            db.scalar(
+                select(CaseDuplicateCandidate.id).where(
+                    CaseDuplicateCandidate.case_low_id == a_id,
+                    CaseDuplicateCandidate.case_high_id == b_id,
+                )
+            )
+            is not None
+        )
+    assert not process_comparison(sessions, qdrant, policy)
+
+
+def test_late_qdrant_overwrite_recovers_with_targeted_reindex(sessions, qdrant, policy):
+    from pathlib import Path
+
+    from agent.indexing import requeue_record
+
+    with sessions() as db:
+        db.add(Product(active_ingredient="alpha"))
+        a_id, b_id = [setup_case(db, "alpha").id for _ in range(2)]
+        db.commit()
+    for _ in range(2):
+        assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    with sessions() as db:
+        index = db.scalar(select(IndexingJob).where(IndexingJob.case_id == b_id))
+        old_revision = index.vector_profile["revision"]
+        requeue_record(db, "cases", b_id, Path("unused"))
+        db.commit()
+    assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    # Apply the old request after the newer write and commit.
+    qdrant.upsert("cases", b_id, [1] * 8, {"vector_revision": old_revision})
+    assert process_comparison(sessions, qdrant, policy)
+    with sessions() as db:
+        job = db.get(CaseDedupJob, a_id)
+        assert job.coverage["diagnostics"]["point_revision_mismatch"] >= 1
+        assert db.scalar(select(CaseDuplicateEvidence.id)) is None
+        index = db.scalar(select(IndexingJob).where(IndexingJob.case_id == b_id))
+        assert index.completed_at is not None and index.vector_profile["revision"] != old_revision
+        requeue_record(db, "cases", b_id, Path("unused"))
+        db.commit()
+    assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    assert process_comparison(sessions, qdrant, policy)
+    with sessions() as db:
+        assert db.scalar(select(CaseDuplicateEvidence.id)) is not None
+        index = db.scalar(select(IndexingJob).where(IndexingJob.case_id == b_id))
+        revision = index.vector_profile["revision"]
+    with qdrant.reader("cases") as reader:
+        assert reader.vector(b_id, revision)
+
+
+def test_structured_operator_substance_is_in_versioned_embedding(sessions, qdrant, policy):
+    from agent.indexing import case_document_values, case_preprocessing
+
+    with sessions() as db:
+        db.add_all([Product(active_ingredient="alpha"), Product(active_ingredient="beta")])
+        a_id = setup_case(db, "alpha").id
+        b_id = setup_case(db, "alpha").id
+        key = db.scalar(select(CaseSchema.id).where(CaseSchema.field_key == "active_substance"))
+        db.get(CaseField, (a_id, key)).operator_value = ["beta", "alpha", "alpha"]
+        db.commit()
+
+    inputs = []
+
+    class CapturingEmbeddings(FakeEmbeddings):
+        def embed(self, texts):
+            inputs.extend(texts)
+            return super().embed(texts)
+
+    for _ in range(2):
+        assert process_next(sessions, CapturingEmbeddings(), qdrant, "fixture-space")
+    assert 'Active substance: ["alpha", "beta"]' in inputs[0]
+    assert "Active substance: alpha" in inputs[1]
+    with sessions() as db:
+        profiles = dict(db.execute(select(IndexingJob.case_id, IndexingJob.vector_profile)).all())
+        assert profiles[a_id]["preprocessing"] == "case-document-v2"
+        assert profiles[b_id]["preprocessing"] == "case-document-v1"
+        assert profiles[a_id]["input_hash"] != profiles[b_id]["input_hash"]
+    assert process_comparison(sessions, qdrant, policy)
+    with sessions() as db:
+        evidence = db.scalar(select(CaseDuplicateEvidence))
+        assert evidence.details["parameters"]["active_substance"]["similarity"] == 0.5
+    for value in ([], ["alpha", ""], ["alpha", 1]):
+        assert case_preprocessing(value) == "case-document-v1"
+        summary, _ = case_document_values(1, 1, "approved", {"active_substance": value})
+        assert summary == ""
+    summary, _ = case_document_values(1, 1, "approved", {"active_substance": ["alpha"]})
+    assert summary == 'Active substance: ["alpha"]'
+
+
+@pytest.mark.parametrize("reindex_peer", [False, True])
+def test_snapshot_evidence_survives_concurrent_status_and_field_changes(
+    sessions, qdrant, policy, monkeypatch, reindex_peer
+):
+    from pathlib import Path
+
+    from agent.indexing import requeue_record
+
+    p = Policy.model_validate(
+        {
+            **policy.model_dump(),
+            "weights": {**policy.weights, "event_onset": 1.0},
+            "onset_tolerance_days": 3.0,
+        }
+    )
+    with sessions() as db:
+        db.add(Product(active_ingredient="alpha"))
+        a_id, b_id = [setup_case(db, "alpha").id for _ in range(2)]
+        onset = db.scalar(select(CaseSchema.id).where(CaseSchema.field_key == "event_onset"))
+        db.add_all(
+            [
+                CaseField(case_id=key, field_id=onset, operator_value="2024-02-29")
+                for key in (a_id, b_id)
+            ]
+        )
+        db.commit()
+    for _ in range(2):
+        assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    original = case_dedup.compare_cases
+
+    def change_after_read(*args):
+        result = original(*args)
+        with sessions() as db:
+            db.get(CaseField, (a_id, onset)).operator_value = "2024-03-20"
+            peer_field = db.get(CaseField, (b_id, onset))
+            peer_field.operator_value = None
+            peer_field.ai_value = "2024-03-01"
+            peer_field.passage = [{"block_index": 7, "locations": []}]
+            db.scalar(select(Product).where(Product.active_ingredient == "alpha")).synonyms = [
+                "synthetic catalog change"
+            ]
+            if reindex_peer:
+                requeue_record(db, "cases", b_id, Path("unused"))
+            db.get(Case, b_id).status = "approved"
+            db.commit()
+        if reindex_peer:
+            assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+        return result
+
+    monkeypatch.setattr(case_dedup, "compare_cases", change_after_read)
+    assert process_comparison(sessions, qdrant, p)
+    monkeypatch.setattr(case_dedup, "compare_cases", original)
+    assert process_comparison(sessions, qdrant, p)
+    with sessions() as db:
+        history = db.scalars(select(CaseDuplicateEvidence).order_by(CaseDuplicateEvidence.id)).all()
+        assert len(history) == 2
+        old, new = history
+        assert old.candidate_id == new.candidate_id
+        assert old.details["case_statuses"][str(b_id)] == "to_be_reviewed"
+        assert new.details["case_statuses"][str(b_id)] == "approved"
+        assert old.details["parameters"]["event_onset"]["similarity"] == 1
+        assert new.details["parameters"]["event_onset"]["similarity"] == 0
+        assert (old.details["profiles"] != new.details["profiles"]) == reindex_peer
+        assert old.details["catalog_version"] != new.details["catalog_version"]
+        assert old.details["references"][1]["event_onset"]["source"] == "operator"
+        assert new.details["references"][1]["event_onset"]["source"] == "ai"
+        assert old.details["input_fingerprints"] != new.details["input_fingerprints"]
+
+
+def test_zero_semantic_weight_still_requires_verified_point(sessions, qdrant, policy):
+    p = Policy.model_validate(
+        {
+            **policy.model_dump(),
+            "weights": {"reported_term": 4.0, "active_substance": 1.0},
+        }
+    )
+    with sessions() as db:
+        db.add(Product(active_ingredient="alpha"))
+        setup_case(db, "alpha")
+        setup_case(db, "alpha", queue_index=False)
+        db.commit()
+    assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    assert process_comparison(sessions, qdrant, p)
+    with sessions() as db:
+        assert db.scalar(select(CaseDuplicateCandidate.id)) is None
+        job = db.scalar(select(CaseDedupJob))
+        assert job.coverage["evaluated"] == 0 and job.coverage["unevaluated"] >= 1
+
+
+def test_cursor_survives_later_batch_error_and_crash(sessions, qdrant, policy, monkeypatch):
+    monkeypatch.setattr(case_dedup, "BATCH_SIZE", 1)
+    with sessions() as db:
+        db.add(Product(active_ingredient="alpha"))
+        a_id, b_id, c_id = [setup_case(db, "alpha").id for _ in range(3)]
+        db.commit()
+    for _ in range(3):
+        assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    visited = []
+
+    class Reader(QdrantClient):
+        def scores(self, point_id, vector, targets):
+            visited.extend(targets)
+            if visited == [b_id, c_id]:
+                raise QdrantError("qdrant_unavailable")
+            return super().scores(point_id, vector, targets)
+
+    reader = Reader(qdrant.url, qdrant.dimensions)
+    assert process_comparison(sessions, reader, policy)
+    with sessions() as db:
+        job = db.get(CaseDedupJob, a_id)
+        assert job.coverage["continuation"]["offset"] == 1
+        assert job.coverage["evaluated"] == 1 and job.coverage["unevaluated"] == 1
+        job.available_at = datetime.now(UTC) - timedelta(minutes=5)
+        db.commit()
+    original = case_dedup.compare_cases
+
+    def crash_after_query(*args):
+        original(*args)
+        raise RuntimeError("interrupted before checkpoint")
+
+    monkeypatch.setattr(case_dedup, "compare_cases", crash_after_query)
+    with pytest.raises(RuntimeError, match="interrupted before checkpoint"):
+        process_comparison(sessions, reader, policy)
+    monkeypatch.setattr(case_dedup, "compare_cases", original)
+    with sessions() as db:
+        job = db.get(CaseDedupJob, a_id)
+        assert job.coverage["evaluated"] == 1
+        assert db.scalar(select(func.count()).select_from(CaseDuplicateEvidence)) == 1
+        job.available_at = datetime.now(UTC) - timedelta(minutes=5)
+        db.commit()
+    assert process_comparison(sessions, reader, policy)
+    with sessions() as db:
+        job = db.get(CaseDedupJob, a_id)
+        assert job.outcome == "completed" and job.coverage["evaluated"] == 2
+        assert job.coverage["unevaluated"] == 0
+        assert db.scalar(select(func.count()).select_from(CaseDuplicateEvidence)) == 2
+    assert visited == [b_id, c_id, c_id, c_id]
+
+
+def test_first_crash_checkpoints_pending_dependency(sessions, qdrant, policy):
+    with sessions() as db:
+        db.add(Product(active_ingredient="alpha"))
+        a_id, _, pending_id = [setup_case(db, "alpha").id for _ in range(3)]
+        db.commit()
+    for _ in range(2):
+        assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+
+    class InterruptedReader(QdrantClient):
+        def vector(self, point_id, revision):
+            raise RuntimeError("interrupted during first remote read")
+
+    with pytest.raises(RuntimeError, match="first remote read"):
+        process_comparison(sessions, InterruptedReader(qdrant.url, qdrant.dimensions), policy)
+    with sessions() as db:
+        job = db.get(CaseDedupJob, a_id)
+        assert job.pending_case_ids == [pending_id]
+        assert job.lease is not None
+        assert job.coverage is None

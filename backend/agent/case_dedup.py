@@ -9,14 +9,20 @@ from itertools import batched, islice
 from uuid import uuid4
 
 from celery.exceptions import SoftTimeLimitExceeded
-from sqlalchemy import and_, any_, func, or_, select
+from sqlalchemy import and_, any_, func, or_, select, update
 from sqlalchemy import case as sql_case
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
 from agent.article_dedup import fingerprint
 from agent.case_similarity import PARAMETERS, Catalog, Policy, compare, input_identity
-from agent.indexing import LEASE, MAX_ATTEMPTS, RETRY_DELAY, case_document_values
+from agent.indexing import (
+    LEASE,
+    MAX_ATTEMPTS,
+    RETRY_DELAY,
+    case_document_values,
+    case_preprocessing,
+)
 from app.audit import Action, Event, record_event
 from app.indexing_jobs import enqueue_case_comparison
 from app.models import (
@@ -37,7 +43,7 @@ BATCH_SIZE = 128
 NETWORK_BUDGET_SECONDS = 120
 # Pin the released prompt without reading it on the detection path.
 EXPLANATION_PROMPT_VERSION = "case_duplicate_explanation@v1#aff073f3"
-PROFILE_SPACE = ("space", "model", "dimensions", "preprocessing")
+PROFILE_SPACE = ("space", "model", "dimensions")
 
 
 @dataclass
@@ -57,7 +63,6 @@ class CaseSnapshot:
         profile = self.profile if isinstance(self.profile, dict) else {}
         if (
             profile.get("version") != "case-index-v1"
-            or profile.get("preprocessing") != "case-document-v1"
             or profile.get("space") == "unspecified"
             or not all(
                 isinstance(profile.get(key), str) and profile[key]
@@ -66,6 +71,10 @@ class CaseSnapshot:
             or type(profile.get("dimensions")) is not int
         ):
             return "vector_profile_unverified"
+        if profile.get("preprocessing") not in ("case-document-v1", "case-document-v2"):
+            return "vector_profile_unverified"
+        if profile["preprocessing"] != case_preprocessing(self.values.get("active_substance")):
+            return "case_input_changed"
         if profile["dimensions"] != dimensions:
             return "vector_profile_incompatible"
         description, _ = case_document_values(
@@ -249,18 +258,18 @@ def persist(db, origin, peer, run_id, details, policy_hash, catalog_version):
 
 def claim(db, policy_hash, now):
     peer = aliased(IndexingJob)
-    peer_ready = (
-        select(peer.id)
+    # Exhaustion alone does not provide a vector. Wake only on confirmed indexing.
+    # Consume observed completions when granting fresh attempts, so a crash after
+    # the claim cannot repeatedly reopen the job for the same completion.
+    ready_peers = (
+        select(peer.case_id)
         .where(
             peer.case_id == any_(CaseDedupJob.pending_case_ids),
-            or_(
-                peer.completed_at.is_not(None),
-                and_(peer.attempts >= MAX_ATTEMPTS, peer.available_at <= now),
-            ),
+            peer.completed_at.is_not(None),
         )
         .correlate(CaseDedupJob)
-        .exists()
     )
+    peer_ready = ready_peers.exists()
     row = db.execute(
         select(CaseDedupJob, IndexingJob, peer_ready)
         .outerjoin(IndexingJob, IndexingJob.case_id == CaseDedupJob.case_id)
@@ -287,7 +296,21 @@ def claim(db, policy_hash, now):
     if row is None:
         return None
     job, index, peer_ready = row
-    if job.policy_hash != policy_hash or (job.completed_at is not None and peer_ready):
+    if job.completed_at is not None and peer_ready:
+        ready = set(
+            db.scalars(
+                select(IndexingJob.case_id).where(
+                    IndexingJob.case_id.in_(job.pending_case_ids),
+                    IndexingJob.completed_at.is_not(None),
+                )
+            )
+        )
+        if ready:
+            job.pending_case_ids = [
+                case_id for case_id in job.pending_case_ids if case_id not in ready
+            ]
+            job.attempts = 0
+    if job.policy_hash != policy_hash:
         job.attempts = 0
     job.policy_hash = policy_hash
     if job.attempts >= MAX_ATTEMPTS:
@@ -295,7 +318,6 @@ def claim(db, policy_hash, now):
         job.completed_at = now
         job.lease = None
         job.outcome = "partial" if (job.coverage or {}).get("evaluated") else "failed"
-        job.pending_case_ids = []
         job.coverage = {**(job.coverage or {}), "attempts_exhausted": True}
         audit(
             db,
@@ -325,7 +347,16 @@ def claim(db, policy_hash, now):
     )
 
 
-def compare_cases(cases, origin, catalog, qdrant, policy, expected_space=None, continuation=None):
+def compare_cases(
+    cases,
+    origin,
+    catalog,
+    qdrant,
+    policy,
+    expected_space=None,
+    continuation=None,
+    record_pending=None,
+):
     resolved = {
         key: catalog.resolve(case.values.get("active_substance")) for key, case in cases.items()
     }
@@ -375,6 +406,8 @@ def compare_cases(cases, origin, catalog, qdrant, policy, expected_space=None, c
         elif not source_reason:
             targets[key] = peer.profile["revision"]
 
+    if pending and record_pending is not None:
+        record_pending(pending)
     # The cursor covers only a contiguous, verified prefix of this exact population.
     # Stream individual case digests to avoid another archive-sized JSON allocation.
     snapshot_hash = hashlib.sha256(
@@ -502,12 +535,28 @@ def process_comparison(
     if not work:
         return work is not None
     case_id, run_id, lease, revision, continuation, claimed_profile = work
+    snapshot_started_at = datetime.now(UTC)
     with session() as db:
         cases, catalog = snapshot(db, case_id)
     origin = cases[case_id]
+
+    def record_pending(pending):
+        # Record dependencies before remote I/O so a hard interruption retains them.
+        with session() as db:
+            db.execute(
+                update(CaseDedupJob)
+                .where(
+                    CaseDedupJob.case_id == case_id,
+                    CaseDedupJob.lease == lease,
+                    CaseDedupJob.available_at > func.clock_timestamp(),
+                )
+                .values(pending_case_ids=pending)
+            )
+            db.commit()
+
     if origin.status in ELIGIBLE:
         matches, coverage, pending, progress = compare_cases(
-            cases, origin, catalog, qdrant, policy, expected_space, continuation
+            cases, origin, catalog, qdrant, policy, expected_space, continuation, record_pending
         )
     else:
         matches, pending, progress = {}, [], False
@@ -559,7 +608,14 @@ def process_comparison(
                 origin,
                 cases[key],
                 run_id,
-                {**matches[key], "policy_hash": policy_hash},
+                {
+                    **matches[key],
+                    "policy_hash": policy_hash,
+                    "snapshot_started_at": snapshot_started_at.isoformat(),
+                    "case_statuses": {
+                        str(item.case_id): item.status for item in (origin, cases[key])
+                    },
+                },
                 policy_hash,
                 catalog.version,
             )

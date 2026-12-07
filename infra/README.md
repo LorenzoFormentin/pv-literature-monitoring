@@ -333,3 +333,14 @@ collection recreation and bulk historic comparison are separate activities.
 Use the isolated PostgreSQL and Qdrant procedure above for the full backend suite. Keep
 the DEV secrets and model configuration out of the test process and use FakeEmbeddings
 and simulated LLM providers.
+
+### Case comparison recovery
+
+A completed indexing job whose point returns a different revision needs targeted repair.
+Use the case command without `--comparison-only` to rebuild the point from the committed
+case fields. Comparison retries are bounded and do not rewrite Qdrant. Later peer indexing
+can reopen a comparison that recorded the peer as pending, even after an interrupted attempt.
+
+Text-based case summaries keep the case-document-v1 profile. Valid structured substance
+lists use case-document-v2 in the same embedding space. Reindex a case with a legacy v1
+profile that omitted a valid list. Empty or malformed lists provide no substance segment.

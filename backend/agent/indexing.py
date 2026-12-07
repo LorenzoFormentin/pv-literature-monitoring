@@ -1,5 +1,6 @@
 """Index committed records without resuming their LangGraph thread."""
 
+import json
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import UTC, datetime, timedelta
@@ -44,7 +45,7 @@ def article_document(article: Article) -> tuple[str, dict[str, JsonValue]]:
     }
 
 
-def case_document(db: Session, case: Case) -> tuple[str, dict[str, JsonValue]]:
+def case_document(db: Session, case: Case) -> tuple[str, dict[str, JsonValue], str]:
     fields = db.execute(
         select(CaseSchema.field_key, CaseField.operator_value, CaseField.ai_value)
         .join(CaseField, CaseField.field_id == CaseSchema.id)
@@ -53,7 +54,18 @@ def case_document(db: Session, case: Case) -> tuple[str, dict[str, JsonValue]]:
         )
     )
     values = {key: edited if edited is not None else extracted for key, edited, extracted in fields}
-    return case_document_values(case.id, case.article_id, case.status, values)
+    summary, payload = case_document_values(case.id, case.article_id, case.status, values)
+    return summary, payload, case_preprocessing(values.get("active_substance"))
+
+
+def case_preprocessing(active_substance: object) -> str:
+    if (
+        isinstance(active_substance, list)
+        and active_substance
+        and all(isinstance(item, str) and item.strip() for item in active_substance)
+    ):
+        return "case-document-v2"
+    return "case-document-v1"
 
 
 def case_document_values(
@@ -64,6 +76,9 @@ def case_document_values(
         value = fields.get(key)
         if isinstance(value, str) and value.strip():
             values[key] = " ".join(value.split())
+        elif key == "active_substance" and case_preprocessing(value) == "case-document-v2":
+            items = sorted({" ".join(item.split()) for item in value})
+            values[key] = json.dumps(items, ensure_ascii=False)
     summary = "\n".join(f"{label}: {values[key]}" for key, label in CASE_FIELDS if key in values)
     return summary, {
         "case_id": case_id,
@@ -115,7 +130,7 @@ def process_next(
             case = db.get_one(Case, job.case_id)
             article_id, record_id = case.article_id, case.id
             collection = "cases"
-            description, payload = case_document(db, case)
+            description, payload, preprocessing = case_document(db, case)
         else:
             article = db.get_one(Article, job.article_id)
             article_id = record_id = article.id
@@ -148,7 +163,7 @@ def process_next(
                 "space": case_vector_space or vector_space,
                 "model": model,
                 "dimensions": qdrant.dimensions,
-                "preprocessing": "case-document-v1",
+                "preprocessing": preprocessing,
                 "revision": uuid4().hex,
                 "input_hash": sha256(description.encode()).hexdigest(),
             }
@@ -156,7 +171,7 @@ def process_next(
         if collection == "cases":
             with session() as db:
                 current = db.get_one(Case, record_id)
-                current_description, _ = case_document(db, current)
+                current_description, _, current_preprocessing = case_document(db, current)
                 owns_lease = (
                     db.scalar(
                         select(IndexingJob.id).where(
@@ -169,7 +184,7 @@ def process_next(
                 )
             if not owns_lease:
                 return True
-            if current_description != description:
+            if (current_description, current_preprocessing) != (description, preprocessing):
                 raise QdrantError("case_input_changed")
         qdrant.upsert(collection, record_id, result.vectors[0], payload)
     except LLMError as error:
@@ -191,8 +206,10 @@ def process_next(
                 if job.available_at <= now:
                     return True
                 if reason is None:
-                    current_description, _ = case_document(db, db.get_one(Case, case_id))
-                    if current_description != description:
+                    current_description, _, current_preprocessing = case_document(
+                        db, db.get_one(Case, case_id)
+                    )
+                    if (current_description, current_preprocessing) != (description, preprocessing):
                         reason = "case_input_changed"
             if reason is None:
                 job.completed_at = now

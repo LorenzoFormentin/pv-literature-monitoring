@@ -134,6 +134,43 @@
   referenced records. T23 and the data policy must define retention and erasure before
   operational use. The application engine hides SQL bind parameters in exception output.
 
+## Independent review follow-up (PR 23)
+
+- **Recovery.** Persist observed pending peer IDs before remote reads. A crashed or exhausted
+  comparison retains those dependencies. A confirmed peer completion can grant a fresh
+  attempt budget once, including when a reverse comparison is absent. Consume the observed
+  completion when claiming the work. An exhausted peer index alone grants no new budget.
+  This complements the reverse comparison normally enqueued by confirmed indexing.
+- **Late Qdrant write.** The lease and worker/client time limits do not fence writes already
+  accepted by Qdrant. A late write can replace a newer point after PostgreSQL commits its
+  revision. The comparison rejects the mismatched point. The index job stays completed in
+  PostgreSQL and ordinary comparison retries are bounded. Targeted case reindexing rebuilds
+  the current summary and opens comparison under a fresh revision. A repeated late write
+  can require another targeted repair. Automatic reindexing on mismatch is not enabled.
+  Addressing the write race at the index boundary would require a separately designed
+  storage contract, such as immutable point IDs per revision with garbage collection.
+- **Substance lists.** Extraction v1 emits text or null, but persisted fields and future
+  operator values can contain JSON lists. A nonempty list of nonblank strings is represented
+  deterministically as a sorted JSON array in the same substance slot, with the
+  case-document-v2 preprocessing tag. Text retains case-document-v1 byte for byte.
+  Comparisons between the two representations are supported within the same verified
+  embedding space, model and dimensions. No chemical combination is split. Empty or malformed
+  lists do not provide a substance segment and an explicit operator value masks AI input.
+  A legacy v1 profile over a valid list is stale and needs targeted reindexing. Ordinary v1
+  text points do not require reindexing.
+- **Snapshot provenance.** New evidence stores the snapshot start and observed case statuses.
+  The evidence and its references describe the inputs read for the comparison, including the
+  captured catalog fingerprint and both point revisions. A peer can change after the score is
+  read. Historical evidence remains valid for that snapshot. Its existence does not establish
+  that the same pair would match today. T23 must expose new evidence separately and treat
+  older evidence without snapshot metadata as historical with unknown snapshot status. T24
+  must commit edits and invalidate or reschedule the relevant work together. Changes to
+  effective summary or preprocessing require reindexing. Changes confined to structured
+  signals or their provenance can keep the vector and require a fresh comparison. A catalog
+  or eligibility change can change the population; requeue the affected work. No automatic
+  scan of historical pairs is triggered. Status and observation time are provenance, so a
+  status-only transition with the same score inputs does not duplicate evidence.
+
 ## Verification
 
 On Windows with isolated PostgreSQL 17 and Qdrant 1.20.3, 400 backend tests passed after critical review,
@@ -145,3 +182,9 @@ Unicode catalog collisions and mandatory display of material explanation finding
 FakeEmbeddings and simulated LLM providers. Ruff lint, format check, Git whitespace checks and
 Compose validation with the example configuration passed. Standalone `alembic check` exited with code 1 and reported only the existing library-owned LangGraph checkpoint objects outside application ORM metadata. The application schema comparison passed.
 The full DEV stack and real deployment were outside this verification.
+
+Follow-up verification passed 408 backend tests, zero failed and zero skipped, on the same
+isolated service versions with synthetic data. The added coverage exercises a crash before
+remote completion, a later-batch failure and cursor recovery, late Qdrant overwrite with
+targeted reindexing, mixed v1/v2 case vectors, historical evidence during concurrent changes
+and the verified-vector requirement at zero semantic weight.
