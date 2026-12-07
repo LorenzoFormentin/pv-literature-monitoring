@@ -254,3 +254,42 @@ try {
 Use a dedicated Qdrant instance for `TEST_QDRANT_URL`. The test writes synthetic vectors with
 `FakeEmbeddings` to both collections, verifies payloads and similarity queries, and exercises
 replaying the same IDs. The Compose project and its volumes are separate from the DEV stack.
+
+## Article duplicate candidates (T21)
+
+Exact checks run after extraction even with indexing disabled. The semantic worker polls PostgreSQL and
+uses confirmed article points only when indexing is enabled and at least one threshold is active.
+The backend policy `backend/agent/article_dedup_v1.json` ships with all three thresholds inactive.
+Use FakeEmbeddings and an isolated Qdrant instance for synthetic runs. Approve a new version of the
+policy after calibration before operating with real data. Deploy the new policy and restart
+the workers together so all jobs use the same policy fingerprint.
+
+When every threshold is inactive, pending comparisons stay queued without consuming attempts.
+The worker uses existing verified vectors when the first threshold is enabled. If only some modes
+are enabled, a job can finish with partial coverage and mark modes as deferred. A policy fingerprint
+change makes those deferred jobs eligible again with a fresh retry budget. Jobs that already finished
+without deferred modes keep their previous results. Use the single-article comparison requeue below
+to reassess a selected record against a changed threshold. This recovery applies to queued and
+explicitly requeued records. It does not scan all historical pairs.
+
+Inspect `article_dedup_jobs` for the latest recorded outcome, attempts and next availability.
+Audit action `article.dedup_checked` shows the reason for a partial or deferred comparison. The comparison for the later indexed article can find its already indexed peer after
+the search closes.
+
+To retry one comparison without regenerating its existing vector:
+
+```sh
+docker compose --env-file infra/.env -f infra/docker-compose.yml exec worker python -m app.requeue_indexing articles 42 --comparison-only
+```
+
+Omit `--comparison-only` to requeue indexing and comparison together. Wait for any reserved index
+attempt to finish or for its lease to expire. Reindex when the point is missing, its provenance predates T21,
+or the model, dimensions or preprocessing changed. If a deployment alias is reused for a different model
+revision, bump `ARTICLE_EMBEDDING_SPACE_VERSION` in the worker configuration. Pause indexing and matching
+during a controlled migration. For incompatible dimensions, provision a separate Qdrant
+instance with an independent volume and set the worker's `QDRANT_URL` to its reachable URL.
+Keep the previous instance and its volume available during the cutover. Configure the approved
+vector dimensions and provider revision, requeue selected articles against the new endpoint,
+and verify the new profiles and point revisions. The worker's Qdrant endpoint is shared by
+article and case indexing. Plan the case index migration as part of an endpoint switch. There is no bulk historical
+operation in T21. The same Azure and data handling prerequisites listed above continue to apply.

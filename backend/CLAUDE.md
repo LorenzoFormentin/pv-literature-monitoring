@@ -37,6 +37,9 @@
 - Text extraction and case creation enqueue Qdrant jobs in the same transaction. The worker
   polls independently of the graph and only marks a job complete after the confirmed upsert
   (ADR 0019). Use the single-record command in `infra/README.md` to requeue a record.
+- Article deduplication (ADR 0020) follows text extraction. Exact checks run in the graph and semantic checks
+  run from durable PostgreSQL jobs. The shipped three-mode policy is inactive until thresholds are validated.
+  Candidate enrichment preserves the canonical pair, previous evidence and its provenance.
 - External services (LLM, embeddings, OCR, scraper) only through their interfaces; tests mock them, no network.
 - Models are used only through `agent/providers.py` (adapter in `agent/azure.py`). Outputs subclass `LLMOutput`;
   prompts are loaded by exact version (`agent/prompt_registry.py`): a released prompt gets a new `v<N>.md`, not an edit.

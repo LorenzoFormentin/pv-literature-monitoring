@@ -244,7 +244,7 @@ Redis resta la coda dei job.
 | 1      | discover          | Chiede allo scraper i sommari dei nuovi numeri delle fonti attive, entro la finestra temporale                                    | Elenco articoli candidati                                                     |
 | 2      | fetch             | Scarica PDF/HTML nello storage, calcola hash SHA-256, registra la data di scoperta (day zero)                                     | Articolo registrato in DB                                                     |
 | 3      | extract_text      | PDF → Docling; HTML → Markdown dello scraper                                                                                      | Testo con riferimenti di posizione                                            |
-| 4      | article_dedup     | Confronto su DOI, hash del file, titolo normalizzato                                                                              | Eventuale possibile duplicato di articolo                                     |
+| 4      | article_dedup     | Confronto su DOI, hash del file, titolo normalizzato e similarità degli embeddings                                                 | Eventuale possibile duplicato di articolo                                     |
 | 5      | keyword_prefilter | Ricerca di principi attivi, nomi commerciali, sinonimi                                                                            | Scarto degli articoli non pertinenti (tracciato)                              |
 | 6      | llm_screening     | L'LLM valuta se l'articolo descrive uno o più possibili eventi avversi per i prodotti monitorati e applica i criteri di esclusione configurati, con motivazione | Esito screening + motivazione                                                 |
 | 7      | case_extraction   | Estrazione dei campi della scheda (schema configurabile), della serietà proposta e del riferimento al passaggio dell'articolo per ogni campo | Uno o più casi precompilati, con priorità calcolata                           |
@@ -391,6 +391,16 @@ Corrispondenza su DOI, hash SHA-256 del file o titolo normalizzato
 embeddings di titolo e abstract per le versioni leggermente diverse
 dello stesso articolo. Ogni corrispondenza diventa un possibile
 duplicato da confermare.
+
+L'implementazione T21 confronta anche articoli della stessa ricerca e
+fonti differenti. Registra una coppia canonica con evidenze
+deterministiche e completa il confronto semantico in modo differito
+quando i vettori sono disponibili. Le soglie dei tre modi di
+composizione del testo sono configurate e versionate nel backend. La
+taratura operativa resta aperta. Le evidenze forniscono la spiegazione
+della corrispondenza articolo. L'interpretazione del requisito generale
+del §2, che riserva la spiegazione LLM ai casi del §8.2, è da confermare
+con il team funzionale se manca l'approvazione formale. Vedere ADR 0020.
 
 ## 8.2 Livello caso
 

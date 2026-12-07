@@ -1,5 +1,8 @@
-"""The small Qdrant REST surface used by T20."""
+"""Qdrant vector indexing and exact article comparison."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from copy import copy
 from math import isfinite
 from typing import Literal
 
@@ -20,6 +23,7 @@ class QdrantClient:
         self.url = url
         self.dimensions = dimensions
         self.transport = transport
+        self._article_http: httpx.Client | None = None
 
     def upsert(
         self,
@@ -51,7 +55,117 @@ class QdrantClient:
             raise QdrantError(f"qdrant_http_{error.response.status_code}") from None
         except (httpx.RequestError, httpx.InvalidURL):
             raise QdrantError("qdrant_unavailable") from None
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise QdrantError("qdrant_invalid_response") from None
+
+    @contextmanager
+    def article_reader(self) -> Iterator["QdrantClient"]:
+        with httpx.Client(
+            base_url=self.url, timeout=5, transport=self.transport, trust_env=False
+        ) as client:
+            reader = copy(self)
+            reader._article_http = client
+            yield reader
+
+    def article_vector(self, point_id: int, revision: str) -> list[float]:
+        collection = self._read_articles("get", "", None)
+        try:
+            vectors = collection["config"]["params"]["vectors"]
+        except (KeyError, TypeError):
+            raise QdrantError("qdrant_invalid_response") from None
+        if not isinstance(vectors, dict) or (
+            vectors.get("size") != self.dimensions or vectors.get("distance") != "Cosine"
+        ):
+            raise QdrantError("vector_profile_incompatible")
+        point = self._read_articles("get", f"/points/{point_id}?with_vector=true", None)
+        if point is None:
+            raise QdrantError("point_missing")
+        if (
+            not isinstance(point, dict)
+            or type(point.get("id")) is not int
+            or point["id"] != point_id
+        ):
+            raise QdrantError("qdrant_invalid_response")
+        payload = point.get("payload")
+        if not isinstance(payload, dict) or payload.get("vector_revision") != revision:
+            raise QdrantError("point_revision_mismatch")
+        vector = point.get("vector")
+        if (
+            not isinstance(vector, list)
+            or len(vector) != self.dimensions
+            or not all(
+                type(value) in (float, int) and -1.000001 <= value <= 1.000001 for value in vector
+            )
+            or not any(vector)
+        ):
+            raise QdrantError("qdrant_invalid_response")
+        return vector
+
+    def article_scores(
+        self, point_id: int, vector: list[float], targets: dict[int, str]
+    ) -> tuple[dict[int, float], set[str]]:
+        result = self._read_articles(
+            "post",
+            "/points/query",
+            {
+                "query": vector,
+                "filter": {
+                    "must": [{"has_id": list(targets)}],
+                    "must_not": [{"has_id": [point_id]}],
+                },
+                "params": {"exact": True, "quantization": {"ignore": True}},
+                "limit": len(targets),
+                "with_payload": ["vector_revision"],
+            },
+        )
+        if not isinstance(result, dict) or not isinstance(result.get("points"), list):
+            raise QdrantError("qdrant_invalid_response")
+        scores: dict[int, float] = {}
+        anomalies: set[str] = set()
+        seen: set[int] = set()
+        for hit in result["points"]:
+            if not isinstance(hit, dict):
+                anomalies.add("qdrant_invalid_response")
+                continue
+            key, score, payload = hit.get("id"), hit.get("score"), hit.get("payload")
+            if type(key) is not int or key == point_id or key not in targets:
+                anomalies.add("qdrant_unexpected_point")
+                continue
+            if key in seen:
+                anomalies.add("qdrant_unexpected_point")
+                scores.pop(key, None)
+                continue
+            seen.add(key)
+            if not isinstance(payload, dict) or payload.get("vector_revision") != targets[key]:
+                anomalies.add("point_revision_mismatch")
+            elif type(score) not in (int, float) or not -1.000001 <= score <= 1.000001:
+                anomalies.add("qdrant_invalid_response")
+            else:
+                scores[key] = max(-1.0, min(1.0, score))
+        if targets.keys() - seen:
+            anomalies.add("point_missing")
+        return scores, anomalies
+
+    def _read_articles(self, method: str, suffix: str, body: dict | None) -> object:
+        if self._article_http is None:
+            with self.article_reader() as reader:
+                return reader._read_articles(method, suffix, body)
+        try:
+            response = self._article_http.request(
+                method, f"/collections/articles{suffix}", json=body
+            )
+            if response.status_code == 404:
+                raise QdrantError("point_missing")
+            response.raise_for_status()
+            result = response.json()
+            if result["status"] != "ok":
+                raise QdrantError("qdrant_invalid_response")
+            return result["result"]
+        except httpx.HTTPStatusError as error:
+            raise QdrantError(f"qdrant_http_{error.response.status_code}") from None
+        except (httpx.RequestError, httpx.InvalidURL):
+            raise QdrantError("qdrant_unavailable") from None
+        except (KeyError, TypeError, ValueError, OverflowError):
             raise QdrantError("qdrant_invalid_response") from None
 
     def _ensure_collection(self, client: httpx.Client, path: str) -> None:

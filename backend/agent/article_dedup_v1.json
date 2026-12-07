@@ -1,0 +1,8 @@
+{
+  "version": "article-dedup-v1",
+  "thresholds": {
+    "title_abstract_both": null,
+    "mixed": null,
+    "title_both": null
+  }
+}

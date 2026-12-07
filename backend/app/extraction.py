@@ -25,14 +25,15 @@ def _read_original(article: Article, root: Path) -> tuple[Path, str]:
     if not path.is_relative_to((root / "raw").resolve()) or not path.is_file():
         raise OcrError("The stored original is missing")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    if article.sha256 and article.sha256 != digest:
+    if article.sha256 and article.sha256.lower() != digest:
         raise OcrError("The stored original does not match its recorded hash")
     return path, digest
 
 
-def _extract(article: Article, root: Path, ocr: OcrClient) -> tuple[ExtractedText, str]:
+def _extract(article: Article, root: Path, ocr: OcrClient) -> tuple[ExtractedText, str, str]:
     """(text, SHA-256 of the file the text was read from)."""
-    path, digest = _read_original(article, root)
+    path, original_digest = _read_original(article, root)
+    digest = original_digest
     if path.suffix == ".pdf":
         text = ocr.extract(path)
     elif path.suffix == ".html":
@@ -46,7 +47,7 @@ def _extract(article: Article, root: Path, ocr: OcrClient) -> tuple[ExtractedTex
         raise OcrError(f"Unsupported original: {path.suffix}")
     if not text.blocks:
         raise OcrError("No text found in the original")
-    return text, digest
+    return text, digest, original_digest
 
 
 def extract_article(
@@ -65,8 +66,13 @@ def extract_article(
     actor = "agent" if search_run_id else "system"
     started = time.monotonic()
 
-    def record(action: str, status: str, **fields: object) -> None:
-        db.get_one(Article, article_id).status = status
+    def record(
+        action: str, status: str, original_digest: str | None = None, **fields: object
+    ) -> None:
+        stored = db.get_one(Article, article_id)
+        stored.status = status
+        if original_digest is not None:
+            stored.sha256 = original_digest
         record_event(
             db,
             Event(
@@ -85,7 +91,7 @@ def extract_article(
         return int((time.monotonic() - started) * 1000)
 
     try:
-        text, input_hash = _extract(article, root, ocr)
+        text, input_hash, original_digest = _extract(article, root, ocr)
         data = ExtractedArticle(article_id=article_id, **text.model_dump()).model_dump_json()
         relative = Path("extracted", f"{article_id}.json")
         target = root / relative
@@ -107,6 +113,7 @@ def extract_article(
     record(
         "article.text_extracted",
         "text_extracted",
+        original_digest=original_digest,
         new_value={
             "path": relative.as_posix(),
             "engine": text.engine,

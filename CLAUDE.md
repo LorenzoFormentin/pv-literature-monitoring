@@ -12,7 +12,7 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-07:** T01-T11 and T13-T19 done. T20 is implemented locally. T13, T15 and T16
+**State on 2026-12-07:** T01-T11 and T13-T19 done. T20 was merged in PR #21. T21 is implemented on its feature branch. T13, T15 and T16
 are **not verified against Azure**. T14 is **not verified on a real source**. T08b done, with the pilot
 source inactive until its terms of use are confirmed.
 Works today: stack, database with append-only audit, demo sign-in, scheduled/manual search running the agent graph
@@ -24,8 +24,7 @@ Dashboard. The other pages show **sample data**, and approval, rejection and dup
 disabled or show a notice for a real case. Screening and
 case extraction exist but are **off** (`SCREENING_ENABLED` and `EXTRACTION_ENABLED` false): until a person confirms the
 data processing agreement and an EU region, no article text goes to a model, and articles wait as `selected` or
-`screened_in`. The screening criteria, the case fields (16 placeholders) and the priority rules are placeholders. No
-deduplication yet.
+`screened_in`. The screening criteria, the case fields (16 placeholders) and the priority rules are placeholders. T21 adds article duplicate candidates in PostgreSQL (ADR 0020).
 **Next:** first real search by 31 December 2026 (terms of use confirmed in writing, products given); `check_azure` with the
 Azure details in `infra/.env`. T20 indexing is implemented and disabled by default (ADR 0019). **Deferred:** T12 (more pilot sources).
 
@@ -124,7 +123,8 @@ per article. Any library not in the plan or here: propose it and wait for approv
 - **AI traceability**: every LLM output is Pydantic-validated JSON and stores model, prompt version and the
   article passage (page + position) it comes from. Prompts are versioned files in `backend/agent/prompts/`.
 - **Deduplication**: weights + threshold fixed in a code config file (not editable from UI). Every match becomes
-  a "possible duplicate" with an LLM explanation. Compare against all cases (incoming and approved).
+  a "possible duplicate". T21 explains article matches from recorded evidence. T22 explains case matches with an LLM
+  and compares against incoming and approved cases.
 - **Undefined criteria**: screening exclusion criteria and priority rules are not defined. Do NOT default to ICSR
   minimum criteria; use `TODO(info-mancante): ...` placeholders. Case form fields are configurable (`case_schema`).
 - **Auth (demo)**: single passphrase from `.env` + role choice (`user` / `superadmin`); JWT in httpOnly cookie.

@@ -21,6 +21,7 @@ class Deps:
     llm: LLMProvider
     screening_enabled: bool = False
     extraction_enabled: bool = False
+    indexing_enabled: bool = False
 
     @property
     def extraction_active(self) -> bool:
