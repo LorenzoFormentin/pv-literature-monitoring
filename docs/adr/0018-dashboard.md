@@ -50,5 +50,7 @@ arrives with T24.
 - Throwaway container stack (removed): an empty database (no notice for a user; the two setup notices for a super
   admin) and one with test data (numbers, last search, "switched off" notice, queue by priority).
 
-**Not verified:** **the screens in a browser** (no browser was available: layout of the notices and cards, the queue
-toolbar and paging, retry, the text on narrow windows); macOS; arm64 images.
+On 2026-12-07 the operator confirmed demo sign-in and opening the Dashboard in a browser.
+
+**Still open:** layout of the notices and cards, the queue toolbar and paging, retry, the text on
+narrow windows, macOS, and arm64 images.
