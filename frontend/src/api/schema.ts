@@ -932,6 +932,7 @@ export interface components {
       related_candidate_ids: number[];
       /** Related Other Level Ids */
       related_other_level_ids: number[];
+      responsibility: components["schemas"]["ReviewResponsibility"] | null;
       /** Review Version */
       review_version: string;
       right: components["schemas"]["Endpoint"];
@@ -1028,6 +1029,28 @@ export interface components {
        * @default []
        */
       synonyms: string[];
+    };
+    /** ReviewResponsibility */
+    ReviewResponsibility: {
+      /** Blocked Case Ids */
+      blocked_case_ids: number[];
+      /** Left Creation Run Id */
+      left_creation_run_id: number | null;
+      /**
+       * Reason
+       * @enum {string}
+       */
+      reason:
+        | "not_pending"
+        | "both_approved"
+        | "approved_reference"
+        | "same_creation_run"
+        | "historical_reference"
+        | "ambiguous_creation_provenance";
+      /** Right Creation Run Id */
+      right_creation_run_id: number | null;
+      /** Rule Version */
+      rule_version: string;
     };
     /** RunInfo */
     RunInfo: {

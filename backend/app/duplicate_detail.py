@@ -13,7 +13,13 @@ from agent.case_similarity import load_policy as case_policy
 from app.case_detail import CaseInfo, FieldInfo, load_detail, safe_url
 from app.config import Settings
 from app.duplicate_queries import Level, article_detected_at, detected_late
-from app.duplicate_rules import EXCLUDED_STATES, REVIEW_CYCLE, exclusion_options
+from app.duplicate_rules import (
+    CLINICAL_RULE_VERSION,
+    EXCLUDED_STATES,
+    REVIEW_CYCLE,
+    exclusion_options,
+    pair_responsibility,
+)
 from app.models import (
     Article,
     ArticleDedupJob,
@@ -75,6 +81,21 @@ class WorkStatus(BaseModel):
     diagnostic: str | None = None
 
 
+class ReviewResponsibility(BaseModel):
+    blocked_case_ids: list[int]
+    reason: Literal[
+        "not_pending",
+        "both_approved",
+        "approved_reference",
+        "same_creation_run",
+        "historical_reference",
+        "ambiguous_creation_provenance",
+    ]
+    rule_version: str
+    left_creation_run_id: int | None
+    right_creation_run_id: int | None
+
+
 class PairDetail(BaseModel):
     level: Level
     id: int
@@ -90,6 +111,7 @@ class PairDetail(BaseModel):
     has_new_evidence: bool
     evidence: list[Evidence]
     comparison: list[WorkStatus]
+    responsibility: ReviewResponsibility | None
     can_dismiss: bool
     can_confirm: bool
     exclusion_options: list[int]
@@ -328,7 +350,23 @@ def view(db: Session, level: Level, pair: Candidate) -> PairDetail:
     current = db.scalar(decision_query(level, pair.id).limit(1))
     state: ReviewState = current.outcome if current else "pending"
     options = []
+    responsibility = None
     if isinstance(pair, CaseDuplicateCandidate):
+        assigned = pair_responsibility(db, pair.id)
+        responsibility = ReviewResponsibility(
+            blocked_case_ids=[
+                item_id
+                for item_id, blocked in (
+                    (assigned.low_id, assigned.low_blocked),
+                    (assigned.high_id, assigned.high_blocked),
+                )
+                if blocked
+            ],
+            reason=assigned.reason,
+            rule_version=CLINICAL_RULE_VERSION,
+            left_creation_run_id=assigned.low_creation_run_id,
+            right_creation_run_id=assigned.high_creation_run_id,
+        )
         cases = [db.get_one(Case, item) for item in endpoints(pair)]
         if state == "pending" and any(case.status in EXCLUDED_STATES for case in cases):
             state = "unavailable"
@@ -388,6 +426,7 @@ def view(db: Session, level: Level, pair: Candidate) -> PairDetail:
             [item.model_dump(mode="json") for item in evidence] if level == "article" else None,
             state,
             options,
+            *([responsibility.model_dump(mode="json")] if responsibility else []),
         ]
     )
     return PairDetail(
@@ -407,6 +446,7 @@ def view(db: Session, level: Level, pair: Candidate) -> PairDetail:
         related_candidate_ids=related,
         related_other_level_ids=related_other,
         comparison=comparison_status(db, pair, settings),
+        responsibility=responsibility,
         can_dismiss=state == "pending",
         can_confirm=state == "pending" and (level == "article" or bool(options)),
         exclusion_options=options,

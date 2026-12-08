@@ -22,9 +22,9 @@ Status: prototype decisions approved by the requester, subject to functional tea
    A retained reference under an existing confirmation is protected from a competing exclusion.
    Article confirmation records a decision on the pair of publications.
 4. **Clinical eligibility is derived.** The predicates in app/duplicate_rules.py are shared by all
-   case views, direct operative detail and the Dashboard. A pending case pair blocks its originating
-   open case. If the origin is approved, its open peer is blocked. Origin is comparison provenance
-   and grants no precedence in the exclusion choice. Dismissal resolves one pair and preserves the
+   case views, direct operative detail and the Dashboard. The hybrid responsibility rule below
+   assigns pending reviews independently of comparison origin. Origin grants no precedence in
+   the exclusion choice. Dismissal resolves one pair and preserves the
    actual state, including in_progress or approved. Once all pertinent blocking candidates have
    been resolved, the eligible case returns to the operative views. Excluded duplicates stay out.
 5. **Residual pairs.** A pending pair with a clinically excluded endpoint is technically
@@ -161,13 +161,14 @@ Status: prototype decisions approved by the requester, subject to functional tea
   A historical pair without an applicable review rejects a new decision. Activity log-only
   navigation and its final access policy remain a T26 decision.
 
-### Follow-up on PR 24
+### Earlier follow-up on PR 24
 
 - The first comparison that inserts a canonical pair sets its origin. Reverse matches can add
-  evidence without changing the origin. With A–B dismissed and A–C pending from C, C remains
-  blocked and A becomes visible if it has no other impediment. The behavior also applies to
-  an open draft and to same-run and cross-run pairs. Reversing the first write can reverse the
-  blocked case. An approved origin is an exception that shifts the check to its open peer.
+  evidence without changing the origin. Under V1, with A–B dismissed and A–C pending from C,
+  C remained blocked and A became visible if it had no other impediment. The behavior also
+  applied to an open draft and to same-run and cross-run pairs. Reversing the first write
+  could reverse the blocked case. An approved origin was an exception that shifted the check
+  to its open peer.
   Detection provenance is not a reliable clinical ownership signal. Before replacing the
   provisional rule, choose between an explicit review-subject assignment at intake or an
   operator-assigned subject. Blocking both open endpoints avoids replay-order dependence but
@@ -193,6 +194,52 @@ Status: prototype decisions approved by the requester, subject to functional tea
   53 frontend tests, and an isolated Edge check of the T22 compatibility message and
   explanation manifest. Real checkpointer regressions cover refusal of an incompatible
   checkpoint and recovery of a consumed, unfinalized pause after attempts are exhausted.
+
+### Hybrid clinical review responsibility (prototype)
+
+The requester approved this rule for the prototype. Functional team ratification is pending.
+V1 used the first T22 writer's origin, so the order of comparisons could change case visibility.
+V2 retains origin as evidence provenance.
+
+- Use the run recorded by exactly one agent `case.created` audit event for each case. Extraction
+  emits this event in the case creation transaction. A rerun of an existing article, comparison,
+  vector refresh, or reverse positive result cannot replace that provenance. Article discovery
+  can predate case extraction and does not establish when the case entered review.
+- For two open cases, a run is historical relative to the other when it is different and
+  finished at or before the other's start, with no contradictory ordering. Block the case from
+  the later creation run. An open historical peer can still be blocked by other pending pairs.
+  Two cases from the same creation run both wait. Missing, competing or overlapping provenance
+  also makes both open cases wait. Neither IDs, detection times nor T22 job order break ties.
+- An open case paired with an approved case waits alone. Two approved cases remain approved
+  and visible as a conflict in Duplicates. Existing excluded-endpoint and retained-reference
+  protections remain in force. Operational responsibility does not select the excluded record.
+- Derive the assignment from existing immutable creation events, run intervals and the current
+  clinical state. No migration or backfill is required. The same SQL predicates drive direct
+  detail, lists, aggregates and Dashboard counts. The typed detail returns zero, one or two
+  blocked case IDs with a reason, rule version and creation-run references. Decisions snapshot
+  that assignment with the existing atomic transition and audit. Subsequent clinical status
+  changes can change the live projection and must retain their own clinical audit.
+- Evidence writers retain their existing case locks and cannot reassign responsibility by
+  enriching a candidate. Exclusion rechecks both endpoints of residual pairs for visibility.
+  The concurrent clearance-event limitation remains open for T25. T26 should use the versioned
+  decision data and committed projection. T24 must verify clinical status and blockers in its
+  approval transaction. It still needs a decision on sufficient comparison coverage.
+- Late candidates use the same rule and preserve drafts, approvals and completed threads.
+  LangGraph's fixed cohort continues to use pending pairs and technical obligation resolution.
+  The operational assignment does not expand or replace the cohort.
+
+Blocking both open cases, blocking only the newer case, or redefining historical provenance
+would change the SQL rule and its tests locally. Operator assignment would need an additive
+persisted assignment and an audited API action. Different treatment of late candidates is
+a local projection change if it uses existing data. A waiting window that changes admission
+would require an explicit scheduling state and corresponding recovery design.
+
+Verification covered both first-writer directions and reverse evidence enrichment, causally
+separate creation and comparison runs, multi-pair dismissal, dual responsibility, residual
+clearance independent of origin, and concurrent T22 indexing and detection. The complete
+isolated suite passed 438 backend and 53 frontend tests. Edge with the real API verified the
+pending queue, historical versus new responsibility, same-run comparison, dismissal, direct
+clinical access and the difference between pair and case counts.
 
 ### Change map
 

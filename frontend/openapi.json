@@ -1486,6 +1486,16 @@
             "title": "Related Other Level Ids",
             "type": "array"
           },
+          "responsibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewResponsibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "review_version": {
             "title": "Review Version",
             "type": "string"
@@ -1525,6 +1535,7 @@
           "has_new_evidence",
           "evidence",
           "comparison",
+          "responsibility",
           "can_dismiss",
           "can_confirm",
           "exclusion_options",
@@ -1795,6 +1806,64 @@
         },
         "required": ["active_ingredient"],
         "title": "ProductInput",
+        "type": "object"
+      },
+      "ReviewResponsibility": {
+        "properties": {
+          "blocked_case_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Blocked Case Ids",
+            "type": "array"
+          },
+          "left_creation_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Creation Run Id"
+          },
+          "reason": {
+            "enum": [
+              "not_pending",
+              "both_approved",
+              "approved_reference",
+              "same_creation_run",
+              "historical_reference",
+              "ambiguous_creation_provenance"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "right_creation_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right Creation Run Id"
+          },
+          "rule_version": {
+            "title": "Rule Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "blocked_case_ids",
+          "reason",
+          "rule_version",
+          "left_creation_run_id",
+          "right_creation_run_id"
+        ],
+        "title": "ReviewResponsibility",
         "type": "object"
       },
       "RunInfo": {

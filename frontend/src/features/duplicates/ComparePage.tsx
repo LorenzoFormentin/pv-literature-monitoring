@@ -15,6 +15,16 @@ import { DecisionPanel } from "./DecisionPanel";
 import { EvidencePanel } from "./EvidencePanel";
 
 const back = { to: "/duplicates", label: "Duplicates" };
+const responsibilityReason = {
+  approved_reference: "The other case is approved.",
+  historical_reference:
+    "The other case was created in an earlier, completed search.",
+  same_creation_run: "Both cases were created in the same search.",
+  ambiguous_creation_provenance:
+    "Creation provenance is ambiguous, so both open cases await review.",
+  both_approved: "Both cases are approved and their approvals are protected.",
+  not_pending: "",
+};
 type Comparison = { field: string; left: string | null; right: string | null };
 
 function compare(detail: DuplicateDetail): Comparison[] {
@@ -87,6 +97,13 @@ function ComparisonView({
         badges={<Badge dot={false}>{data.state.replaceAll("_", " ")}</Badge>}
       />
       <ErrorText>{error}</ErrorText>
+      {data.responsibility && data.state === "pending" && (
+        <p>
+          {data.responsibility.blocked_case_ids.length > 0 &&
+            `${data.responsibility.blocked_case_ids.map(caseNumber).join(" and ")} await duplicate review. `}
+          {responsibilityReason[data.responsibility.reason]}
+        </p>
+      )}
       {(data.late || data.has_new_evidence) && (
         <p>
           {data.late && "Detected after the cutoff. "}

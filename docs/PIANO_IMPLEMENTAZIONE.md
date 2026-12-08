@@ -441,6 +441,13 @@ protetto. Lo scarto chiude la coppia e libera il caso clinicamente
 eleggibile quando sono risolti gli altri impedimenti pertinenti.
 La conferma articolo riguarda la coppia di pubblicazioni.
 
+La responsabilità operativa provvisoria si basa sul run di creazione
+del caso attestato dall'audit. Tra due casi aperti di ricerche
+sequenziali attende quello del run di creazione più recente. Due
+casi aperti della stessa ricerca o con provenienza ambigua attendono
+entrambi. In una coppia con un caso approvato attende solo il caso
+aperto. L'origine del confronto identifica la provenienza T22.
+
 La pausa del singolo thread comprende i candidati pertinenti già
 registrati al cutoff. I candidati tardivi entrano nella coda operativa
 anche dopo la chiusura del run. Le decisioni storiche e le nuove evidenze

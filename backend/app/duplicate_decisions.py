@@ -190,16 +190,18 @@ def decide(
 
     affected = set(pair_ids) if level == "case" else set()
     if excluded_id is not None:
-        affected.update(
-            db.scalars(
-                select(CaseDuplicateCandidate.origin_case_id).where(incident_case(excluded_id))
+        for endpoints_affected in db.execute(
+            select(CaseDuplicateCandidate.case_low_id, CaseDuplicateCandidate.case_high_id).where(
+                incident_case(excluded_id)
             )
-        )
+        ):
+            affected.update(endpoints_affected)
 
     def blocked() -> set[int]:
         return set(db.scalars(select(Case.id).where(Case.id.in_(affected), clinical_blocked())))
 
     before = blocked()
+    rule_version = detail.responsibility.rule_version if detail.responsibility else RULE_VERSION
     decision = DuplicateDecision(
         article_candidate_id=candidate_id if level == "article" else None,
         case_candidate_id=candidate_id if level == "case" else None,
@@ -211,8 +213,11 @@ def decide(
         idempotency_key=key,
         request_hash=request_hash,
         review_version=body.review_version,
-        rule_version=RULE_VERSION,
+        rule_version=rule_version,
         manifest={
+            "responsibility": detail.responsibility.model_dump(mode="json")
+            if detail.responsibility
+            else None,
             "article_evidence": {
                 item.id: item.model_dump(mode="json") for item in evidence.values()
             }
@@ -235,7 +240,7 @@ def decide(
     context = {
         "decision_id": decision.id,
         "outcome": decision.outcome,
-        "rule_version": RULE_VERSION,
+        "rule_version": rule_version,
         "review_version": body.review_version,
         "cycle": REVIEW_CYCLE,
     }

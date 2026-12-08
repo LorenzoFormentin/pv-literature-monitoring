@@ -354,6 +354,11 @@ obligations. One Celery worker at concurrency 1 remains the supported setting. T
 session registration rejects simultaneous starts of the same article even if a second worker
 is accidentally started. Keep the existing FIFO search completion topology.
 
+Clinical visibility is independent of pause membership. Inspect the pair detail's versioned
+responsibility and the original `case.created` audit events to diagnose blocked cases. With
+missing or ambiguous creation runs, both open endpoints remain blocked for the pending pair.
+Do not edit comparison origin or run provenance to move a case between queues.
+
 For stuck work, inspect duplicate_pauses, duplicate_obligations, duplicate.pause_updated audit
 events and the latest checkpoint of the same article thread. A pause with unresolved obligations
 awaits review. For exhausted retries, diagnose the condition first. With the worker stopped and

@@ -559,6 +559,8 @@ def test_concurrent_indexing_and_detection(engines, qdrant, policy, monkeypatch)
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
+    from app.duplicate_rules import clinical_blocked, pair_responsibility
+
     database = f"t22_test_{uuid4().hex}"
     owner = engines[0]
     with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as admin:
@@ -605,6 +607,14 @@ def test_concurrent_indexing_and_detection(engines, qdrant, policy, monkeypatch)
                         future.result(timeout=30)
             with sessions() as db:
                 assert db.scalar(select(func.count()).select_from(CaseDuplicateCandidate)) == 1
+                candidate = db.scalars(select(CaseDuplicateCandidate)).one()
+                assignment = pair_responsibility(db, candidate.id)
+                assert assignment.reason == "ambiguous_creation_provenance"
+                assert assignment.low_blocked and assignment.high_blocked
+                assert set(db.scalars(select(Case.id).where(clinical_blocked()))) == {
+                    candidate.case_low_id,
+                    candidate.case_high_id,
+                }
                 assert db.scalar(select(func.count()).select_from(CaseDuplicateEvidence)) == 1
                 assert db.scalar(select(func.count()).select_from(CaseDuplicateExplanation)) == 1
                 assert (

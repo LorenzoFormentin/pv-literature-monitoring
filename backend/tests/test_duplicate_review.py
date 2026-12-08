@@ -1,7 +1,7 @@
 """T23 contracts on PostgreSQL, through the regular authenticated API."""
 
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from agent.duplicate_pause import resolve_obligations
 from app import auth, case_routes, dashboard_routes, duplicate_decisions, duplicate_routes
+from app.audit import Event, record_event
 from app.main import app
 from app.models import (
     Article,
@@ -120,7 +121,7 @@ def test_confirm_preserves_approved_case_and_history(review):
     db, client = review
     incoming, older, other = cases(db, "in_progress", "approved", "to_be_reviewed")
     candidate = pair(db, incoming, older)
-    residual = pair(db, other, incoming)
+    residual = pair(db, incoming, other)
     run = SearchRun(trigger="manual", finished_at=datetime.now(UTC), outcome="succeeded")
     db.add(run)
     db.flush()
@@ -170,6 +171,13 @@ def test_confirm_preserves_approved_case_and_history(review):
     )
     assert event.new_value["decision_id"] == result["id"]
     assert event.reason is None
+    cleared = db.scalar(
+        select(AuditEvent).where(
+            AuditEvent.action == "case.duplicate_review_cleared",
+            AuditEvent.case_id == other.id,
+        )
+    )
+    assert cleared.new_value["decision_id"] == result["id"]
     assert pause.available_at is not None
     assert resolve_obligations(db, pause)
     assert obligation.resolution == "endpoint_excluded"
@@ -183,7 +191,15 @@ def test_dismissal_waits_for_last_relevant_pair(review):
     origin, first, second = cases(db, "in_progress", "to_be_reviewed", "approved")
     one, two = pair(db, origin, first), pair(db, origin, second)
     db.commit()
+    responsibility = client.get(path(one)).json()["responsibility"]
+    assert responsibility["reason"] == "ambiguous_creation_provenance"
+    assert responsibility["blocked_case_ids"] == [origin.id, first.id]
+    assert client.get(f"/cases/{first.id}").status_code == 404
+    before = client.get("/dashboard").json()
     assert decision(client, path(one)).status_code == 200
+    after = client.get("/dashboard").json()
+    assert before["duplicates"]["case"] - after["duplicates"]["case"] == 1
+    assert before["cases_awaiting_duplicate_review"] - after["cases_awaiting_duplicate_review"] == 1
     assert client.get(f"/cases/{origin.id}").status_code == 404
     assert client.get(f"/cases/{first.id}").status_code == 200
     assert decision(client, path(two)).status_code == 200
@@ -198,6 +214,9 @@ def test_changes_stale_review_and_late_evidence_preserves_decision(review):
     candidate = pair(db, first, second)
     db.commit()
     url = path(candidate)
+    responsibility = client.get(url).json()["responsibility"]
+    assert responsibility["reason"] == "both_approved"
+    assert responsibility["blocked_case_ids"] == []
     assert decision(client, url, "confirmed", first.id).status_code == 409
     version = client.get(url).json()["review_version"]
 
@@ -466,7 +485,7 @@ def test_concurrent_confirmations_cannot_exclude_each_others_reference(
 @pytest.mark.parametrize("reverse_first", [False, True])
 @pytest.mark.parametrize("different_runs", [False, True])
 @pytest.mark.parametrize("peer_state", ["to_be_reviewed", "in_progress"])
-def test_first_t22_origin_controls_visibility(review, reverse_first, different_runs, peer_state):
+def test_t22_origin_does_not_control_visibility(review, reverse_first, different_runs, peer_state):
     from types import SimpleNamespace
 
     from agent.case_dedup import persist
@@ -474,17 +493,41 @@ def test_first_t22_origin_controls_visibility(review, reverse_first, different_r
     db, client = review
     a, b, c = cases(db, "to_be_reviewed", "approved", peer_state)
     ab = pair(db, a, b)
-    run = SearchRun(trigger="manual", finished_at=datetime.now(UTC), outcome="succeeded")
-    other_run = SearchRun(trigger="manual", finished_at=datetime.now(UTC), outcome="succeeded")
-    db.add_all([run, other_run])
+    now = datetime.now(UTC)
+    older = SearchRun(
+        trigger="manual",
+        started_at=now - timedelta(days=4),
+        finished_at=now - timedelta(days=3),
+        outcome="succeeded",
+    )
+    newer = SearchRun(
+        trigger="manual",
+        started_at=now - timedelta(days=2),
+        finished_at=now - timedelta(days=1),
+        outcome="succeeded",
+    )
+    comparison = SearchRun(trigger="manual", started_at=now, finished_at=now, outcome="succeeded")
+    db.add_all([older, newer, comparison])
     db.flush()
-    db.get(Article, a.article_id).search_run_id = run.id
-    db.get(Article, c.article_id).search_run_id = other_run.id if different_runs else run.id
+    for item, creation_run in ((a, newer), (c, older if different_runs else newer)):
+        # The article and comparison may both refer to a run other than case creation.
+        db.get(Article, item.article_id).search_run_id = older.id
+        record_event(
+            db,
+            Event(
+                actor_type="agent",
+                action="case.created",
+                case_id=item.id,
+                article_id=item.article_id,
+                search_run_id=creation_run.id,
+                new_value={"status": item.status},
+            ),
+        )
     source_a = SimpleNamespace(case_id=a.id, article_id=a.article_id, profile={"revision": "a"})
     source_c = SimpleNamespace(case_id=c.id, article_id=c.article_id, profile={"revision": "c"})
     origin, peer = (source_c, source_a) if reverse_first else (source_a, source_c)
-    persist(db, origin, peer, run.id, {"input_fingerprints": ["one"]}, "policy", "catalog")
-    persist(db, peer, origin, run.id, {"input_fingerprints": ["two"]}, "policy", "catalog")
+    persist(db, origin, peer, comparison.id, {"input_fingerprints": ["one"]}, "policy", "catalog")
+    persist(db, peer, origin, comparison.id, {"input_fingerprints": ["two"]}, "policy", "catalog")
     db.commit()
 
     assert decision(client, path(ab)).status_code == 200
@@ -495,9 +538,19 @@ def test_first_t22_origin_controls_visibility(review, reverse_first, different_r
         )
     ).one()
     assert ac.origin_case_id == origin.case_id
-    assert client.get(path(ac)).json()["state"] == "pending"
-    assert client.get(f"/cases/{a.id}").status_code == (200 if reverse_first else 404)
-    assert client.get(f"/cases/{c.id}").status_code == (404 if reverse_first else 200)
+    detail = client.get(path(ac)).json()
+    assert detail["state"] == "pending"
+    assert detail["search_run_id"] == comparison.id
+    responsibility = detail["responsibility"]
+    assert responsibility["reason"] == (
+        "historical_reference" if different_runs else "same_creation_run"
+    )
+    assert responsibility["blocked_case_ids"] == ([a.id] if different_runs else [a.id, c.id])
+    assert client.get(f"/cases/{a.id}").status_code == 404
+    assert client.get(f"/cases/{c.id}").status_code == (200 if different_runs else 404)
+    assert decision(client, path(ac)).status_code == 200
+    assert client.get(f"/cases/{a.id}").status_code == 200
+    assert client.get(f"/cases/{c.id}").json()["case"]["status"] == peer_state
 
 
 def test_matching_profiles_do_not_verify_scoring_inputs(review):
