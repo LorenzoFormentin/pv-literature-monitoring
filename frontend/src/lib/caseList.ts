@@ -118,7 +118,6 @@ export const isRealCaseId = (id: string | undefined) => /^\d+$/.test(id ?? "");
 
 export function caseLink(row: Pick<EventRow, "id" | "status" | "type">) {
   if (row.status === "approved") return `/adverse-events/${row.id}/approved`;
-  if (row.type === "possible_duplicate") return `/duplicates/${row.id}`;
   return `/adverse-events/${row.id}`;
 }
 

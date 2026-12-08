@@ -87,12 +87,15 @@ export function lastSearchStat(last: LastSearch | null): Stat {
 
 export function statCards(info: DashboardInfo): Stat[] {
   const reviewed = info.to_be_reviewed;
-  const duplicates = info.to_be_reviewed_duplicates;
   return [
     {
       label: "To be reviewed",
       value: String(reviewed),
-      helper: `${plural(reviewed - duplicates, "possible adverse case", "possible adverse cases")} · ${plural(duplicates, "possible duplicate", "possible duplicates")}`,
+      helper: plural(
+        reviewed,
+        "possible adverse case",
+        "possible adverse cases",
+      ),
     },
     {
       label: "In progress",

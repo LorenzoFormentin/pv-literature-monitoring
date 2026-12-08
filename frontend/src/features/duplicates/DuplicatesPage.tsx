@@ -1,63 +1,78 @@
-import { useState } from "react";
-import { Badge, type Tone } from "../../components/ui/Badge";
-import { ButtonLink, PendingButton } from "../../components/ui/Button";
-import { TwoLine } from "../../components/ui/Cells";
+﻿import { useCallback } from "react";
+import { useSearchParams } from "react-router";
+import { api, type DuplicateRow } from "../../api/client";
+import { Badge } from "../../components/ui/Badge";
+import { Button, ButtonLink } from "../../components/ui/Button";
 import { DataTable, type Column } from "../../components/ui/DataTable";
+import { ErrorText } from "../../components/ui/ErrorText";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { Tabs } from "../../components/ui/Tabs";
-import { Toolbar } from "../../components/ui/Toolbar";
-import { useFilters } from "../../components/useFilters";
-import type { CaseRecord } from "../../lib/cases";
-import { formatDay } from "../../lib/format";
-import { CASES } from "../../mocks/cases";
-import { DUPLICATES, type Duplicate } from "../../mocks/duplicates";
-import { PriorityBadge, SeriousBadge } from "../cases/badges";
+import { useResource } from "../../components/useResource";
+import { caseNumber } from "../../lib/caseList";
+import { DuplicateFilters } from "./DuplicateFilters";
 
-type Row = Duplicate & { record: CaseRecord };
-const ROWS: Row[] = DUPLICATES.map((d) => ({
-  ...d,
-  record: CASES.find((c) => c.id === d.id)!,
-}));
-const TONES: Record<Duplicate["similarity"], Tone> = {
-  High: "info",
-  Medium: "neutral",
-  Low: "neutral",
-};
+function recordName(level: DuplicateRow["level"], id: number) {
+  return level === "case" ? caseNumber(id) : `Article ${id}`;
+}
 
-const COLUMNS: Column<Row>[] = [
-  { header: "ID", sort: (r) => r.id, cell: (r) => r.id },
+const columns: Column<DuplicateRow>[] = [
   {
-    header: "Active substance · event",
-    sort: (r) => r.record.substance,
-    cell: (r) => `${r.record.substance} · ${r.record.event}`,
+    header: "Level",
+    cell: (row) => (
+      <Badge dot={false}>{row.level === "case" ? "Case" : "Article"}</Badge>
+    ),
+  },
+  {
+    header: "Record",
+    cell: (row) => (
+      <>
+        {recordName(row.level, row.left_id)} · {row.left_title}
+      </>
+    ),
   },
   {
     header: "Possible match",
-    sort: (r) => r.match,
-    cell: (r) => <TwoLine main={r.match} sub={r.matchNote} />,
+    cell: (row) => (
+      <>
+        {recordName(row.level, row.right_id)} · {row.right_title}
+      </>
+    ),
   },
   {
-    header: "Similarity",
-    sort: (r) => r.similarity,
-    cell: (r) => <Badge tone={TONES[r.similarity]}>{r.similarity}</Badge>,
+    header: "Evidence",
+    cell: (row) => {
+      if (row.level === "case")
+        return row.case_weighted_score == null
+          ? "Weighted score unavailable"
+          : `Weighted ${row.case_weighted_score.toFixed(3)}`;
+      const exact = row.article_exact_criteria?.filter(Boolean).join(", ");
+      const cosine = row.article_semantic_cosine;
+      return (
+        [
+          exact && `Exact (${exact})`,
+          cosine != null && `Cosine ${cosine.toFixed(3)}`,
+        ]
+          .filter(Boolean)
+          .join(" · ") || "Evidence unavailable"
+      );
+    },
   },
   {
-    header: "Priority",
-    cell: (r) => <PriorityBadge priority={r.record.priority} />,
-  },
-  {
-    header: "Seriousness",
-    cell: (r) => <SeriousBadge serious={r.record.serious} />,
-  },
-  {
-    header: "Day zero",
-    sort: (r) => r.record.dayZero,
-    cell: (r) => formatDay(r.record.dayZero),
+    header: "Detected",
+    cell: (row) => (
+      <>
+        {row.detected_at ? `${row.detected_at.slice(0, 10)} UTC` : "Unknown"}
+        {row.late && <> · Late</>}
+      </>
+    ),
   },
   {
     header: "",
-    cell: (r) => (
-      <ButtonLink variant="ghost" icon="git-compare" to={`/duplicates/${r.id}`}>
+    cell: (row) => (
+      <ButtonLink
+        variant="ghost"
+        icon="git-compare"
+        to={`/duplicates/${row.level}/${row.id}`}
+      >
         Compare
       </ButtonLink>
     ),
@@ -65,39 +80,78 @@ const COLUMNS: Column<Row>[] = [
 ];
 
 export function DuplicatesPage() {
-  const [tab, setTab] = useState("review");
-  const inTab = tab === "review" ? ROWS : [];
-  const { rows, toolbar } = useFilters(
-    inTab,
-    "Search by ID, substance, event or match…",
-    (r) => `${r.id} ${r.match} ${r.record.substance} ${r.record.event}`,
-    [{ label: "Similarity", of: (r) => r.similarity }],
-  );
-  const tabs = [
-    { value: "review", label: `To be reviewed · ${ROWS.length}` },
-    { value: "confirmed", label: "Confirmed duplicates · 0" },
-    { value: "rejected", label: "Not duplicates · 0" },
-  ];
+  const [params, setParams] = useSearchParams();
+  const query = params.toString();
+  const counts = useResource(api.duplicateCounts).data;
+  const setFilter = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key !== "page") next.delete("page");
+    setParams(next, { replace: true });
+  };
+
   return (
     <>
       <PageHeader
         title="Duplicates"
-        description="Records that may match a case already in the system. You decide whether they are the same case."
-        actions={<PendingButton icon="download">Export</PendingButton>}
+        description="Review possible matches between publications and between cases."
       />
-      <Tabs options={tabs} value={tab} onChange={setTab} />
-      <Toolbar {...toolbar} />
-      <DataTable
-        columns={COLUMNS}
-        rows={rows}
-        rowKey={(r) => r.id}
-        summary={`Showing ${rows.length} of ${inTab.length} records`}
-      />
-      <p className="caption">
-        Similarity combines rules on key fields, semantic similarity and a model
-        explanation. The final decision is always yours and is saved in the
-        activity log.
+      <p>
+        To be reviewed{counts && ` · ${counts.pending}`}
+        {counts &&
+          ` (${counts.article} article pairs, ${counts.case} case pairs)`}
       </p>
+      {!!counts?.reviewed_with_new_evidence && (
+        <p role="status">
+          {counts.reviewed_with_new_evidence} reviewed pairs have new evidence.
+        </p>
+      )}
+      <DuplicateFilters
+        params={params}
+        setFilter={setFilter}
+        reset={() => setParams({})}
+      />
+      <CandidateResults
+        key={query}
+        query={query}
+        onPage={(page) => setFilter("page", String(page))}
+      />
+    </>
+  );
+}
+
+function CandidateResults({
+  query,
+  onPage,
+}: {
+  query: string;
+  onPage: (page: number) => void;
+}) {
+  const load = useCallback(() => api.duplicates(query), [query]);
+  const { data, error, reload } = useResource(load);
+  return (
+    <>
+      <ErrorText>{error}</ErrorText>
+      {error && <Button onClick={() => void reload()}>Retry</Button>}
+      {!data && !error && <p role="status">Loading candidates…</p>}
+      {data && (
+        <DataTable
+          columns={columns}
+          rows={data.items}
+          rowKey={(row) => `${row.level}:${row.id}`}
+          summary={`Showing ${data.items.length} of ${data.total} pending pairs`}
+          empty="No pending candidates match these filters."
+          server={{
+            sort: "detected_at",
+            direction: "desc",
+            onSort: () => undefined,
+            page: data.page,
+            pages: Math.ceil(data.total / data.page_size),
+            onPage,
+          }}
+        />
+      )}
     </>
   );
 }

@@ -137,8 +137,12 @@ def test_migration_backfills_the_same_keys_as_orm(engines):
     from app.models import Article
 
     revision = import_module("migrations.versions.0012_article_dedup")
+    case_revision = import_module("migrations.versions.0013_case_dedup")
+    review_revision = import_module("migrations.versions.0014_duplicate_review")
     with engines[0].connect() as connection, connection.begin() as transaction:
         with Operations.context(MigrationContext.configure(connection)):
+            review_revision.downgrade()
+            case_revision.downgrade()
             revision.downgrade()
             source_id = connection.scalar(
                 text("INSERT INTO sources(name) VALUES ('Synthetic source') RETURNING id")

@@ -431,6 +431,29 @@ definiti; ogni esito registra la versione della configurazione usata.
 casi (es. età non riportata), il suo peso viene escluso dal calcolo
 invece di contare come differenza.
 
+## 8.3 Revisione duplicati nel prototipo T23
+
+La conferma o lo scarto della coppia richiedono giustificazione. Per una
+conferma clinica l'operatore sceglie esplicitamente il caso eleggibile
+da escludere. Il caso passa a `excluded_duplicate` e lascia le liste
+operative mantenendo campi, documenti ed evidenze. Un caso approvato è
+protetto. Lo scarto chiude la coppia e libera il caso clinicamente
+eleggibile quando sono risolti gli altri impedimenti pertinenti.
+La conferma articolo riguarda la coppia di pubblicazioni.
+
+La responsabilità operativa provvisoria si basa sul run di creazione
+del caso attestato dall'audit. Tra due casi aperti di ricerche
+sequenziali attende quello del run di creazione più recente. Due
+casi aperti della stessa ricerca o con provenienza ambigua attendono
+entrambi. In una coppia con un caso approvato attende solo il caso
+aperto. L'origine del confronto identifica la provenienza T22.
+
+La pausa del singolo thread comprende i candidati pertinenti già
+registrati al cutoff. I candidati tardivi entrano nella coda operativa
+anche dopo la chiusura del run. Le decisioni storiche e le nuove evidenze
+rimangono consultabili separatamente. Le scelte sono provvisorie, da
+ratificare con il team (ADR 0022).
+
 # 9. Backend, frontend e funzionalità
 
 ## 9.1 Mappa delle sezioni
@@ -552,5 +575,5 @@ la verifica delle condizioni d'uso e la lingua degli articoli (`TODO(info-mancan
 | Fonte pilota non indicata  | Manca la prima fonte reale: blocca la chiusura di T08 e diventa critica da T12/T14; senza, restano non verificati struttura del sito, condizioni d'uso, lingua e qualità del testo | Fornire URL e condizioni d'uso prima di T12 e T14 (T08b)                           |
 | Stabilità delle fonti      | I siti possono cambiare struttura                                             | Un adapter per fonte, errori visibili in Dashboard e nelle notifiche               |
 | Costi API                  | Volume di chiamate all'LLM                                                    | Pre-filtro per parole chiave, limite di spesa sulla risorsa condivisa              |
-| Duplicato confermato       | Stato finale del caso duplicato da confermare (`excluded_duplicate`)          | Confermare con il team prima di T23                                                |
+| Duplicato confermato       | Il prototipo T23 usa `excluded_duplicate` con selezione manuale               | Ratificare con il team (ADR 0022)                                                  |
 | Invio a Global             | Formato di consegna non definito                                              | Da chiarire dopo il prototipo; per ora il report Word del caso                     |

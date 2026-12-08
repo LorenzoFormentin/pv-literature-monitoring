@@ -58,6 +58,11 @@ class Action(StrEnum):
     CASE_APPROVED = "case.approved"
     CASE_REJECTED = "case.rejected"
     CASE_REPORT_DOWNLOADED = "case.report_downloaded"
+    DUPLICATE_DECIDED = "duplicate.decided"
+    DUPLICATE_PAUSE_REQUESTED = "duplicate.pause_requested"
+    DUPLICATE_PAUSE_UPDATED = "duplicate.pause_updated"
+    CASE_DUPLICATE_EXCLUDED = "case.duplicate_excluded"
+    CASE_DUPLICATE_REVIEW_CLEARED = "case.duplicate_review_cleared"
 
 
 class Rule(NamedTuple):
@@ -123,6 +128,13 @@ RULES: dict[Action, Rule] = {
     Action.CASE_DRAFT_SAVED: Rule("case", user_only=True, status="in_progress"),
     Action.CASE_APPROVED: Rule("case", ("reason",), user_only=True, status="approved"),
     Action.CASE_REJECTED: Rule("case", ("reason",), user_only=True, status="excluded_rejected"),
+    Action.DUPLICATE_DECIDED: Rule(required=("new_value",), user_only=True),
+    Action.DUPLICATE_PAUSE_REQUESTED: Rule(required=("new_value",)),
+    Action.DUPLICATE_PAUSE_UPDATED: Rule(required=("new_value",)),
+    Action.CASE_DUPLICATE_EXCLUDED: Rule(
+        "case", ("new_value",), user_only=True, status="excluded_duplicate"
+    ),
+    Action.CASE_DUPLICATE_REVIEW_CLEARED: Rule("case", ("new_value",)),
     Action.CASE_REPORT_DOWNLOADED: Rule("case", ("new_value",), user_only=True),
 }
 

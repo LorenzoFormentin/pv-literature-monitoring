@@ -15,7 +15,9 @@ from sqlalchemy.orm import Session
 from app.auth import SessionInfo, require_user
 from app.case_queries import Filters, status_counts
 from app.db import get_session
-from app.models import Article, AuditEvent, Product, SearchRun, Source
+from app.duplicate_queries import DuplicateCounts, counts
+from app.duplicate_rules import clinical_blocked
+from app.models import Article, AuditEvent, Case, Product, SearchRun, Source
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -57,7 +59,10 @@ class LastSearch(BaseModel):
 
 class DashboardInfo(BaseModel):
     to_be_reviewed: int
-    to_be_reviewed_duplicates: int  # of the cases to be reviewed, the possible duplicates
+    to_be_reviewed_duplicates: int  # pending pairs
+    duplicates: DuplicateCounts
+    cases_awaiting_duplicate_review: int
+    cases_excluded_duplicate: int
     in_progress: int
     last_search: LastSearch | None
     notices: list[Notice]
@@ -160,7 +165,7 @@ def _notices(db: Session, role: str, running: bool, last: SearchRun | None) -> l
 def dashboard(session: Annotated[SessionInfo, Depends(require_user)]) -> DashboardInfo:
     with get_session() as db:
         every = status_counts(db, Filters())
-        duplicates = status_counts(db, Filters(type="possible_duplicate"))
+        duplicates = counts(db)
         latest = db.scalars(
             select(SearchRun).order_by(SearchRun.started_at.desc(), SearchRun.id.desc()).limit(1)
         ).first()
@@ -172,7 +177,10 @@ def dashboard(session: Annotated[SessionInfo, Depends(require_user)]) -> Dashboa
         ).first()
         return DashboardInfo(
             to_be_reviewed=every["to_be_reviewed"],
-            to_be_reviewed_duplicates=duplicates["to_be_reviewed"],
+            to_be_reviewed_duplicates=duplicates.pending,
+            duplicates=duplicates,
+            cases_awaiting_duplicate_review=_count(db, Case, clinical_blocked()),
+            cases_excluded_duplicate=_count(db, Case, Case.status == "excluded_duplicate"),
             in_progress=every["in_progress"],
             last_search=_last_search(latest),
             notices=_notices(

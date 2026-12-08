@@ -102,17 +102,24 @@ describe("lastSearchStat", () => {
 });
 
 describe("statCards", () => {
-  it("splits the duplicates and keeps approvals without a number", () => {
+  it("counts clinical cases independently from duplicate pairs", () => {
     const cards = statCards({
       to_be_reviewed: 8,
       to_be_reviewed_duplicates: 2,
+      duplicates: {
+        article: 1,
+        case: 1,
+        late: 0,
+        pending: 2,
+        reviewed_with_new_evidence: 0,
+      },
+      cases_awaiting_duplicate_review: 1,
+      cases_excluded_duplicate: 0,
       in_progress: 2,
       last_search: null,
       notices: [],
     } as DashboardInfo);
-    expect(cards[0].helper).toBe(
-      "6 possible adverse cases · 2 possible duplicates",
-    );
+    expect(cards[0].helper).toBe("8 possible adverse cases");
     expect(cards[2]).toMatchObject({ label: "Approved this week", value: "—" });
     expect(cards).toHaveLength(4);
   });

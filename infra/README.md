@@ -344,3 +344,38 @@ can reopen a comparison that recorded the peer as pending, even after an interru
 Text-based case summaries keep the case-document-v1 profile. Valid structured substance
 lists use case-document-v2 in the same embedding space. Reindex a case with a legacy v1
 profile that omitted a valid list. Empty or malformed lists provide no substance segment.
+
+
+## Duplicate review and graph recovery (T23)
+
+The DEV worker polls review work in PostgreSQL. Decisions and exclusions commit independently
+of Redis. When Redis and the worker are back, polling rechecks the recorded pause and its
+obligations. One Celery worker at concurrency 1 remains the supported setting. The checkpointer
+session registration rejects simultaneous starts of the same article even if a second worker
+is accidentally started. Keep the existing FIFO search completion topology.
+
+Clinical visibility is independent of pause membership. Inspect the pair detail's versioned
+responsibility and the original `case.created` audit events to diagnose blocked cases. With
+missing or ambiguous creation runs, both open endpoints remain blocked for the pending pair.
+Do not edit comparison origin or run provenance to move a case between queues.
+
+For stuck work, inspect duplicate_pauses, duplicate_obligations, duplicate.pause_updated audit
+events and the latest checkpoint of the same article thread. A pause with unresolved obligations
+awaits review. For exhausted retries, diagnose the condition first. With the worker stopped and
+no live lease or checkpoint connection, run `python -m app.requeue_duplicate_pause <pause_id>`
+from the backend environment, or run the same command in the backend container. This is an
+operator maintenance command and requires the application's database settings. It accepts a
+failed, incomplete pause and verifies the latest checkpoint under the article execution
+guard. An incompatible checkpoint is refused and preserved for investigation. For a compatible
+checkpoint, the command audits the requeue, resets the bounded attempt budget and schedules
+the existing generation. Restart the worker for polling. The command itself invokes no graph
+nodes and sends no resume. A checkpoint that already consumed the generation is finalized
+without another resume. No manual SQL edits are needed for a compatible pause.
+
+Back up application data and LangGraph checkpoints before upgrading or rolling back.
+Stop graph workers before running the migration or a rollback. A preserved execution
+registration whose session no longer exists is examined by recovery on the next poll.
+Rescheduling a pause must preserve the original cutoff and its obligations.
+Migration 0014 refuses downgrade when T23 review or cutoff history exists. Application rollback
+after pauses are in use also needs a checkpoint-compatible plan. Use the isolated PostgreSQL and
+Qdrant procedure above for verification with synthetic inputs.

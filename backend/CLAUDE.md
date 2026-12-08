@@ -50,3 +50,11 @@
   A failed call means "not judged", never "no case" (ADR 0012). Tests use `tests/fakes.py`.
 - Settings from environment (`.env`); no secrets or absolute paths in code.
 - `uv add <pkg>` for deps (commit `uv.lock`); `uv run ruff check . && uv run ruff format . && uv run pytest`.
+
+
+## Duplicate review (T23)
+
+Use app/duplicate_rules.py for clinical visibility and exclusion eligibility. Keep case
+writes, evidence writers and decisions under the same sorted case-lock protocol. Decision,
+exclusion, audit and pause recheck commit together. All graph entry points use the checkpoint
+session registration. See ADR 0022 for recovery and the T24 boundary.

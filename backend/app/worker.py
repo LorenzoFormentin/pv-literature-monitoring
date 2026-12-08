@@ -15,7 +15,7 @@ from agent.case_dedup import process_comparison as process_case_comparison
 from agent.case_duplicate_explanation import process_explanation
 from agent.case_similarity import load_policy as load_case_policy
 from agent.deps import Deps
-from agent.graph import process_article
+from agent.graph import process_article, resume_duplicate_review
 from agent.indexing import HARD_LIMIT_SECONDS, SOFT_LIMIT_SECONDS, process_next
 from agent.search import finish_search, start_search
 from app.config import BrokerSettings, Settings
@@ -85,6 +85,11 @@ celery_app.conf.update(
             "schedule": 15,
             "options": {"expires": 15},
         },
+        "poll-duplicate-resume": {
+            "task": "duplicates.resume",
+            "schedule": 15,
+            "options": {"expires": 15},
+        },
     },
 )
 
@@ -135,6 +140,11 @@ def process(article_id: int, search_run_id: int, pdf_url: str | None = None) -> 
 @celery_app.task(name="search.finish")
 def finish(run_id: int) -> None:
     finish_search(_deps(), run_id)
+
+
+@celery_app.task(name="duplicates.resume", soft_time_limit=45, time_limit=60)
+def poll_duplicate_resume() -> None:
+    resume_duplicate_review(_deps())
 
 
 def _fail(run_id: int, reason: str) -> None:

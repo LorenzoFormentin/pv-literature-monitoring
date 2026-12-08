@@ -62,7 +62,7 @@ describe("labels", () => {
     ).toBe("/adverse-events/29/approved");
     expect(
       caseLink({ id: 5, status: "to_be_reviewed", type: "possible_duplicate" }),
-    ).toBe("/duplicates/5");
+    ).toBe("/adverse-events/5");
     expect(
       caseLink({ id: 7, status: "in_progress", type: "possible_adverse_case" }),
     ).toBe("/adverse-events/7");

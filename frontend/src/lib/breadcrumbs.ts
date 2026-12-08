@@ -24,9 +24,8 @@ const REAL_PAGES = [
 export function showsSampleData(pathname: string): boolean {
   const path = pathname.replace(/\/$/, "");
   const [section, id] = path.split("/").filter(Boolean);
-  const ofRealCase =
-    (section === "adverse-events" || section === "duplicates") &&
-    isRealCaseId(id);
+  if (section === "duplicates") return false;
+  const ofRealCase = section === "adverse-events" && isRealCaseId(id);
   return !REAL_PAGES.includes(path) && !ofRealCase;
 }
 
@@ -35,6 +34,7 @@ export function pageName(pathname: string): string {
   const [section = "", id, step] = pathname.split("/").filter(Boolean);
   if (!id || section === "settings")
     return SECTIONS[section] ?? "Page not found";
+  if (section === "duplicates") return "Duplicates";
   const name = isRealCaseId(id) ? caseNumber(Number(id)) : id;
   return step === "approve" ? `${name} · Approve` : name;
 }
