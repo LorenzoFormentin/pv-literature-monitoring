@@ -53,6 +53,28 @@ DEV prototype. Functional ratification by the PV team is pending.
 - Ruff and Ruff format check passed for 126 backend files. Compose validation used the sample environment. The frontend build, lint, typecheck, Prettier, 58 Vitest tests and byte-identical regenerated TypeScript contract passed on the final frontend diff.
 - The dedicated API, frontend, Celery, Beat and Edge processes exited. The isolated databases, containers, networks, volumes, backend verification image and temporary test directories were removed. The final Git diff checks passed.
 
+## PR #26 frontend review follow-up
+
+The published baseline was `5cc309da6b0431185e0220153bcbbd938d442329`.
+CI #77 passed its four jobs. Its backend job reported 548 passes, zero failures
+and 52 skips. This follow-up changes frontend source, tests and documentation.
+The backend, migrations and API contract are unchanged. The prior backend suite
+and matrices were retained as evidence.
+
+| Finding | Original behavior in Edge with the real API | Review fix and verification |
+|---|---|---|
+| Collective read disabled, medium | Loading 101 signed pages disabled the action, which stayed disabled after switching filters. | The current view is bounded to 100 pages and tokens are replaced with their page. Edge verified collective availability at the bound, individual read, filter changes and close/reopen. The logic regression replaces a page's token more than 100 times. |
+| Lost link read, medium | With A held, clicking B generated no read request for B. | The client serializes reads and signals failure or queue overflow. Edge verified the second link write after a held single or collective read, a failed write visible after closing the panel, and abort and queue cancellation on role change and logout. Logic tests cover duplicate IDs, continuation after failure, cancellation and overflow recovery. |
+| Polling fan-out, medium-low | One ordinary refresh with three pages loaded requested all three pages. | Polling requests the count and first page. Edge confirmed one list request, a labeled older snapshot, and invalidation on a changed boundary. A real PostgreSQL insertion between the bulk click and commit stayed unread until its separate link read. |
+
+Edge used two isolated browser contexts, unchanged FastAPI, and 2,526 synthetic
+rows in PostgreSQL 17 plus one row inserted during the test. Delays and network
+failure were injected at the browser fetch boundary. An additional Edge check
+confirmed that a delayed All response could not replace Unread and that a queued
+link read survived navigation from Adverse events to the Dashboard. Node 22 passed **64 Vitest
+tests**, including six targeted regressions. ESLint, Prettier, typecheck,
+production build and Git diff check passed.
+
 ## Remaining phases
 
 DEV rollout, Figma live access and PV-team ratification remain pending. The suite does

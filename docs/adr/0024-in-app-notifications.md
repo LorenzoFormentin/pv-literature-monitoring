@@ -49,10 +49,23 @@ transient eligibility fronts requires a different concurrency contract.
 Each delivery has its own role-scoped `read_at`. An operator's read applies to
 all sessions of the same role. The API signs cursors with their filter and role
 and signs the exact IDs returned by each observed page. A collective request
-submits observations for the loaded pages. A newly committed row is unaffected,
-including one with an older ID. The panel disables collective reading when
-its 100-observation request budget would be exceeded. Individual actions remain
-available. Current case/duplicate/report access gates links from retained rows.
+submits observations for the loaded pages in the current view. A newly committed
+row is unaffected, including one with an older ID. The view permits up to 100
+pages and keeps the collective action available at that limit. Refresh replaces
+the first page's token. Changing the filter or closing the panel resets the
+loaded scope.
+
+Ordinary polling refreshes the count and first page. Older pages are labeled
+with their last-load status while the first page has the same IDs and cursor.
+A change to that boundary drops those pages and offers paging from the new
+boundary. Users can also reload from the first page. Current case, duplicate
+and report authorization gates the destination.
+
+Links can navigate while another read is running. Distinct actions are
+serialized per session, with up to 20 waiting reads. A network failure or a
+full queue produces visible feedback. Role change and logout abort active
+browser requests and clear queued actions. Reads already committed by the
+server retain their effect.
 
 `notification.read` records a single effective transition. `notification.read_all`
 records a collective transition with its command reference and only the

@@ -3,69 +3,85 @@ import {
   api,
   ApiError,
   type NotificationFilter,
-  type NotificationPage,
   type SessionInfo,
 } from "../api/client";
 import { useAuth } from "../auth/context";
+import {
+  confirmNotificationReads,
+  MAX_LOADED_NOTIFICATION_PAGES,
+  observedUnread,
+  refreshNotificationHead,
+  type FeedPage,
+} from "./notificationFeed";
+import {
+  createNotificationReadQueue,
+  type NotificationRead,
+} from "./notificationReads";
 
 const configuredPoll = Number(import.meta.env.VITE_NOTIFICATIONS_POLL_MS);
 const pollMs =
   Number.isFinite(configuredPoll) && configuredPoll > 0
     ? configuredPoll
     : 30_000;
-const maxObservedPages = 100;
 
 export function useNotifications(role: SessionInfo["role"]) {
   const { refreshSession } = useAuth();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<NotificationFilter>("all");
-  const currentFilter = useRef<NotificationFilter>("all");
-  const [pages, setPages] = useState<NotificationPage[]>([]);
+  const [pages, setPages] = useState<FeedPage[]>([]);
   const [count, setCount] = useState<number>();
   const [listError, setListError] = useState(false);
   const [readError, setReadError] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [observedCount, setObservedCount] = useState(0);
-  const pagesRef = useRef<NotificationPage[]>([]);
-  const observed = useRef(new Set<string>());
-  const observationLimit = useRef(false);
+  const [olderReset, setOlderReset] = useState(false);
+  const view = useRef({
+    open: false,
+    status: "all" as NotificationFilter,
+    pages: [] as FeedPage[],
+  });
+  const reads = useRef<ReturnType<typeof createNotificationReadQueue> | null>(
+    null,
+  );
   const requests = useRef({
     count: null as AbortController | null,
     list: null as AbortController | null,
-    read: null as AbortController | null,
+    invalid: false,
     countFailures: 0,
     listFailures: 0,
   });
 
+  const savePages = useCallback((next: FeedPage[]) => {
+    view.current.pages = next;
+    setPages(next);
+  }, []);
+
+  const cancelList = useCallback(() => {
+    const state = requests.current;
+    state.list?.abort();
+    state.list = null;
+    setLoading(false);
+  }, []);
+
   const checkSession = useCallback(
     (error: unknown) => {
-      if (
-        error instanceof ApiError &&
-        (error.status === 401 || error.status === 409)
-      ) {
-        for (const controller of [
-          requests.current.count,
-          requests.current.list,
-          requests.current.read,
-        ]) {
-          controller?.abort();
-        }
-        observed.current.clear();
-        observationLimit.current = false;
-        pagesRef.current = [];
-        setObservedCount(0);
-        setPages([]);
-        setCount(undefined);
-        void refreshSession();
-      }
+      if (!(error instanceof ApiError) || ![401, 409].includes(error.status))
+        return;
+      requests.current.invalid = true;
+      requests.current.count?.abort();
+      cancelList();
+      reads.current?.stop();
+      setSaving(false);
+      savePages([]);
+      setCount(undefined);
+      void refreshSession();
     },
-    [refreshSession],
+    [cancelList, refreshSession, savePages],
   );
 
   const refreshCount = useCallback(async () => {
     const state = requests.current;
-    if (state.count) return;
+    if (state.invalid || state.count) return;
     const request = new AbortController();
     state.count = request;
     try {
@@ -84,47 +100,37 @@ export function useNotifications(role: SessionInfo["role"]) {
     }
   }, [checkSession, role]);
 
-  const fetchPages = useCallback(
-    async (more: boolean) => {
+  const fetchPage = useCallback(
+    async (more = false) => {
       const state = requests.current;
-      if (state.list) return;
-      const start = pagesRef.current;
-      let cursor = more ? start.at(-1)?.next_cursor : null;
-      if (more && !cursor) return;
+      const current = view.current;
+      if (state.invalid || state.list || !current.open) return;
+      const cursor = more ? current.pages.at(-1)?.next_cursor : null;
+      if (
+        more &&
+        (!cursor || current.pages.length >= MAX_LOADED_NOTIFICATION_PAGES)
+      )
+        return;
       const request = new AbortController();
       state.list = request;
-      const filter = currentFilter.current;
       setLoading(true);
       try {
-        const next = more ? [...start] : [];
-        const pageCount = more ? 1 : Math.max(1, start.length);
-        for (let index = 0; index < pageCount; index++) {
-          const page = await api.notifications(
-            role,
-            filter,
-            cursor ?? null,
-            request.signal,
-          );
-          next.push(page);
-          cursor = page.next_cursor;
-          if (!cursor) break;
-        }
+        const page = await api.notifications(
+          role,
+          current.status,
+          cursor ?? null,
+          request.signal,
+        );
         if (request.signal.aborted) return;
         state.listFailures = 0;
-        for (const page of next) {
-          const token = page.observation_token;
-          if (!token || observed.current.has(token)) continue;
-          if (observed.current.size < maxObservedPages)
-            observed.current.add(token);
-          else observationLimit.current = true;
+        if (more) {
+          savePages([...current.pages, page]);
+          setOlderReset(false);
+        } else {
+          const next = refreshNotificationHead(current.pages, page);
+          savePages(next.pages);
+          if (next.resetOlder) setOlderReset(true);
         }
-        setObservedCount(
-          observationLimit.current
-            ? maxObservedPages + 1
-            : observed.current.size,
-        );
-        pagesRef.current = next;
-        setPages(next);
         setListError(false);
       } catch (error) {
         if (!request.signal.aborted) {
@@ -139,26 +145,49 @@ export function useNotifications(role: SessionInfo["role"]) {
         }
       }
     },
-    [checkSession, role],
+    [checkSession, role, savePages],
   );
 
   useEffect(() => {
     const state = requests.current;
+    const queue = createNotificationReadQueue(
+      async (action, signal) => {
+        const ids = "id" in action ? new Set([action.id]) : action.ids;
+        if ("id" in action) {
+          await api.readNotification(role, action.id, signal);
+        } else {
+          await api.readObservedNotifications(role, action.tokens, signal);
+        }
+        if (signal.aborted) return;
+        cancelList();
+        savePages(confirmNotificationReads(view.current.pages, ids));
+        state.count?.abort();
+        state.count = null;
+        void refreshCount();
+        void fetchPage();
+      },
+      setSaving,
+      (error) => {
+        setReadError(true);
+        checkSession(error);
+      },
+    );
+    reads.current = queue;
     return () => {
+      queue.stop();
+      reads.current = null;
       state.count?.abort();
       state.list?.abort();
-      state.read?.abort();
-      state.count = state.list = state.read = null;
+      state.count = state.list = null;
     };
-  }, []);
+  }, [cancelList, checkSession, fetchPage, refreshCount, role, savePages]);
 
   useEffect(() => {
     let active = true;
     let timeout: ReturnType<typeof setTimeout>;
     const refresh = async () => {
-      if (document.visibilityState === "visible") {
-        await Promise.all([refreshCount(), open && fetchPages(false)]);
-      }
+      if (document.visibilityState === "visible")
+        await Promise.all([refreshCount(), fetchPage()]);
     };
     const poll = async () => {
       await refresh();
@@ -182,59 +211,40 @@ export function useNotifications(role: SessionInfo["role"]) {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [open, status, refreshCount, fetchPages]);
+  }, [open, status, refreshCount, fetchPage]);
+
+  function resetView() {
+    cancelList();
+    savePages([]);
+    setOlderReset(false);
+    setListError(false);
+  }
 
   function changeStatus(value: NotificationFilter) {
-    if (value === status) return;
-    const state = requests.current;
-    state.list?.abort();
-    state.list = null;
-    currentFilter.current = value;
-    pagesRef.current = [];
-    setPages([]);
-    setListError(false);
+    if (value === view.current.status) return;
+    view.current.status = value;
+    resetView();
     setStatus(value);
   }
 
-  async function markRead(id?: number) {
-    const state = requests.current;
-    if (state.read) return;
-    const tokens = id === undefined ? [...observed.current] : [];
-    if (id === undefined && (tokens.length === 0 || observationLimit.current))
-      return;
-    const request = new AbortController();
-    state.read = request;
-    setSaving(true);
-    setReadError(false);
-    try {
-      if (id === undefined) {
-        await api.readObservedNotifications(role, tokens, request.signal);
-        for (const token of tokens) observed.current.delete(token);
-        setObservedCount(
-          observationLimit.current
-            ? maxObservedPages + 1
-            : observed.current.size,
-        );
-      } else {
-        await api.readNotification(role, id, request.signal);
-      }
-      if (request.signal.aborted) return;
-      state.count?.abort();
-      state.count = null;
-      state.list?.abort();
-      state.list = null;
-      await Promise.all([refreshCount(), fetchPages(false)]);
-    } catch (error) {
-      if (!request.signal.aborted) {
-        setReadError(true);
-        checkSession(error);
-      }
-    } finally {
-      if (state.read === request) {
-        state.read = null;
-        setSaving(false);
-      }
+  function changeOpen(value: boolean) {
+    if (value === view.current.open) return;
+    view.current.open = value;
+    if (!value) resetView();
+    setOpen(value);
+  }
+
+  function markRead(id?: number) {
+    let action: NotificationRead;
+    if (id === undefined) {
+      const observed = observedUnread(view.current.pages);
+      if (!observed.tokens.length) return;
+      action = observed;
+    } else {
+      action = { id };
     }
+    if (!saving) setReadError(false);
+    if (!reads.current?.add(action)) setReadError(true);
   }
 
   return {
@@ -242,15 +252,21 @@ export function useNotifications(role: SessionInfo["role"]) {
     pages,
     status,
     changeStatus,
-    setOpen,
+    setOpen: changeOpen,
     loading,
     saving,
     listError,
     readError,
     markRead,
-    canMarkAll: observedCount > 0 && observedCount <= maxObservedPages,
-    observationLimitReached: observedCount > maxObservedPages,
-    loadMore: () => void fetchPages(true),
-    retry: () => void fetchPages(false),
+    olderReset,
+    dismissReadError: () => setReadError(false),
+    canMarkAll: observedUnread(pages).tokens.length > 0,
+    atPageLimit: pages.length >= MAX_LOADED_NOTIFICATION_PAGES,
+    loadMore: () => void fetchPage(true),
+    retry: () => void fetchPage(),
+    reloadFromFirst: () => {
+      resetView();
+      void fetchPage();
+    },
   };
 }

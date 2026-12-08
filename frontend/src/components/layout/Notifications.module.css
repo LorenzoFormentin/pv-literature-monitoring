@@ -67,3 +67,8 @@
 .footer {
   text-align: center;
 }
+
+.readAlert {
+  max-inline-size: 15rem;
+  overflow-wrap: anywhere;
+}
