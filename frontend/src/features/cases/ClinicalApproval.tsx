@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { TextArea } from "../../components/ui/Field";
+import { coverageReasonLabel } from "../../lib/cases";
 
 type Disclosure = { coverage_token: string; coverage: { reasons: string[] } };
 
@@ -110,7 +111,7 @@ export function ClinicalApproval({
         <div>
           <ul>
             {disclosure.coverage.reasons.map((item) => (
-              <li key={item}>{item.replaceAll("_", " ")}</li>
+              <li key={item}>{coverageReasonLabel(item)}</li>
             ))}
           </ul>
           <label>

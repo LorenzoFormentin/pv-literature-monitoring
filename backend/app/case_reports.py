@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.audit import Event, record_event
+from app.audit import Action, Event, record_event
 from app.auth import Role
 from app.clinical_draft import DraftContent
 from app.db import get_session
@@ -162,10 +162,15 @@ def download(db: Session, case_id: int, report_id: int, role: Role, root: Path) 
 
 
 def _record_attempt(db: Session, report: CaseReport) -> None:
+    action = {
+        "available": Action.CASE_REPORT_GENERATED,
+        "pending": Action.CASE_REPORT_ATTEMPT_FAILED,
+        "failed": Action.CASE_REPORT_FAILED,
+    }[report.state]
     record_event(
         db,
         Event(
-            action="case.report_generated" if report.state == "available" else "case.report_failed",
+            action=action,
             actor_type="system",
             case_id=report.case_id,
             article_id=db.get_one(Case, report.case_id).article_id,

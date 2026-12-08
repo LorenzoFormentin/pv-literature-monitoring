@@ -411,6 +411,10 @@ and exits with status 0. Keep report polling enabled to generate the queued work
 The command schedules a new artifact version. Preserve the backed-up copy of
 the original report where required. For expired attempts, inspect the database
 row and lease before cleaning unreferenced files from the report directory.
+Use `case.report_attempt_failed` to investigate a scheduled retry and
+`case.report_failed` to investigate a terminal failure. Older failure events
+with `new_value.state` set to `pending` describe retryable attempts. Explicit
+recovery records `case.report_requeued` and success records `case.report_generated`.
 The synthetic verification exercised one file in each inspection category and
 confirmed that a restarted worker generated a new artifact from the original
 approval after restarting PostgreSQL and Redis. See `docs/T24_VERIFICATION.md`.

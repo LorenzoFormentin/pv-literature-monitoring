@@ -19,6 +19,17 @@ export const STATUS_LABELS: Record<CaseStatus, string> = {
   excluded_duplicate: "Excluded · duplicate",
 };
 
+export function coverageReasonLabel(reason: string): string {
+  switch (reason) {
+    case "comparison_catalog_obsolete":
+      return "The completed case comparison used an older product catalog.";
+    case "comparison_catalog_unknown":
+      return "The product catalog used for the completed case comparison was not recorded.";
+    default:
+      return reason.replaceAll("_", " ");
+  }
+}
+
 /** A record: always a possible adverse case, found in an article published in a journal. */
 export type CaseRecord = {
   id: string;

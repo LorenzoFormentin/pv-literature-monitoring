@@ -91,6 +91,22 @@ T25 may read stable case and report events. The concurrent T23 omission of
 `case.duplicate_review_cleared` remains open. T26 can use case, article, run, revision,
 decision, report and download references, with a separate historical access policy.
 
+The approval disclosure keeps the current catalog version and the version
+recorded by T22 as separate facts. A completed comparison using an earlier
+catalog is disclosed as obsolete. A missing historical catalog is disclosed
+as unknown. Persisted coverage input and comparison policy hashes remain
+distinguishable from current inputs and policies. These facts are bound by
+the disclosure HMAC and stored with new approvals. The synthetic eligibility
+rule and existing decisions are preserved.
+
+Word audit records use `case.report_attempt_failed` for a failed attempt
+with another retry scheduled, `case.report_failed` for terminal failure,
+`case.report_generated` for published artifacts, and `case.report_requeued`
+for explicit replacement. State and audit commit together. Historical
+events remain append-only. A historical `case.report_failed` with
+`new_value.state = "pending"` represents a retryable attempt. T25 and T26
+should use the recorded state when interpreting these older events.
+
 ## Verification
 
 The critical review found that an eligible historical reference could have a pending

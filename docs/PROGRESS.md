@@ -35,6 +35,9 @@ and Block 3 checkpoint recovery. Block 3 moved the duplicate-to-clinical
 continuation behind the durable pause lease check.
 The final integrated suite and its environment are recorded in `T24_VERIFICATION.md`.
 
+The PR #25 follow-up discloses outdated and unknown T22 product catalog
+coverage and distinguishes retryable Word attempt failures from terminal ones.
+
 ## Open points
 
 - Tables with rotated or merged headers lose their column structure in the extracted text; handle before T16.

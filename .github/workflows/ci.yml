@@ -36,6 +36,9 @@ jobs:
         working-directory: ${{ matrix.service }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Backend checkpoint compatibility tests load the pinned T23 source from Git.
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
       - run: uv run ruff check .

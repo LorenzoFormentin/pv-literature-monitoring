@@ -44,6 +44,11 @@ def describe_coverage(db: Session, case_id: int, article_id: int, settings: Sett
     except (OSError, ValueError):
         policy = None
     comparison = db.get(CaseDedupJob, case_id)
+    comparison_coverage = (comparison.coverage or {}) if comparison else {}
+    comparison_catalog = comparison_coverage.get("catalog_version")
+    if not isinstance(comparison_catalog, str) or not comparison_catalog.strip():
+        comparison_catalog = None
+    covered_input = comparison_coverage.get("origin_input_revision")
     article_job = db.get(ArticleDedupJob, article_id)
     policy_hash = fingerprint(policy.model_dump()) if policy else None
     article_policy_hash = fingerprint(article.model_dump()) if article else None
@@ -91,14 +96,21 @@ def describe_coverage(db: Session, case_id: int, article_id: int, settings: Sett
         reasons.append("comparison_pending")
     elif comparison.outcome != "completed":
         reasons.append(f"comparison_{comparison.outcome}")
-    elif (
-        (comparison.coverage or {}).get("origin_input_revision") != comparison.input_revision
-        or index is None
-        or comparison.revision != (index.vector_profile or {}).get("revision")
-    ):
-        reasons.append("comparison_input_obsolete")
-    elif comparison.policy_hash != policy_hash:
-        reasons.append("comparison_policy_obsolete")
+    else:
+        if (
+            not covered_input
+            or covered_input != comparison.input_revision
+            or not comparison.revision
+            or index is None
+            or comparison.revision != (index.vector_profile or {}).get("revision")
+        ):
+            reasons.append("comparison_input_obsolete")
+        if policy_hash is None or comparison.policy_hash != policy_hash:
+            reasons.append("comparison_policy_obsolete")
+        if comparison_catalog is None:
+            reasons.append("comparison_catalog_unknown")
+        elif comparison_catalog != catalog.version:
+            reasons.append("comparison_catalog_obsolete")
     if article_job is None or article_job.completed_at is None:
         reasons.append("article_comparison_pending")
     elif article_job.outcome != "completed":
@@ -117,7 +129,11 @@ def describe_coverage(db: Session, case_id: int, article_id: int, settings: Sett
         "vector_revision": (index.vector_profile or {}).get("revision") if index else None,
         "comparison_revision": comparison.revision if comparison else None,
         "comparison_input_revision": comparison.input_revision if comparison else None,
+        "comparison_covered_input_revision": covered_input,
+        "comparison_policy_hash": comparison.policy_hash if comparison else None,
+        "article_comparison_policy_hash": article_job.policy_hash if article_job else None,
         "catalog_version": catalog.version,
+        "comparison_catalog_version": comparison_catalog,
         "pending_case_count": len({row[0] for row in pending_cases}),
         "pending_article_count": len(pending_articles),
         "pending_evidence_fingerprint": fingerprint(

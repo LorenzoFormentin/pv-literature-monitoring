@@ -207,3 +207,44 @@ reviewing Word attempt files remain as documented in Block 2.
 - The working diff has 74 paths, including 23 new files. Review of the changed paths and contents found source, configuration examples, contracts, documentation and synthetic fixtures. The scan found no forbidden artifacts, binary files or known credential signatures. Real environment files are outside the diff.
 - The dedicated API, Edge and worker processes exited. The isolated containers, network, volumes, frontend image, browser profile, downloaded documents and pytest temporary files were removed. The final checks found no matching listener, Docker resource, process or Git lock.
 - The synthetic run does not determine clinical eligibility policy, calibrated coverage, individual reviewer identity, production storage/retention guarantees or Figma live fidelity. The risk of approving an eligible historical reference while a pair is pending, the external write and file-orphan boundaries, and the T25/T26 follow-ups remain documented in ADR 0023.
+
+## PR 25 independent review follow-up
+
+Both findings were reproduced against the published implementation. Six
+new or updated assertions failed before the corrections, with the POSIX
+permission case skipped on Windows.
+
+- `test_approval_discloses_stale_or_unknown_comparison_catalog` persists the
+  T22 job contract in PostgreSQL and changes the product catalog through the
+  product row. It checks stale and missing historical versions, fresh
+  disclosure, invalidation of the earlier HMAC, and the facts in the final
+  decision. Comparison input and policy facts remain distinct from current
+  facts. The eligibility rules and existing approved decisions are unchanged.
+- Word worker tests distinguish the first and second retryable failures,
+  the final failure and the expiry of a final lease. Existing CLI tests
+  exercise explicit requeue. A new test forces the report audit transaction
+  to roll back after flushing an event and then verifies a retry and
+  successful publication without a terminal event. Legacy pending events
+  remain in the audit trail and are interpreted by their recorded state.
+- The frontend renders distinct obsolete and unknown catalog explanations.
+  Edge against live FastAPI verified both explanations and that confirmation
+  still requires acknowledgement. Vitest passed 55 tests. Frontend lint,
+  Prettier, typecheck and build passed.
+- The focused Windows backend run passed 56 tests with the unprivileged
+  directory permission case skipped. That case and the filesystem checks
+  passed separately under Linux as the unprivileged application user
+  (five tests). The full Windows backend run uses a separate empty database.
+- The audit action catalog is application code. PostgreSQL stores action
+  names as text, so the new action needs no schema migration. The existing
+  OpenAPI contract and generated TypeScript shape are unchanged.
+- GitHub Actions run 74 on the previous PR commit failed the six T23
+  checkpoint cases because its depth-one checkout lacked the pinned T23
+  commit. A local Git check reproduced the missing objects at depth one
+  and confirmed both sources after fetching full history. The Python CI
+  checkout now includes history and keeps the original checkpoint tests.
+- The final Windows backend suite passed 573 tests with zero failures and
+  two POSIX-only skips. It ran with PostgreSQL 17, Qdrant 1.20.3, the real
+  PostgreSQL checkpointer and the optional Redis/Celery integration tests.
+  Migration, ORM and OpenAPI checks passed as part of this run. The separate
+  Linux result covers both skipped cases. Ruff, Ruff format check and
+  `git diff --check` passed.

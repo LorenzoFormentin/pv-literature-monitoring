@@ -61,6 +61,7 @@ class Action(StrEnum):
     CASE_CLINICALLY_REJECTED = "case.clinically_rejected"
     CASE_REPORT_DOWNLOADED = "case.report_downloaded"
     CASE_REPORT_GENERATED = "case.report_generated"
+    CASE_REPORT_ATTEMPT_FAILED = "case.report_attempt_failed"
     CASE_REPORT_FAILED = "case.report_failed"
     CASE_REPORT_REQUEUED = "case.report_requeued"
     DUPLICATE_DECIDED = "duplicate.decided"
@@ -144,6 +145,7 @@ RULES: dict[Action, Rule] = {
     Action.CASE_DUPLICATE_REVIEW_CLEARED: Rule("case", ("new_value",)),
     Action.CASE_REPORT_DOWNLOADED: Rule("case", ("new_value",), user_only=True),
     Action.CASE_REPORT_GENERATED: Rule("case", ("new_value",)),
+    Action.CASE_REPORT_ATTEMPT_FAILED: Rule("case", ("new_value",)),
     Action.CASE_REPORT_FAILED: Rule("case", ("new_value",)),
     Action.CASE_REPORT_REQUEUED: Rule("case", ("new_value",)),
 }

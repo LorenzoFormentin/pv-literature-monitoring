@@ -1,5 +1,6 @@
 """Clinical sheet contracts on the migrated PostgreSQL schema."""
 
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -8,7 +9,7 @@ from sqlalchemy import select
 from test_postgres import new_case, sqlstate
 from test_postgres import session as session
 
-from app import clinical_decisions
+from app import approval_coverage, clinical_decisions
 from app.case_detail import load_detail
 from app.case_queries import Filters, by_article, by_event, by_journal, status_counts
 from app.case_reports import approved_sheet
@@ -30,6 +31,7 @@ from app.models import (
     DuplicateCandidate,
     IndexingJob,
     Journal,
+    Product,
 )
 
 
@@ -310,6 +312,75 @@ def test_secret_rotation_invalidates_uncommitted_disclosure(session):
     )
     assert fresh.coverage_token != old.coverage_token
     assert case.status == "to_be_reviewed"
+
+
+@pytest.mark.parametrize("historical_catalog", [True, False])
+def test_approval_discloses_stale_or_unknown_comparison_catalog(session, historical_catalog):
+    from agent.case_similarity import Catalog
+    from app.approval_coverage import fingerprint
+
+    case = new_case(session)
+    case.synthetic_fixture = True
+    product = Product(active_ingredient=uuid4().hex)
+    session.add(product)
+    session.flush()
+
+    def catalog_version():
+        return Catalog(
+            session.execute(
+                select(Product.active_ingredient, Product.brand_names, Product.synonyms)
+            )
+        ).version
+
+    catalog_a = catalog_version()
+    now = datetime.now(UTC)
+    policy_hash = fingerprint(approval_coverage.case_policy().model_dump())
+    coverage = {"origin_input_revision": "synthetic-input"}
+    if historical_catalog:
+        coverage["catalog_version"] = catalog_a
+    session.add_all(
+        [
+            CaseDedupJob(
+                case_id=case.id,
+                completed_at=now,
+                outcome="completed",
+                revision="vector-a",
+                input_revision="synthetic-input",
+                policy_hash=policy_hash,
+                coverage=coverage,
+            ),
+            IndexingJob(case_id=case.id, completed_at=now, vector_profile={"revision": "vector-a"}),
+        ]
+    )
+    settings = Settings(
+        synthetic_clinical_approval_enabled=True, jwt_secret="x" * 32, indexing_enabled=True
+    )
+    request = Approval(expected_version=0, attested=True, justification="Synthetic catalog review")
+    old_token = disclose(session, case.id, request, settings)
+    original = approval_coverage.describe_coverage(session, case.id, case.article_id, settings)
+    assert "comparison_catalog_obsolete" not in original["reasons"]
+    assert ("comparison_catalog_unknown" in original["reasons"]) != historical_catalog
+    product.synonyms = ["Synthetic catalog change"]
+    session.flush()
+    catalog_b = catalog_version()
+    assert catalog_b != catalog_a
+    with pytest.raises(HTTPException) as stale, session.begin_nested():
+        approve_case(session, case.id, "user", "approval-contract", old_token, settings)
+    assert stale.value.detail["code"] == "coverage_changed"
+    latest = stale.value.detail["coverage"]
+    reason = "comparison_catalog_obsolete" if historical_catalog else "comparison_catalog_unknown"
+    assert reason in latest["reasons"]
+    assert latest["catalog_version"] == catalog_b
+    assert latest["comparison_catalog_version"] == (catalog_a if historical_catalog else None)
+    assert "comparison_input_obsolete" not in latest["reasons"]
+    assert "comparison_policy_obsolete" not in latest["reasons"]
+    assert latest["comparison_policy_hash"] == latest["case_policy_hash"] == policy_hash
+    assert latest["comparison_covered_input_revision"] == latest["comparison_input_revision"]
+    new_token = stale.value.detail["coverage_token"]
+    assert new_token != old_token.coverage_token
+    confirmed = request.model_copy(update={"coverage_token": new_token})
+    approve_case(session, case.id, "user", "approval-contract", confirmed, settings)
+    assert session.get_one(ClinicalDecision, case.id).facts["coverage"] == latest
 
 
 def test_approval_replay_still_requires_dev_gate(session):

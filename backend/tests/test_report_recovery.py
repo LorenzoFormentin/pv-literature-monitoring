@@ -408,16 +408,77 @@ def test_storage_failure_is_bounded_and_report_is_recoverable(job, monkeypatch, 
     with sessions() as db:
         failures = db.scalars(
             select(AuditEvent)
-            .where(AuditEvent.action == "case.report_failed")
+            .where(AuditEvent.action.in_(("case.report_attempt_failed", "case.report_failed")))
             .order_by(AuditEvent.id)
         ).all()
-        assert [event.new_value["attempt"] for event in failures] == [1, 2, 3]
-        assert failures[-1].new_value["state"] == "failed"
+        assert [
+            (event.action, event.new_value["attempt"], event.new_value["state"])
+            for event in failures
+        ] == [
+            ("case.report_attempt_failed", 1, "pending"),
+            ("case.report_attempt_failed", 2, "pending"),
+            ("case.report_failed", 3, "failed"),
+        ]
     result = run_cli(env, str(report_id))
     assert result.returncode == 0, result.stderr
     replacement = int(result.stdout.removeprefix("Queued report "))
     assert reports.process_report(root)
     check_published(sessions, case_id, replacement, root, 1)
+
+
+def test_temporary_word_failure_is_atomic_and_can_recover(job, monkeypatch):
+    sessions, case_id, report_id, root, _ = job
+    record = reports.record_event
+
+    def deny(*args):
+        raise OSError("Synthetic temporary rendering failure")
+
+    def rollback(db, event):
+        record(db, event)
+        raise RuntimeError("Synthetic audit failure")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(reports, "render", deny)
+        fault.setattr(reports, "record_event", rollback)
+        with pytest.raises(RuntimeError, match="Synthetic audit failure"):
+            reports.process_report(root)
+    with sessions() as db:
+        report = db.get_one(CaseReport, report_id)
+        assert report.state == "generating" and report.attempts == 1 and report.lease
+        assert (
+            db.scalar(
+                select(AuditEvent.id).where(
+                    AuditEvent.action.in_(("case.report_attempt_failed", "case.report_failed"))
+                )
+            )
+            is None
+        )
+    make_due(sessions, report_id)
+    with monkeypatch.context() as fault:
+        fault.setattr(reports, "render", deny)
+        assert reports.process_report(root)
+    make_due(sessions, report_id)
+    assert reports.process_report(root)
+    check_published(sessions, case_id, report_id, root, 3)
+    with sessions() as db:
+        findings = db.execute(
+            select(AuditEvent.action, AuditEvent.new_value)
+            .where(
+                AuditEvent.action.in_(
+                    (
+                        "case.report_attempt_failed",
+                        "case.report_failed",
+                        "case.report_generated",
+                        "case.report_requeued",
+                    )
+                )
+            )
+            .order_by(AuditEvent.id)
+        ).all()
+        assert [(action, detail["attempt"]) for action, detail in findings] == [
+            ("case.report_attempt_failed", 2),
+            ("case.report_generated", 3),
+        ]
 
 
 def run_cli(env, argument):

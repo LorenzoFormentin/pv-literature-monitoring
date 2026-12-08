@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { casePath, isOpen, type CaseRecord } from "./cases";
+import {
+  casePath,
+  coverageReasonLabel,
+  isOpen,
+  type CaseRecord,
+} from "./cases";
+
+it("distinguishes an obsolete comparison catalog from missing history", () => {
+  expect(coverageReasonLabel("comparison_catalog_obsolete")).toContain(
+    "older product catalog",
+  );
+  expect(coverageReasonLabel("comparison_catalog_unknown")).toContain(
+    "was not recorded",
+  );
+  expect(coverageReasonLabel("pending_case_candidates")).toBe(
+    "pending case candidates",
+  );
+});
 
 const record = (
   id: string,
