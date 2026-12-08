@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from agent.providers import EmbeddingProvider, LLMError
 from app.audit import AgentDetails, Event, record_event
+from app.field_values import effective_value_sql
 from app.indexing_jobs import enqueue_case_comparison, enqueue_indexing
 from app.models import Article, Case, CaseField, CaseSchema, IndexingJob
 from app.qdrant_client import Collection, QdrantClient, QdrantError
@@ -47,13 +48,13 @@ def article_document(article: Article) -> tuple[str, dict[str, JsonValue]]:
 
 def case_document(db: Session, case: Case) -> tuple[str, dict[str, JsonValue], str]:
     fields = db.execute(
-        select(CaseSchema.field_key, CaseField.operator_value, CaseField.ai_value)
+        select(CaseSchema.field_key, effective_value_sql())
         .join(CaseField, CaseField.field_id == CaseSchema.id)
         .where(
             CaseField.case_id == case.id, CaseSchema.field_key.in_([key for key, _ in CASE_FIELDS])
         )
     )
-    values = {key: edited if edited is not None else extracted for key, edited, extracted in fields}
+    values = {key: value for key, value in fields}
     summary, payload = case_document_values(case.id, case.article_id, case.status, values)
     return summary, payload, case_preprocessing(values.get("active_substance"))
 

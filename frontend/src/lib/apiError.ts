@@ -15,7 +15,14 @@ export function errorDetail(body: unknown): string | undefined {
     .join("; ");
 }
 
-export function errorMessage(status?: number, detail?: string): string {
+export function errorMessage(
+  status?: number,
+  detail?: string,
+  code?: string,
+): string {
   if (status === 401) return "Your session has ended. Sign in again.";
+  if (code === "duplicate_review_blocked")
+    return "A possible duplicate needs review before you can continue.";
+  if (code === "report_unavailable") return "The Word report is unavailable.";
   return detail ?? "The server cannot be reached. Try again.";
 }

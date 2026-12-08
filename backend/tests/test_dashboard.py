@@ -125,6 +125,63 @@ def test_a_visitor_is_refused_and_both_roles_can_read(db: Session) -> None:
     read("superadmin")
 
 
+def test_approved_this_week_uses_half_open_utc_week(db, monkeypatch):
+    from app.models import CaseRevision, ClinicalDecision
+
+    monday = datetime(2035, 1, 1, tzinfo=UTC)
+    assert monday.weekday() == 0
+
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return (monday + timedelta(days=2)).astimezone(tz)
+
+    monkeypatch.setattr(dashboard_routes, "datetime", FrozenDateTime)
+    [article] = articles(db, "cases_created")
+    for index, timestamp in enumerate(
+        (
+            monday - timedelta(microseconds=1),
+            monday,
+            monday + timedelta(days=7, microseconds=-1),
+            monday + timedelta(days=7),
+        )
+    ):
+        case = Case(
+            article_id=article.id,
+            type="possible_adverse_case",
+            status="approved",
+            day_zero=monday.date(),
+        )
+        db.add(case)
+        db.flush()
+        db.add(
+            CaseRevision(
+                case_id=case.id,
+                version=1,
+                schema_version="synthetic",
+                actor_role="user",
+                snapshot={},
+            )
+        )
+        db.flush()
+        db.add(
+            ClinicalDecision(
+                case_id=case.id,
+                version=1,
+                outcome="approved",
+                previous_status="to_be_reviewed",
+                actor_role="user",
+                reason="Synthetic",
+                key=f"synthetic-{index}",
+                request_hash="a" * 64,
+                facts={},
+                created_at=timestamp,
+            )
+        )
+    db.commit()
+    assert read()["approved_this_week"] == 2
+
+
 def test_legacy_case_types_are_not_counted_as_candidate_pairs(db: Session) -> None:
     cases(db, "to_be_reviewed", "possible_adverse_case", 2)
     cases(db, "to_be_reviewed", "possible_duplicate", 1)
@@ -260,6 +317,7 @@ def test_the_answer_holds_counts_and_source_names_only_and_reading_writes_no_aud
         "cases_awaiting_duplicate_review",
         "cases_excluded_duplicate",
         "in_progress",
+        "approved_this_week",
         "last_search",
         "notices",
     }

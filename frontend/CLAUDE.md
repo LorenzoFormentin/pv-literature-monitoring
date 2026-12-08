@@ -25,10 +25,10 @@
   Pages only compose; shared pieces go in `src/components/`, section pieces in `src/features/<section>/`.
 - Build a shared component the second time something repeats; no long files, no copy-paste between screens.
 - Styles are co-located CSS Modules; no CSS framework or UI library. New libraries need approval.
-- Sample data lives only in `src/mocks/`, never inline in components, until the backend endpoint exists. Adverse events
-  lists read the API (state in the address, `lib/caseList.ts`); case pages show a notice for a real case number until T18
-  (`RealCaseGuard`, ADR 0016). The detail of a real case reads the API (`features/cases/detail/`, `lib/caseDetail.ts`);
-  `/approve` and `/approved` keep the notice until T24 (ADR 0017). The T23 comparison routes are typed
+- Sample data lives only in `src/mocks/`, never inline in components. Adverse events lists read the API
+  (state in the address, `lib/caseList.ts`). The detail of a real case reads the API
+  (`features/cases/detail/`, `lib/caseDetail.ts`);
+  `/approve` and `/approved` read the T24 API for real case IDs (ADR 0023). The T23 comparison routes are typed
   (`/duplicates/:level/:id`), and a legacy numeric case URL filters the queue. Use backend-provided
   exclusion options and review versions (ADR 0022). The Dashboard reads the API
   (`lib/dashboard.ts`; its work queue is the T17 event list with `QUEUE_DEFAULTS`); times are shown in UTC (ADR 0018).

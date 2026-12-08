@@ -1,4 +1,4 @@
-import { useLocation } from "react-router";
+import { useLocation, useParams } from "react-router";
 import { Badge } from "../../components/ui/Badge";
 import { PendingButton } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -7,13 +7,24 @@ import layout from "../../components/ui/Layout.module.css";
 import { Notice } from "../../components/ui/Notice";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { TYPE_LABELS } from "../../lib/cases";
+import { isRealCaseId } from "../../lib/caseList";
 import { formatDay } from "../../lib/format";
 import { REPORT } from "../../mocks/caseDetail";
 import { NotFoundPage } from "../NotFoundPage";
 import { SeriousBadge, StatusBadge } from "./badges";
+import { RealApprovedPage } from "./RealApprovedPage";
 import { useRecord } from "./useRecord";
 
 export function ApprovedPage() {
+  const { id } = useParams();
+  return id && isRealCaseId(id) ? (
+    <RealApprovedPage key={id} id={id} />
+  ) : (
+    <SampleApprovedPage />
+  );
+}
+
+function SampleApprovedPage() {
   const record = useRecord();
   const preview = useLocation().state?.preview === true;
   if (!record || (record.status !== "approved" && !preview))

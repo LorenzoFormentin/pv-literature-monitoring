@@ -224,6 +224,7 @@ def test_a_search_keeps_what_names_a_product(world: World) -> None:
     assert run.outcome == "succeeded"
     assert run.counts == {
         "awaiting_duplicate_review": 0,
+        "awaiting_clinical_review": 0,
         "sources": 1,
         "sources_failed": 0,
         "new_articles": 3,
@@ -649,6 +650,133 @@ def test_cases_are_created_with_their_passages_and_no_values_in_the_audit(world:
     world.enable_screening(extraction=True)  # no answer: a call would fail the test
     assert world.search().counts["cases_created"] == 0
     assert len(world.db.scalars(select(Case).where(Case.article_id == article.id)).all()) == 2
+
+
+@pytest.mark.parametrize("fault", [None, "before_interrupt", "after_resume"])
+def test_clinical_article_pause_waits_for_each_case_after_run_closure(
+    world: World, fault: str | None
+) -> None:
+    from agent import duplicate_pause
+    from app.clinical_decisions import Rejection, reject_case
+    from app.models import DuplicatePause
+
+    url = world.scraper.add("issue", "clinical", SECRET)
+    world.enable_screening(
+        RELEVANT,
+        {"cases": [case(world, **FULL), case(world, patient_age=("40 years", [0]))]},
+        extraction=True,
+    )
+    world.deps = replace(world.deps, clinical_review_enabled=True)
+    if fault == "before_interrupt":
+        prepare = graph.prepare_clinical_pause
+
+        def interrupt_preparation(*args):
+            assert prepare(*args) is not None
+            raise RuntimeError("Synthetic failure after clinical cohort commit")
+
+        with world.monkeypatch.context() as patch:
+            patch.setattr(graph, "prepare_clinical_pause", interrupt_preparation)
+            with pytest.raises(RuntimeError, match="clinical cohort commit"):
+                world.search()
+        graph.resume_duplicate_review(world.deps)
+        task, args = world.queue.pop(0)
+        task(*args)
+        run = world.db.get_one(SearchRun, args[0])
+        world.db.refresh(run)
+    else:
+        run = world.search()
+    article = world.article(url)
+    pause = world.db.scalar(graph.active_pause(article.id, "clinical"))
+    assert pause is not None
+    pause_id = pause.id
+    assert pause.state == "waiting"
+    assert run.finished_at is not None
+    assert run.counts["awaiting_clinical_review"] == 1
+    cases = world.db.scalars(select(Case.id).where(Case.article_id == article.id)).all()
+    assert len(cases) == 2
+    for index, case_id in enumerate(cases):
+        reject_case(
+            world.db,
+            case_id,
+            "user",
+            uuid4().hex,
+            Rejection(expected_version=0, reason="Synthetic decision"),
+        )
+        world.db.commit()
+        if index == 1 and fault == "after_resume":
+            update_checkpoint = duplicate_pause.update_checkpoint
+
+            def suspend_finalization(
+                session, generation, lease, snapshot, original=update_checkpoint
+            ):
+                if snapshot.values.get("resumed_clinical_pause_id") == generation:
+                    raise RuntimeError("Synthetic failure after clinical resume")
+                return original(session, generation, lease, snapshot)
+
+            with world.monkeypatch.context() as patch:
+                patch.setattr(duplicate_pause, "update_checkpoint", suspend_finalization)
+                graph.resume_duplicate_review(world.deps)
+            world.db.expire_all()
+            pending = world.db.get_one(DuplicatePause, pause_id)
+            assert pending.completed_at is None and pending.diagnostic == "RuntimeError"
+            pending.available_at = world.db.scalar(select(func.clock_timestamp()))
+            world.db.commit()
+        graph.resume_duplicate_review(world.deps)
+        world.db.expire_all()
+        assert world.db.get_one(DuplicatePause, pause_id).state == (
+            "waiting" if index == 0 else "resumed"
+        )
+
+
+def test_new_searches_leave_clinical_threads_to_resume_worker(world: World) -> None:
+    from app.clinical_decisions import Rejection, reject_case
+    from app.models import DuplicatePause
+
+    url = world.scraper.add("issue", "clinical-next-run", SECRET)
+    world.enable_screening(RELEVANT, {"cases": [case(world, **FULL)]}, extraction=True)
+    world.deps = replace(world.deps, clinical_review_enabled=True)
+    original = world.search()
+    article = world.article(url)
+    article_id = article.id
+    case_id = world.db.scalar(select(Case.id).where(Case.article_id == article_id))
+    pause_id = world.db.scalars(graph.active_pause(article_id, "clinical")).one().id
+    config = {"configurable": {"thread_id": str(article_id)}}
+
+    def checkpoint():
+        with graph.checkpointer() as saver:
+            return graph.build_graph(world.deps).compile(checkpointer=saver).get_state(config)
+
+    paused = checkpoint()
+    assert original.outcome == "succeeded" and original.finished_at is not None
+    assert original.counts["awaiting_clinical_review"] == 1
+    recent = original.id
+    for phase in ("waiting", "failed", "due", "resumed"):
+        if phase == "failed":
+            pause = world.db.get_one(DuplicatePause, pause_id)
+            pause.state, pause.diagnostic, pause.available_at = "failed", "attempts_exhausted", None
+            world.db.commit()
+        if phase == "due":
+            reject_case(
+                world.db,
+                case_id,
+                "user",
+                uuid4().hex,
+                Rejection(expected_version=0, reason="Synthetic decision"),
+            )
+            pause = world.db.get_one(DuplicatePause, pause_id)
+            pause.state = "recovering"
+            pause.available_at = world.db.scalar(select(func.clock_timestamp()))
+            world.db.commit()
+        if phase == "resumed":
+            graph.resume_duplicate_review(world.deps)
+            paused = checkpoint()
+            assert paused.values["resumed_clinical_pause_id"] == pause_id
+            assert not paused.next and not paused.interrupts
+        subsequent = world.search()
+        assert subsequent.id > recent and subsequent.outcome == "succeeded"
+        assert subsequent.finished_at is not None
+        assert checkpoint().config == paused.config
+        recent = subsequent.id
 
 
 def test_priority_follows_the_seriousness(world: World) -> None:

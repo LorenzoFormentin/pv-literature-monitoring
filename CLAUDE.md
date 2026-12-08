@@ -26,8 +26,9 @@ case extraction exist but are **off** (`SCREENING_ENABLED` and `EXTRACTION_ENABL
 data processing agreement and an EU region, no article text goes to a model, and articles wait as `selected` or
 `screened_in`. The screening criteria, the case fields (16 placeholders) and the priority rules are placeholders. T21 adds article duplicate candidates in PostgreSQL (ADR 0020).
 T22 adds case duplicate evidence and asynchronous explanations (ADR 0021). The T22 policy
-and explanations ship inactive. T22 is merged in PR #23. T23 adds prototype duplicate review,
-explicit logical exclusion, and durable graph resume (ADR 0022).
+and explanations ship inactive. T22 is merged in PR #23. T23 was merged in PR #24 and adds prototype
+duplicate review, explicit logical exclusion, and durable graph resume (ADR 0022).
+The local T24 implementation adds clinical revision and reporting for isolated synthetic DEV (ADR 0023).
 **Next:** first real search by 31 December 2026 (terms of use confirmed in writing, products given); `check_azure` with the
 Azure details in `infra/.env`. T20 indexing is implemented and disabled by default (ADR 0019). **Deferred:** T12 (more pilot sources).
 
@@ -154,6 +155,9 @@ journal → article (paper) → 0..n cases. A **record** is always a possible ad
 to the case, never to the article or journal. `sources` (websites) are distinct from `journals`.
 
 ## Audit trail
+
+T24 adds versioned clinical sheets and decision references. See ADR 0023 for the DEV-only
+approval setting, report recovery, clinical pauses and pending PV decisions.
 
 Every agent and operator action writes an event to `audit_events` (append-only: never UPDATE/DELETE), only through
 `record_event` in `backend/app/audit.py`, in the same transaction as the change. Closed action catalogue (ADR 0003);

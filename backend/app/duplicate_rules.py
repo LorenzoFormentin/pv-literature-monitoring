@@ -136,7 +136,7 @@ def clinical_blocked(case=Case):  # noqa: ANN001, ANN201
 
 
 def clinical_visible(case=Case):  # noqa: ANN001, ANN201
-    return and_(case.status != "excluded_duplicate", ~clinical_blocked(case))
+    return and_(case.status.not_in(EXCLUDED_STATES), ~clinical_blocked(case))
 
 
 def incident_case(case_id: int):  # noqa: ANN201

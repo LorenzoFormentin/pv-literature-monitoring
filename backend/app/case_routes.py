@@ -1,18 +1,26 @@
-"""Adverse events: the three lists and the detail of a case. Read-only, both roles (ADR 0016, 0017).
-
-Reads write no audit event. Approval, rejection and edits arrive with T24.
-"""
+"""Operational case views and authenticated clinical review (ADRs 0016, 0017 and 0023)."""
 
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from app import case_queries as queries
-from app.auth import require_user
+from app.auth import SessionInfo, require_same_origin, require_user
 from app.case_detail import CaseDetail, load_detail
 from app.case_queries import MAX_PAGE_SIZE, MAX_QUERY_LENGTH, Direction, Filters
+from app.case_reports import ApprovedSheet, ReportInfo, approved_sheet, download, get_report
+from app.clinical_decisions import (
+    Approval,
+    ClinicalDecisionResult,
+    Rejection,
+    approve_case,
+    reject_case,
+)
+from app.clinical_draft import ClinicalDraft, load_draft
+from app.clinical_edits import DraftEdit, save_draft
+from app.config import Settings
 from app.db import get_session
 
 router = APIRouter(prefix="/cases", tags=["cases"], dependencies=[Depends(require_user)])
@@ -101,6 +109,8 @@ class EventRow(BaseModel):
     id: int
     article_id: int
     article_title: str
+    article_original_title: str | None = None
+    report_id: int | None = None
     journal_id: int | None
     journal_name: str | None
     source_type: str | None
@@ -206,6 +216,8 @@ def events(
             id=r.id,
             article_id=r.article_id,
             article_title=r.title,
+            article_original_title=r.article_original_title,
+            report_id=r.report_id,
             journal_id=r.journal_id,
             journal_name=r.journal_name,
             source_type=r.source_type,
@@ -224,23 +236,122 @@ def events(
 
 
 @router.get("/status-counts")
-def status_counts(f: Chosen) -> StatusCounts:
+def status_counts(
+    f: Chosen, view: Literal["event", "article", "journal"] = "event"
+) -> StatusCounts:
     """Cases per status under every filter but the status: the numbers on the tabs."""
     with get_session() as db:
-        return StatusCounts(counts=queries.status_counts(db, f))
+        return StatusCounts(counts=queries.status_counts(db, f, event_view=view == "event"))
 
 
 NOT_FOUND = "Case not found"
 MAX_CASE_ID = 2**63 - 1  # the largest number the database can hold
 
 
-@router.get("/{case_id}", responses={404: {"description": NOT_FOUND}})
-def detail(case_id: str) -> CaseDetail:
-    """One case. An id that is not a positive whole number is as unknown as a missing case."""
-    if not (case_id.isascii() and case_id.isdigit()) or not 0 < int(case_id) <= MAX_CASE_ID:
+def parse_case_id(case_id: str) -> int:
+    if (
+        len(case_id.lstrip("0")) > len(str(MAX_CASE_ID))
+        or not case_id.isascii()
+        or not case_id.isdigit()
+    ):
         raise HTTPException(404, NOT_FOUND)
+    value = int(case_id.lstrip("0") or "0")
+    if not 0 < value <= MAX_CASE_ID:
+        raise HTTPException(404, NOT_FOUND)
+    return value
+
+
+@router.get("/{case_id}/draft", responses={404: {"description": NOT_FOUND}})
+def draft(case_id: str) -> ClinicalDraft:
     with get_session() as db:
-        found = load_detail(db, int(case_id), operative=True)
+        found = load_draft(db, parse_case_id(case_id))
     if found is None:
         raise HTTPException(404, NOT_FOUND)
     return found
+
+
+@router.patch("/{case_id}/draft", dependencies=[Depends(require_same_origin)])
+def patch_draft(
+    case_id: str,
+    edit: DraftEdit,
+    session: Annotated[SessionInfo, Depends(require_user)],
+    idempotency_key: Annotated[
+        str, Header(min_length=16, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
+    ],
+) -> ClinicalDraft:
+    with get_session() as db:
+        result = save_draft(db, parse_case_id(case_id), session.role, idempotency_key, edit)
+        db.commit()
+        return result
+
+
+@router.post("/{case_id}/reject", dependencies=[Depends(require_same_origin)])
+def reject(
+    case_id: str,
+    body: Rejection,
+    session: Annotated[SessionInfo, Depends(require_user)],
+    idempotency_key: Annotated[
+        str, Header(min_length=16, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
+    ],
+) -> ClinicalDecisionResult:
+    with get_session() as db:
+        result = reject_case(db, parse_case_id(case_id), session.role, idempotency_key, body)
+        db.commit()
+        return result
+
+
+@router.post("/{case_id}/approve", dependencies=[Depends(require_same_origin)])
+def approve(
+    case_id: str,
+    body: Approval,
+    session: Annotated[SessionInfo, Depends(require_user)],
+    idempotency_key: Annotated[
+        str, Header(min_length=16, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
+    ],
+) -> ClinicalDecisionResult:
+    with get_session() as db:
+        result = approve_case(
+            db, parse_case_id(case_id), session.role, idempotency_key, body, Settings()
+        )
+        db.commit()
+        return result
+
+
+@router.get("/{case_id}", responses={404: {"description": NOT_FOUND}})
+def detail(case_id: str) -> CaseDetail:
+    """One case. An id that is not a positive whole number is as unknown as a missing case."""
+    with get_session() as db:
+        found = load_detail(db, parse_case_id(case_id), operative=True)
+    if found is None:
+        raise HTTPException(404, NOT_FOUND)
+    return found
+
+
+@router.get("/{case_id}/approved")
+def approved(case_id: str) -> ApprovedSheet:
+    with get_session() as db:
+        return approved_sheet(db, parse_case_id(case_id))
+
+
+@router.get("/{case_id}/reports/{report_id}")
+def report_status(case_id: str, report_id: str) -> ReportInfo:
+    with get_session() as db:
+        return ReportInfo.model_validate(
+            get_report(db, parse_case_id(case_id), parse_case_id(report_id))
+        )
+
+
+@router.get("/{case_id}/reports/{report_id}/download")
+def download_report(
+    case_id: str, report_id: str, session: Annotated[SessionInfo, Depends(require_user)]
+) -> Response:
+    with get_session() as db:
+        response = download(
+            db,
+            parse_case_id(case_id),
+            parse_case_id(report_id),
+            session.role,
+            Settings().storage_path,
+        )
+        db.commit()
+        return response

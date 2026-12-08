@@ -146,6 +146,109 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/cases/{case_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve */
+    post: operations["approve_cases__case_id__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/cases/{case_id}/approved": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Approved */
+    get: operations["approved_cases__case_id__approved_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/cases/{case_id}/draft": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Draft */
+    get: operations["draft_cases__case_id__draft_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Patch Draft */
+    patch: operations["patch_draft_cases__case_id__draft_patch"];
+    trace?: never;
+  };
+  "/cases/{case_id}/reject": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reject */
+    post: operations["reject_cases__case_id__reject_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/cases/{case_id}/reports/{report_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Report Status */
+    get: operations["report_status_cases__case_id__reports__report_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/cases/{case_id}/reports/{report_id}/download": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download Report */
+    get: operations["download_report_cases__case_id__reports__report_id__download_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/dashboard": {
     parameters: {
       query?: never;
@@ -410,6 +513,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** Approval */
+    Approval: {
+      /**
+       * Attested
+       * @constant
+       */
+      attested: true;
+      citation?: components["schemas"]["CitationEdit"];
+      /** Coverage Token */
+      coverage_token?: string | null;
+      /** Expected Version */
+      expected_version: number;
+      /** Fields */
+      fields?: {
+        [key: string]: components["schemas"]["FieldEdit"];
+      };
+      /** Justification */
+      justification: string;
+      /** Reason */
+      reason?: string | null;
+    };
+    /** ApprovedSheet */
+    ApprovedSheet: {
+      /**
+       * Approved At
+       * Format: date-time
+       */
+      approved_at: string;
+      /** Case Id */
+      case_id: number;
+      /** Justification */
+      justification: string;
+      report: components["schemas"]["ReportInfo"] | null;
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: "user" | "superadmin";
+      /** Schema Version */
+      schema_version: string;
+      sheet: components["schemas"]["DraftContent"];
+      /** Version */
+      version: number;
+    };
     /** ArticleInfo */
     ArticleInfo: {
       /** Access Type */
@@ -506,6 +653,8 @@ export interface components {
       priority: ("high" | "medium" | "low") | null;
       /** Rejection Reason */
       rejection_reason: string | null;
+      /** Report Id */
+      report_id?: number | null;
       /** Seriousness */
       seriousness: ("serious" | "non_serious") | null;
       /**
@@ -524,8 +673,78 @@ export interface components {
        */
       type: "possible_adverse_case" | "possible_duplicate";
     };
+    /** CitationEdit */
+    CitationEdit: {
+      /** Authors */
+      authors?: string[] | null;
+      /** Citation Url */
+      citation_url?: string | null;
+      /** Doi */
+      doi?: string | null;
+      /** Journal */
+      journal?: string | null;
+      /** Pages */
+      pages?: string | null;
+      /** Title */
+      title?: string | null;
+      /** Volume */
+      volume?: string | null;
+      /** Year */
+      year?: number | null;
+    };
+    /** ClinicalDecisionResult */
+    ClinicalDecisionResult: {
+      /**
+       * Actor Role
+       * @enum {string}
+       */
+      actor_role: "user" | "superadmin";
+      /** Case Id */
+      case_id: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Outcome
+       * @enum {string}
+       */
+      outcome: "approved" | "excluded_rejected";
+      /** Previous Status */
+      previous_status: string;
+      /** Version */
+      version: number;
+    };
+    /** ClinicalDraft */
+    ClinicalDraft: {
+      article: components["schemas"]["ArticleInfo"];
+      /** Can Approve */
+      can_approve: boolean;
+      case: components["schemas"]["CaseInfo"];
+      citation: components["schemas"]["DraftCitation"];
+      citation_original: components["schemas"]["DraftCitation"];
+      /** Fields */
+      fields: components["schemas"]["DraftField"][];
+      /** Saved At */
+      saved_at: string | null;
+      /**
+       * Schema Origin
+       * @constant
+       */
+      schema_origin: "available_definitions";
+      /** Schema Version */
+      schema_version: string;
+      /** Version */
+      version: number;
+    };
     /** DashboardInfo */
     DashboardInfo: {
+      /**
+       * Approved This Week
+       * @default 0
+       */
+      approved_this_week: number;
       /** Cases Awaiting Duplicate Review */
       cases_awaiting_duplicate_review: number;
       /** Cases Excluded Duplicate */
@@ -616,6 +835,70 @@ export interface components {
         [key: string]: unknown;
       } | null;
     };
+    /** DraftCitation */
+    DraftCitation: {
+      /** Authors */
+      authors: string[] | null;
+      /** Citation Url */
+      citation_url: string | null;
+      /** Doi */
+      doi: string | null;
+      /** Journal */
+      journal: string | null;
+      /** Pages */
+      pages: string | null;
+      /** Title */
+      title: string | null;
+      /** Volume */
+      volume: string | null;
+      /** Year */
+      year: number | null;
+    };
+    /** DraftContent */
+    DraftContent: {
+      citation: components["schemas"]["DraftCitation"];
+      citation_original: components["schemas"]["DraftCitation"];
+      /** Fields */
+      fields: components["schemas"]["DraftField"][];
+      /**
+       * Schema Origin
+       * @constant
+       */
+      schema_origin: "available_definitions";
+    };
+    /** DraftEdit */
+    DraftEdit: {
+      citation?: components["schemas"]["CitationEdit"];
+      /** Expected Version */
+      expected_version: number;
+      /** Fields */
+      fields?: {
+        [key: string]: components["schemas"]["FieldEdit"];
+      };
+      /** Reason */
+      reason?: string | null;
+    };
+    /** DraftField */
+    DraftField: {
+      /** Ai Model */
+      ai_model?: string | null;
+      ai_passage?: components["schemas"]["JsonValue"];
+      /** Ai Prompt Version */
+      ai_prompt_version?: string | null;
+      ai_value?: components["schemas"]["JsonValue"];
+      /**
+       * Correction
+       * @default inherit
+       * @enum {string}
+       */
+      correction: "inherit" | "set" | "cleared" | "unknown" | "not_applicable";
+      definition: components["schemas"]["FieldDefinition"];
+      /** Key */
+      key: string;
+      operator_passage?: components["schemas"]["JsonValue"];
+      operator_value?: components["schemas"]["JsonValue"];
+      value?: components["schemas"]["JsonValue"];
+    };
     /** DuplicateCounts */
     DuplicateCounts: {
       /** Article */
@@ -671,6 +954,8 @@ export interface components {
       access_type: string | null;
       /** Article Id */
       article_id: number;
+      /** Article Original Title */
+      article_original_title?: string | null;
       /** Article Title */
       article_title: string;
       /**
@@ -688,6 +973,8 @@ export interface components {
       journal_name: string | null;
       /** Priority */
       priority: ("high" | "medium" | "low") | null;
+      /** Report Id */
+      report_id?: number | null;
       /** Seriousness */
       seriousness: ("serious" | "non_serious") | null;
       /** Source Type */
@@ -770,6 +1057,39 @@ export interface components {
       /** Text */
       text: string | null;
     };
+    /** FieldDefinition */
+    FieldDefinition: {
+      /** Active */
+      active: boolean;
+      /** Derived From */
+      derived_from?: string | null;
+      /** Label */
+      label: string;
+      /** Order */
+      order: number;
+      /** Section */
+      section: string;
+      /** Todo */
+      todo?: string | null;
+      /**
+       * Type
+       * @constant
+       */
+      type: "text";
+      /** Values */
+      values?: string[] | null;
+    };
+    /** FieldEdit */
+    FieldEdit: {
+      /** Passage Blocks */
+      passage_blocks?: number[];
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "inherit" | "set" | "cleared" | "unknown" | "not_applicable";
+      value?: components["schemas"]["JsonValue"];
+    };
     /** FieldInfo */
     FieldInfo: {
       /** Ai Value */
@@ -831,6 +1151,7 @@ export interface components {
         [key: string]: number;
       };
     };
+    JsonValue: unknown;
     /** LastSearch */
     LastSearch: {
       /** Finished At */
@@ -1029,6 +1350,30 @@ export interface components {
        * @default []
        */
       synonyms: string[];
+    };
+    /** Rejection */
+    Rejection: {
+      /** Expected Version */
+      expected_version: number;
+      /** Reason */
+      reason: string;
+    };
+    /** ReportInfo */
+    ReportInfo: {
+      /** Diagnostic */
+      diagnostic: string | null;
+      /** Generated At */
+      generated_at: string | null;
+      /** Id */
+      id: number;
+      /** Size */
+      size: number | null;
+      /** State */
+      state: string;
+      /** Template Version */
+      template_version: string;
+      /** Version */
+      version: number;
     };
     /** ReviewResponsibility */
     ReviewResponsibility: {
@@ -1472,6 +1817,7 @@ export interface operations {
   status_counts_cases_status_counts_get: {
     parameters: {
       query?: {
+        view?: "event" | "article" | "journal";
         q?: string | null;
         type?: ("possible_adverse_case" | "possible_duplicate") | null;
         status?:
@@ -1546,6 +1892,264 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  approve_cases__case_id__approve_post: {
+    parameters: {
+      query?: never;
+      header: {
+        "idempotency-key": string;
+      };
+      path: {
+        case_id: string;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Approval"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClinicalDecisionResult"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  approved_cases__case_id__approved_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApprovedSheet"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  draft_cases__case_id__draft_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClinicalDraft"];
+        };
+      };
+      /** @description Case not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  patch_draft_cases__case_id__draft_patch: {
+    parameters: {
+      query?: never;
+      header: {
+        "idempotency-key": string;
+      };
+      path: {
+        case_id: string;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DraftEdit"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClinicalDraft"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  reject_cases__case_id__reject_post: {
+    parameters: {
+      query?: never;
+      header: {
+        "idempotency-key": string;
+      };
+      path: {
+        case_id: string;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Rejection"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClinicalDecisionResult"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  report_status_cases__case_id__reports__report_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+        report_id: string;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReportInfo"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  download_report_cases__case_id__reports__report_id__download_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+        report_id: string;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
       };
       /** @description Validation Error */
       422: {

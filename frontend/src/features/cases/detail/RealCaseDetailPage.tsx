@@ -1,12 +1,15 @@
 import { Badge } from "../../../components/ui/Badge";
-import { PendingButton } from "../../../components/ui/Button";
+import { ButtonLink } from "../../../components/ui/Button";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import layout from "../../../components/ui/Layout.module.css";
 import { Notice } from "../../../components/ui/Notice";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { TYPE_LABELS } from "../../../lib/cases";
+import { caseNumber } from "../../../lib/caseList";
 import { NotFoundPage } from "../../NotFoundPage";
 import { ListPriority, ListSeriousness, StatusBadge } from "../badges";
+import { RejectDialog } from "../RejectDialog";
+import { ReportDownload } from "../ReportDownload";
 import { ArticleCard } from "./ArticleCard";
 import { CaseDataCard } from "./CaseDataCard";
 import { PassagesList } from "./PassagesList";
@@ -15,9 +18,63 @@ import { ScreeningCard, SourceCard } from "./SidebarCards";
 import { useCaseDetail } from "./useCaseDetail";
 import { Button } from "../../../components/ui/Button";
 
-/** A real case, read from the API (T18). Approval and rejection arrive with T24: nothing is written. */
+/** The operational detail and entry points for an authenticated clinical review. */
 export function RealCaseDetailPage({ id }: { id: number }) {
   const { data, error, reload } = useCaseDetail(id);
+  const navigate = useNavigate();
+  const [dialog, setDialog] = useState<{
+    version: number;
+    key: string;
+    reason?: string;
+  }>();
+  const [busy, setBusy] = useState(false);
+  const [rejectError, setRejectError] = useState("");
+  const active = useRef(false);
+  const submitting = useRef(false);
+
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+
+  async function openReject() {
+    setBusy(true);
+    setRejectError("");
+    try {
+      const current = await api.caseDraft(String(id));
+      setDialog({ version: current.version, key: crypto.randomUUID() });
+    } catch (failure) {
+      setRejectError(describe(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reject(reason: string) {
+    if (!dialog || submitting.current) return;
+    submitting.current = true;
+    const key =
+      dialog.reason === undefined || dialog.reason === reason
+        ? dialog.key
+        : crypto.randomUUID();
+    setDialog({ ...dialog, key, reason });
+    setBusy(true);
+    setRejectError("");
+    try {
+      await api.rejectCase(id, key, {
+        expected_version: dialog.version,
+        reason,
+      });
+      if (active.current) navigate("/adverse-events?view=event");
+    } catch (failure) {
+      setRejectError(describe(failure));
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
   if (data === null) return <NotFoundPage what="This case" />;
   if (error)
     return (
@@ -48,19 +105,60 @@ export function RealCaseDetailPage({ id }: { id: number }) {
           </>
         }
         actions={
-          open && (
+          open ? (
             <>
-              <PendingButton icon="x">Reject</PendingButton>
-              <PendingButton variant="primary" icon="check">
-                Approve
-              </PendingButton>
+              <Button
+                icon="x"
+                disabled={busy}
+                onClick={() => void openReject()}
+              >
+                Reject
+              </Button>
+              <ButtonLink
+                to={`/adverse-events/${id}/approve`}
+                variant="primary"
+                icon="pen-line"
+              >
+                Open draft
+              </ButtonLink>
             </>
-          )
+          ) : record.status === "approved" ? (
+            <>
+              <ButtonLink
+                to={`/adverse-events/${id}/approved`}
+                icon="file-text"
+              >
+                Approved report
+              </ButtonLink>
+              {record.report_id && (
+                <ReportDownload
+                  caseId={String(id)}
+                  reportId={record.report_id}
+                />
+              )}
+            </>
+          ) : null
         }
       />
+      {dialog ? (
+        <RejectDialog
+          id={caseNumber(id)}
+          busy={busy}
+          error={rejectError}
+          onCancel={() => {
+            setDialog(undefined);
+            setRejectError("");
+          }}
+          onReject={(reason) => void reject(reason)}
+        />
+      ) : (
+        rejectError && <ErrorText>{rejectError}</ErrorText>
+      )}
       {record.type === "possible_duplicate" && (
         <Notice title="Possible duplicate">
-          The comparison with the other case arrives with T23.
+          <ButtonLink to={`/duplicates/${id}`}>
+            Open duplicate review
+          </ButtonLink>
         </Notice>
       )}
       <div className={layout.split}>
@@ -79,3 +177,6 @@ export function RealCaseDetailPage({ id }: { id: number }) {
     </>
   );
 }
+import { useLayoutEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+import { api, describe } from "../../../api/client";

@@ -116,11 +116,12 @@ describe("statCards", () => {
       cases_awaiting_duplicate_review: 1,
       cases_excluded_duplicate: 0,
       in_progress: 2,
+      approved_this_week: 3,
       last_search: null,
       notices: [],
     } as DashboardInfo);
     expect(cards[0].helper).toBe("8 possible adverse cases");
-    expect(cards[2]).toMatchObject({ label: "Approved this week", value: "—" });
+    expect(cards[2]).toMatchObject({ label: "Approved this week", value: "3" });
     expect(cards).toHaveLength(4);
   });
 });

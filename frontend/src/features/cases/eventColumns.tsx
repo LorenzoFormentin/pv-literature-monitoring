@@ -13,6 +13,7 @@ import {
   StatusBadge,
   TypeLabel,
 } from "./badges";
+import { ReportDownload } from "./ReportDownload";
 import styles from "./cases.module.css";
 
 const what = (r: EventRow) =>
@@ -63,8 +64,11 @@ export const EVENT_COLUMNS: Column<EventRow>[] = [
   },
   {
     header: "",
-    cell: (r) => (
-      <RowLink to={caseLink(r)} label={`Open ${caseNumber(r.id)}`} />
-    ),
+    cell: (r) =>
+      r.report_id ? (
+        <ReportDownload caseId={String(r.id)} reportId={r.report_id} compact />
+      ) : (
+        <RowLink to={caseLink(r)} label={`Open ${caseNumber(r.id)}`} />
+      ),
   },
 ];

@@ -5,10 +5,12 @@ import styles from "./Modal.module.css";
 export function Modal({
   title,
   onClose,
+  dismissible = true,
   children,
 }: {
   title: string;
   onClose: () => void;
+  dismissible?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -21,6 +23,10 @@ export function Modal({
       ref={dialog}
       className={styles.dialog}
       aria-labelledby={heading}
+      closedby={dismissible ? "closerequest" : "none"}
+      onCancel={(event) => {
+        if (!dismissible) event.preventDefault();
+      }}
       onClose={onClose}
     >
       <h2 id={heading}>{title}</h2>

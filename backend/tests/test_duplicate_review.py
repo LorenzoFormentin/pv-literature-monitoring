@@ -1,4 +1,4 @@
-"""T23 contracts on PostgreSQL, through the regular authenticated API."""
+"""T23 and T24 eligibility contracts through the authenticated API on PostgreSQL."""
 
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
@@ -97,6 +97,97 @@ def pair(db, origin, peer):
 
 def path(item):
     return f"/duplicates/case/{item.id}"
+
+
+def test_t24_late_pair_blocks_all_clinical_writes_and_preserves_saved_draft(review, monkeypatch):
+    db, client = review
+    monkeypatch.setenv("SYNTHETIC_CLINICAL_APPROVAL_ENABLED", "true")
+    current, peer = cases(db, "to_be_reviewed", "to_be_reviewed")
+    current.synthetic_fixture = True
+    draft_url = f"/cases/{current.id}/draft"
+    saved = client.patch(
+        draft_url,
+        headers={"Idempotency-Key": uuid4().hex},
+        json={"expected_version": 0, "citation": {"title": "Synthetic revised title"}},
+    )
+    assert saved.status_code == 200
+    pending = pair(db, current, peer)
+    assert client.get(draft_url).status_code == 404
+    commands = [
+        ("PATCH", draft_url, {"expected_version": 1}),
+        ("POST", f"/cases/{current.id}/reject", {"expected_version": 1, "reason": "Synthetic"}),
+        (
+            "POST",
+            f"/cases/{current.id}/approve",
+            {"expected_version": 1, "justification": "Synthetic", "attested": True},
+        ),
+    ]
+    for method, url, payload in commands:
+        response = client.request(
+            method, url, headers={"Idempotency-Key": uuid4().hex}, json=payload
+        )
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "duplicate_review_blocked"
+    assert decision(client, path(pending)).status_code == 200
+    reloaded = client.get(draft_url).json()
+    assert reloaded["version"] == 1
+    assert reloaded["citation"]["title"] == "Synthetic revised title"
+    assert reloaded["case"]["status"] == "in_progress"
+
+
+def test_t24_approval_before_late_pair_stays_approved(review, monkeypatch):
+    db, client = review
+    monkeypatch.setenv("SYNTHETIC_CLINICAL_APPROVAL_ENABLED", "true")
+    current, peer = cases(db, "to_be_reviewed", "to_be_reviewed")
+    current.synthetic_fixture = True
+    db.flush()
+    url = f"/cases/{current.id}/approve"
+    headers = {"Idempotency-Key": uuid4().hex}
+    payload = {"expected_version": 0, "justification": "Synthetic", "attested": True}
+    disclosure = client.post(url, headers=headers, json=payload)
+    assert disclosure.status_code == 409
+    payload["coverage_token"] = disclosure.json()["detail"]["coverage_token"]
+    approved = client.post(url, headers=headers, json=payload)
+    assert approved.status_code == 200
+    pair(db, current, peer)
+    assert client.get(f"/cases/{current.id}/approved").status_code == 200
+    assert client.get(f"/cases/{peer.id}/draft").status_code == 404
+
+
+def test_t24_draft_replay_checks_authentication_and_current_visibility(review):
+    db, client = review
+    subject, peer = cases(db, "to_be_reviewed", "to_be_reviewed")
+    url = f"/cases/{subject.id}/draft"
+    headers = {"Idempotency-Key": uuid4().hex}
+    body = {"expected_version": 0, "citation": {"title": "Synthetic replay"}}
+    assert client.patch(url, headers=headers, json=body).status_code == 200
+    assert TestClient(app).patch(url, headers=headers, json=body).status_code == 401
+    blocker = pair(db, subject, peer)
+    held = client.patch(url, headers=headers, json=body)
+    assert held.status_code == 409 and held.json()["detail"]["code"] == "duplicate_review_blocked"
+    assert decision(client, path(blocker), "confirmed", subject.id).status_code == 200
+    excluded = client.patch(url, headers=headers, json=body)
+    assert excluded.status_code == 409 and excluded.json()["detail"]["code"] == "terminal_state"
+
+
+def test_t24_rejecting_retained_case_preserves_duplicate_decision(review):
+    db, client = review
+    excluded, retained = cases(db, "to_be_reviewed", "to_be_reviewed")
+    candidate = pair(db, excluded, retained)
+    confirmed = decision(client, path(candidate), "confirmed", excluded.id)
+    assert confirmed.status_code == 200
+    rejected = client.post(
+        f"/cases/{retained.id}/reject",
+        headers={"Idempotency-Key": uuid4().hex},
+        json={"expected_version": 0, "reason": "Synthetic clinical rejection"},
+    )
+    assert rejected.status_code == 200
+    db.expire_all()
+    assert db.get_one(Case, excluded.id).status == "excluded_duplicate"
+    assert db.get_one(Case, retained.id).status == "excluded_rejected"
+    history = client.get(f"{path(candidate)}/decisions").json()
+    assert history["total"] == 1
+    assert history["items"][0]["retained_case_id"] == retained.id
 
 
 def decision(client, url, outcome="dismissed", excluded=None, key=None, version=None, **extra):
@@ -489,6 +580,8 @@ def test_t22_origin_does_not_control_visibility(review, reverse_first, different
     from types import SimpleNamespace
 
     from agent.case_dedup import persist
+    from app.approval_coverage import describe_coverage
+    from app.config import Settings
 
     db, client = review
     a, b, c = cases(db, "to_be_reviewed", "approved", peer_state)
@@ -548,6 +641,10 @@ def test_t22_origin_does_not_control_visibility(review, reverse_first, different
     assert responsibility["blocked_case_ids"] == ([a.id] if different_runs else [a.id, c.id])
     assert client.get(f"/cases/{a.id}").status_code == 404
     assert client.get(f"/cases/{c.id}").status_code == (200 if different_runs else 404)
+    if different_runs:
+        coverage = describe_coverage(db, c.id, c.article_id, Settings())
+        assert coverage["pending_case_count"] == 1
+        assert "pending_case_candidates" in coverage["reasons"]
     assert decision(client, path(ac)).status_code == 200
     assert client.get(f"/cases/{a.id}").status_code == 200
     assert client.get(f"/cases/{c.id}").json()["case"]["status"] == peer_state

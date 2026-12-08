@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 import jwt
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from app.audit import Event, record_event
@@ -18,6 +18,17 @@ SESSION_LIFETIME = timedelta(hours=8)
 MIN_SECRET_LENGTH = 32
 
 Role = Literal["user", "superadmin"]
+
+
+def require_same_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    if request.headers.get("sec-fetch-site") in {"cross-site", "same-site"} or (
+        origin is not None and origin != f"{request.url.scheme}://{request.url.netloc}"
+    ):
+        raise HTTPException(403, "This operation requires a same-origin request")
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if content_type != "application/json":
+        raise HTTPException(415, "This operation requires JSON")
 
 
 class LoginRequest(BaseModel):

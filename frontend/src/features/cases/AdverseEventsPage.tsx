@@ -39,7 +39,9 @@ export function AdverseEventsPage() {
   const key = (params.get("view") ?? "journal") as keyof typeof VIEWS;
   const { View, description } = VIEWS[key] ?? VIEWS.journal;
   // The numbers on the tabs follow the search and the filters, not the status itself.
-  const counted = filterQuery(params, false).toString();
+  const countFilters = filterQuery(params, false);
+  countFilters.set("view", Object.hasOwn(VIEWS, key) ? key : "journal");
+  const counted = countFilters.toString();
   const load = useCallback(() => api.caseStatusCounts(counted), [counted]);
   const counts = useResource(load).data?.counts;
   const total = Object.values(counts ?? {}).reduce((sum, n) => sum + n, 0);

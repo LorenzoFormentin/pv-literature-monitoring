@@ -102,11 +102,10 @@ export function statCards(info: DashboardInfo): Stat[] {
       value: String(info.in_progress),
       helper: "Draft reports saved, not yet confirmed",
     },
-    // TODO(info-mancante): the approval date arrives with T24; no number until then (ADR 0018).
     {
       label: "Approved this week",
-      value: "—",
-      helper: "Available when approval arrives",
+      value: String(info.approved_this_week),
+      helper: "Since Monday · UTC",
     },
     lastSearchStat(info.last_search),
   ];

@@ -56,8 +56,14 @@ class Action(StrEnum):
     CASE_DUPLICATE_DISMISSED = "case.duplicate_dismissed"
     CASE_DRAFT_SAVED = "case.draft_saved"
     CASE_APPROVED = "case.approved"
+    CASE_CLINICALLY_APPROVED = "case.clinically_approved"
     CASE_REJECTED = "case.rejected"
+    CASE_CLINICALLY_REJECTED = "case.clinically_rejected"
     CASE_REPORT_DOWNLOADED = "case.report_downloaded"
+    CASE_REPORT_GENERATED = "case.report_generated"
+    CASE_REPORT_ATTEMPT_FAILED = "case.report_attempt_failed"
+    CASE_REPORT_FAILED = "case.report_failed"
+    CASE_REPORT_REQUEUED = "case.report_requeued"
     DUPLICATE_DECIDED = "duplicate.decided"
     DUPLICATE_PAUSE_REQUESTED = "duplicate.pause_requested"
     DUPLICATE_PAUSE_UPDATED = "duplicate.pause_updated"
@@ -127,7 +133,9 @@ RULES: dict[Action, Rule] = {
     ),
     Action.CASE_DRAFT_SAVED: Rule("case", user_only=True, status="in_progress"),
     Action.CASE_APPROVED: Rule("case", ("reason",), user_only=True, status="approved"),
+    Action.CASE_CLINICALLY_APPROVED: Rule("case", user_only=True, status="approved"),
     Action.CASE_REJECTED: Rule("case", ("reason",), user_only=True, status="excluded_rejected"),
+    Action.CASE_CLINICALLY_REJECTED: Rule("case", user_only=True, status="excluded_rejected"),
     Action.DUPLICATE_DECIDED: Rule(required=("new_value",), user_only=True),
     Action.DUPLICATE_PAUSE_REQUESTED: Rule(required=("new_value",)),
     Action.DUPLICATE_PAUSE_UPDATED: Rule(required=("new_value",)),
@@ -136,6 +144,10 @@ RULES: dict[Action, Rule] = {
     ),
     Action.CASE_DUPLICATE_REVIEW_CLEARED: Rule("case", ("new_value",)),
     Action.CASE_REPORT_DOWNLOADED: Rule("case", ("new_value",), user_only=True),
+    Action.CASE_REPORT_GENERATED: Rule("case", ("new_value",)),
+    Action.CASE_REPORT_ATTEMPT_FAILED: Rule("case", ("new_value",)),
+    Action.CASE_REPORT_FAILED: Rule("case", ("new_value",)),
+    Action.CASE_REPORT_REQUEUED: Rule("case", ("new_value",)),
 }
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]

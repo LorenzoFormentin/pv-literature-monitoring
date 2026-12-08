@@ -18,6 +18,7 @@ from agent.deps import Deps
 from agent.graph import process_article, resume_duplicate_review
 from agent.indexing import HARD_LIMIT_SECONDS, SOFT_LIMIT_SECONDS, process_next
 from agent.search import finish_search, start_search
+from app.case_reports import process_report
 from app.config import BrokerSettings, Settings
 from app.db import get_session
 from app.extraction import extract_article
@@ -90,8 +91,18 @@ celery_app.conf.update(
             "schedule": 15,
             "options": {"expires": 15},
         },
+        "poll-case-reports": {
+            "task": "case_reports.poll",
+            "schedule": 15,
+            "options": {"expires": 15},
+        },
     },
 )
+
+
+@celery_app.task(name="case_reports.poll", soft_time_limit=60, time_limit=90)
+def poll_case_reports() -> None:
+    process_report(Settings().storage_path)
 
 
 def _deps() -> Deps:
@@ -105,6 +116,7 @@ def _deps() -> Deps:
         settings.screening_enabled,
         settings.extraction_enabled,
         settings.indexing_enabled,
+        clinical_review_enabled=True,
     )
 
 

@@ -1,15 +1,26 @@
-import { useNavigate } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { Card } from "../../components/ui/Card";
 import layout from "../../components/ui/Layout.module.css";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { isOpen } from "../../lib/cases";
+import { isRealCaseId } from "../../lib/caseList";
 import { CASE_DETAILS } from "../../mocks/caseDetail";
 import { NotFoundPage } from "../NotFoundPage";
 import { ApprovalPanel } from "./ApprovalPanel";
 import { DraftForm } from "./DraftForm";
+import { RealDraftPage } from "./RealDraftPage";
 import { useRecord } from "./useRecord";
 
 export function ApproveDraftPage() {
+  const { id } = useParams();
+  return isRealCaseId(id) && id ? (
+    <RealDraftPage key={id} id={id} />
+  ) : (
+    <SampleDraftPage />
+  );
+}
+
+function SampleDraftPage() {
   const record = useRecord();
   const navigate = useNavigate();
   if (!record || !isOpen(record))
