@@ -30,6 +30,7 @@ from app.models import (
     IndexingJob,
     Product,
 )
+from app.notification_work import enqueue as enqueue_notification
 
 
 class FieldEdit(BaseModel):
@@ -262,6 +263,8 @@ def save_draft(
         if not for_approval:
             case.status = "in_progress"
             draft.case.status = "in_progress"
+            if previous_status != case.status:
+                enqueue_notification(db, "reconcile_case", case_id)
         draft.case.seriousness = case.seriousness
         draft.case.priority = case.priority
         draft.version += 1

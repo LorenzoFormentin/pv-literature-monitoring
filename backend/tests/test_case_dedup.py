@@ -827,7 +827,7 @@ def test_extended_recovery_low_cosine_and_late_index(sessions, qdrant, policy, m
         )
 
 
-def test_migration_0013_preserves_t21_and_immutable_evidence(engines):
+def test_migration_0013_preserves_t21_and_immutable_evidence(engines, drop_notification_schema):
     from importlib import import_module
 
     from alembic.migration import MigrationContext
@@ -837,6 +837,7 @@ def test_migration_0013_preserves_t21_and_immutable_evidence(engines):
     migration = import_module("migrations.versions.0013_case_dedup")
     review_migration = import_module("migrations.versions.0014_duplicate_review")
     with engines[0].connect() as connection, connection.begin() as transaction:
+        drop_notification_schema(connection)
         with Operations.context(MigrationContext.configure(connection)):
             review_migration.downgrade()
             migration.downgrade()

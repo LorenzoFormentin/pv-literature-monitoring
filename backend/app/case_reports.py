@@ -18,6 +18,7 @@ from app.auth import Role
 from app.clinical_draft import DraftContent
 from app.db import get_session
 from app.models import Case, CaseReport, CaseRevision, ClinicalDecision
+from app.notification_work import enqueue as enqueue_notification
 from app.word_template import TEMPLATE_VERSION, render, template_digest
 
 MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -167,7 +168,7 @@ def _record_attempt(db: Session, report: CaseReport) -> None:
         "pending": Action.CASE_REPORT_ATTEMPT_FAILED,
         "failed": Action.CASE_REPORT_FAILED,
     }[report.state]
-    record_event(
+    event = record_event(
         db,
         Event(
             action=action,
@@ -177,6 +178,10 @@ def _record_attempt(db: Session, report: CaseReport) -> None:
             new_value={"report_id": report.id, "attempt": report.attempts, "state": report.state},
         ),
     )
+    if report.state == "available":
+        enqueue_notification(db, "report_available", report.id, audit_event_id=event.id)
+    elif report.state == "failed":
+        enqueue_notification(db, "report_failed", report.id, audit_event_id=event.id)
 
 
 def process_report(root: Path) -> bool:

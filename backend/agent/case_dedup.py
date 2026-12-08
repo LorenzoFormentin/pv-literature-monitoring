@@ -37,6 +37,7 @@ from app.models import (
     IndexingJob,
     Product,
 )
+from app.notification_work import enqueue as enqueue_notification
 from app.qdrant_client import QdrantClient, QdrantError
 
 ELIGIBLE = ("to_be_reviewed", "in_progress", "approved")
@@ -192,7 +193,7 @@ def snapshot(db: Session, origin_id: int) -> tuple[dict[int, CaseSnapshot], Cata
 
 def audit(db, action, case_id, article_id, run_id, details, *, agent_details=None):
     manual = action in (Action.CASE_DEDUP_REQUEUED, Action.CASE_EXPLANATION_REQUEUED)
-    record_event(
+    return record_event(
         db,
         Event(
             actor_type="agent" if run_id is not None and not manual else "system",
@@ -255,7 +256,7 @@ def persist(db, origin, peer, run_id, details, policy_hash, catalog_version):
                 evidence_id=evidence_id, prompt_version=EXPLANATION_PROMPT_VERSION
             )
         )
-        audit(
+        event = audit(
             db,
             Action.CASE_DUPLICATE_DETECTED,
             origin.case_id,
@@ -269,6 +270,12 @@ def persist(db, origin, peer, run_id, details, policy_hash, catalog_version):
                 "new_candidate": inserted is not None,
             },
         )
+        if inserted is not None:
+            enqueue_notification(
+                db, "case_duplicate", candidate_id, audit_event_id=event.id, evidence_id=evidence_id
+            )
+            enqueue_notification(db, "reconcile_case", low.case_id)
+            enqueue_notification(db, "reconcile_case", high.case_id)
 
 
 def claim(db, policy_hash, now):

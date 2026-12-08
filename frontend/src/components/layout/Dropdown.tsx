@@ -6,18 +6,27 @@ export function Dropdown({
   label,
   trigger,
   children,
+  onOpenChange,
+  panelClassName,
 }: {
   label: string;
   trigger: ReactNode;
   children: ReactNode;
+  onOpenChange?: (open: boolean) => void;
+  panelClassName?: string;
 }) {
   const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (event: Event) => {
       const outside = !details.current?.contains(event.target as Node);
       const escape = event instanceof KeyboardEvent && event.key === "Escape";
-      if (escape || (event.type === "pointerdown" && outside))
+      if (
+        details.current?.open &&
+        (escape || (event.type === "pointerdown" && outside))
+      ) {
         details.current?.removeAttribute("open");
+        if (escape) details.current?.querySelector("summary")?.focus();
+      }
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
@@ -27,9 +36,19 @@ export function Dropdown({
     };
   }, []);
   return (
-    <details ref={details} className={styles.dropdown}>
+    <details
+      ref={details}
+      className={styles.dropdown}
+      onToggle={(event) => onOpenChange?.(event.currentTarget.open)}
+    >
       <summary aria-label={label}>{trigger}</summary>
-      <div className={styles.panel}>{children}</div>
+      <div
+        className={
+          panelClassName ? `${styles.panel} ${panelClassName}` : styles.panel
+        }
+      >
+        {children}
+      </div>
     </details>
   );
 }

@@ -20,6 +20,7 @@ from app.config import Settings
 from app.duplicate_decisions import wake_pauses_for_approval, wake_pauses_for_rejection
 from app.duplicate_rules import CLINICAL_RULE_VERSION, OPEN_CASE_STATES, clinical_blocked
 from app.models import Case, CaseReport, CaseRevision, ClinicalDecision
+from app.notification_work import enqueue as enqueue_notification
 from app.word_template import TEMPLATE_VERSION, template_digest
 
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
@@ -146,6 +147,7 @@ def approve_case(
         ),
     )
     wake_pauses_for_approval(db, case_id)
+    enqueue_notification(db, "reconcile_peers", case_id)
     return ClinicalDecisionResult.model_validate(decision)
 
 
@@ -212,4 +214,5 @@ def reject_case(
         ),
     )
     wake_pauses_for_rejection(db, case_id)
+    enqueue_notification(db, "reconcile_peers", case_id)
     return ClinicalDecisionResult.model_validate(decision)

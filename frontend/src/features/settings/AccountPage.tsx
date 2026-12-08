@@ -22,6 +22,9 @@ export function AccountPage() {
         </p>
       </Card>
       <Card title="Notifications">
+        <p className="caption">
+          Notification preferences are unavailable in this prototype.
+        </p>
         <ul>
           {NOTIFICATION_PREFERENCES.map((preference) => (
             <li key={preference.label}>

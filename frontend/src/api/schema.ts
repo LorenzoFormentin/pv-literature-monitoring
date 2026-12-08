@@ -369,6 +369,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/notifications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Notifications */
+    get: operations["list_notifications_notifications_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/notifications/read-all": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark All Read */
+    post: operations["mark_all_read_notifications_read_all_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/notifications/unread-count": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Unread Count */
+    get: operations["unread_count_notifications_unread_count_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/notifications/{notification_id}/read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mark Read */
+    put: operations["mark_read_notifications__notification_id__read_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/products": {
     parameters: {
       query?: never;
@@ -630,6 +698,16 @@ export interface components {
       /** Year */
       year: number | null;
     };
+    /** CaseDestination */
+    CaseDestination: {
+      /** Case Id */
+      case_id: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "approved_case" | "case";
+    };
     /** CaseDetail */
     CaseDetail: {
       article: components["schemas"]["ArticleInfo"];
@@ -737,6 +815,14 @@ export interface components {
       schema_version: string;
       /** Version */
       version: number;
+    };
+    /** DashboardDestination */
+    DashboardDestination: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "dashboard";
     };
     /** DashboardInfo */
     DashboardInfo: {
@@ -911,6 +997,21 @@ export interface components {
       pending: number;
       /** Reviewed With New Evidence */
       reviewed_with_new_evidence: number;
+    };
+    /** DuplicateDestination */
+    DuplicateDestination: {
+      /** Candidate Id */
+      candidate_id: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "duplicate";
+      /**
+       * Level
+       * @enum {string}
+       */
+      level: "article" | "case";
     };
     /** Endpoint */
     Endpoint: {
@@ -1219,6 +1320,75 @@ export interface components {
        */
       names: string[];
     };
+    /** NotificationItem */
+    NotificationItem: {
+      /** Case Status */
+      case_status?: ("to_be_reviewed" | "in_progress" | "approved") | null;
+      /** Destination */
+      destination:
+        | (
+            | components["schemas"]["CaseDestination"]
+            | components["schemas"]["DuplicateDestination"]
+            | components["schemas"]["DashboardDestination"]
+          )
+        | null;
+      /**
+       * Destination State
+       * @enum {string}
+       */
+      destination_state: "available" | "superseded";
+      /** Id */
+      id: number;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "case_available"
+        | "case_reopened"
+        | "duplicate_pending"
+        | "source_errors"
+        | "search_failed"
+        | "report_available"
+        | "report_failed";
+      /**
+       * Occurred At
+       * Format: date-time
+       */
+      occurred_at: string;
+      /**
+       * Published At
+       * Format: date-time
+       */
+      published_at: string;
+      /** Read At */
+      read_at: string | null;
+      /** Reason */
+      reason?:
+        | (
+            | "source_access"
+            | "configuration"
+            | "no_products"
+            | "interrupted"
+            | "other"
+          )
+        | null;
+      /** Sources Failed */
+      sources_failed?: number | null;
+      /** Sources Partial */
+      sources_partial?: number | null;
+      /** Sources Unrecorded */
+      sources_unrecorded?: number | null;
+    };
+    /** NotificationPage */
+    NotificationPage: {
+      /** Items */
+      items: components["schemas"]["NotificationItem"][];
+      /** Next Cursor */
+      next_cursor: string | null;
+      /** Observation Token */
+      observation_token: string | null;
+    };
     /** PairDetail */
     PairDetail: {
       /** Can Confirm */
@@ -1350,6 +1520,18 @@ export interface components {
        * @default []
        */
       synonyms: string[];
+    };
+    /** ReadAllCommand */
+    ReadAllCommand: {
+      /** Observations */
+      observations: string[];
+    };
+    /** ReadCommand */
+    ReadCommand: Record<string, never>;
+    /** ReadResult */
+    ReadResult: {
+      /** Read */
+      read: number;
     };
     /** Rejection */
     Rejection: {
@@ -1504,6 +1686,11 @@ export interface components {
       counts: {
         [key: string]: number;
       };
+    };
+    /** UnreadCount */
+    UnreadCount: {
+      /** Count */
+      count: number;
     };
     /** ValidationError */
     ValidationError: {
@@ -2436,6 +2623,152 @@ export interface operations {
           "application/json": {
             [key: string]: string;
           };
+        };
+      };
+    };
+  };
+  list_notifications_notifications_get: {
+    parameters: {
+      query?: {
+        status?: "all" | "unread";
+        limit?: number;
+        cursor?: string | null;
+      };
+      header?: {
+        "X-Notification-Role"?: ("user" | "superadmin") | null;
+      };
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotificationPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  mark_all_read_notifications_read_all_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Notification-Role"?: ("user" | "superadmin") | null;
+      };
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReadAllCommand"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadResult"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  unread_count_notifications_unread_count_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Notification-Role"?: ("user" | "superadmin") | null;
+      };
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UnreadCount"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  mark_read_notifications__notification_id__read_put: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Notification-Role"?: ("user" | "superadmin") | null;
+      };
+      path: {
+        notification_id: number;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReadCommand"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadResult"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

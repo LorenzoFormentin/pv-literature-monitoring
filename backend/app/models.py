@@ -525,6 +525,80 @@ class ScreeningResult(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = pk()
+    kind: Mapped[str]
+    key: Mapped[str] = mapped_column(unique=True)
+    version: Mapped[int] = mapped_column(server_default=text("1"))
+    occurred_at: Mapped[datetime]
+    published_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    case_id: Mapped[int | None] = mapped_column(ForeignKey("cases.id"))
+    article_candidate_id: Mapped[int | None] = mapped_column(ForeignKey("duplicate_candidates.id"))
+    case_candidate_id: Mapped[int | None] = mapped_column(
+        ForeignKey("case_duplicate_candidates.id")
+    )
+    report_id: Mapped[int | None] = mapped_column(ForeignKey("case_reports.id"))
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"))
+    details: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+
+
+class NotificationDelivery(Base):
+    __tablename__ = "notification_deliveries"
+    __table_args__ = (
+        CheckConstraint("role IN ('user', 'superadmin')", name="ck_notification_delivery_role"),
+        Index("ix_notification_deliveries_feed", "role", "published_at", "notification_id"),
+        Index(
+            "ix_notification_deliveries_unread",
+            "role",
+            postgresql_where=text("read_at IS NULL"),
+        ),
+    )
+
+    notification_id: Mapped[int] = mapped_column(ForeignKey("notifications.id"), primary_key=True)
+    role: Mapped[str] = mapped_column(primary_key=True)
+    published_at: Mapped[datetime]
+    read_at: Mapped[datetime | None]
+
+
+class NotificationWork(Base):
+    __tablename__ = "notification_work"
+    __table_args__ = (
+        Index("ix_notification_work_entity", "kind", "entity_id"),
+        Index(
+            "ix_notification_work_ready",
+            "available_at",
+            "id",
+            postgresql_where=text("completed_at IS NULL AND exhausted_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    kind: Mapped[str]
+    entity_id: Mapped[int]
+    version: Mapped[int] = mapped_column(server_default=text("1"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    available_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    diagnostic: Mapped[str | None]
+    completed_at: Mapped[datetime | None]
+    exhausted_at: Mapped[datetime | None]
+    cursor: Mapped[int] = mapped_column(server_default=text("0"))
+    details: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+
+
+class NotificationCaseState(Base):
+    __tablename__ = "notification_case_state"
+
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), primary_key=True)
+    state: Mapped[str]
+    new_case: Mapped[bool] = mapped_column(server_default=false())
+    initial_sent: Mapped[bool] = mapped_column(server_default=false())
+    generation: Mapped[int] = mapped_column(server_default=text("0"))
+    observed_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+
+
 class AppSetting(Base):
     __tablename__ = "app_settings"
 

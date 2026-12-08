@@ -21,6 +21,7 @@ from app.models import (
     DuplicateObligation,
     DuplicatePause,
 )
+from app.notification_work import enqueue as enqueue_notification
 
 Justification = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
@@ -317,4 +318,6 @@ def decide(
             ),
         )
     wake_pauses(db, decision, excluded_id)
+    for case_id in sorted(affected):
+        enqueue_notification(db, "reconcile_case", case_id)
     return DecisionResult.from_record(decision)

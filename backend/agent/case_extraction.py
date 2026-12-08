@@ -24,6 +24,7 @@ from app.audit import AgentDetails, Event, record_event
 from app.extraction import ExtractedArticle
 from app.indexing_jobs import enqueue_case_comparison, enqueue_indexing
 from app.models import Article, Case, CaseField
+from app.notification_work import enqueue as enqueue_notification
 
 PROMPT = ("case_extraction", 1)
 FINAL = ("cases_created", "no_case_found")
@@ -194,6 +195,7 @@ def _record_cases(
             db.flush()
             enqueue_indexing(db, case_id=case.id, search_run_id=run_id)
             enqueue_case_comparison(db, case.id, run_id)
+            enqueue_notification(db, "reconcile_case", case.id)
             filled = proposed = 0
             for field in fields.fields:
                 extracted_value = values[field.key]

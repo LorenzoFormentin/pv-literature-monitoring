@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.audit import AgentDetails, Event, record_event
 from app.models import Article, ArticleDedupJob, DuplicateCandidate, IndexingJob
+from app.notification_work import enqueue as enqueue_notification
 
 RULES = "article-keys-v1"
 EXACT_KEYS = ("doi", "sha256", "title")
@@ -134,7 +135,7 @@ def save_candidate(
             for key, value in new.items()
         },
     }
-    record_event(
+    event = record_event(
         db,
         Event(
             actor_type="agent" if run_id is not None else "system",
@@ -149,6 +150,8 @@ def save_candidate(
             },
         ),
     )
+    if created is not None:
+        enqueue_notification(db, "article_duplicate", candidate.id, audit_event_id=event.id)
     return True
 
 

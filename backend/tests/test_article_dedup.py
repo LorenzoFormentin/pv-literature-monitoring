@@ -126,7 +126,7 @@ def test_qdrant_diagnostics_for_missing_invalid_and_unexpected_points() -> None:
     }
 
 
-def test_migration_backfills_the_same_keys_as_orm(engines):
+def test_migration_backfills_the_same_keys_as_orm(engines, drop_notification_schema):
     from importlib import import_module
 
     from alembic.migration import MigrationContext
@@ -140,6 +140,7 @@ def test_migration_backfills_the_same_keys_as_orm(engines):
     case_revision = import_module("migrations.versions.0013_case_dedup")
     review_revision = import_module("migrations.versions.0014_duplicate_review")
     with engines[0].connect() as connection, connection.begin() as transaction:
+        drop_notification_schema(connection)
         with Operations.context(MigrationContext.configure(connection)):
             review_revision.downgrade()
             case_revision.downgrade()

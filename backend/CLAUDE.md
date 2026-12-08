@@ -64,3 +64,9 @@ session registration. See ADR 0022 for recovery and the T24 boundary.
 Use the shared effective-value projection for clinical corrections and the T23 case lock
 and eligibility predicates for mutations. Word reports render a fixed approved revision,
 and clinical choices and report work commit together. See ADR 0023 for retry and rollout.
+
+## Notifications (T25)
+
+Stage notification work in the domain transaction. Eligibility observations use T23's
+shared projection and T25-only serialization. Keep publication, delivery and work
+completion in one PostgreSQL transaction. Follow ADR 0024 for silent activation and recovery.

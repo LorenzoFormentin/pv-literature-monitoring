@@ -120,13 +120,16 @@ def test_clinical_value_sql_masks_original_and_preserves_legacy(session: Session
     assert field.ai_value == "original"
 
 
-def test_t24_upgrade_preserves_legacy_values_and_downgrade_protects_history(engines):
+def test_t24_upgrade_preserves_legacy_values_and_downgrade_protects_history(
+    engines, drop_notification_schema
+):
     from importlib import import_module
 
     from alembic.operations import Operations
 
     migration = import_module("migrations.versions.0015_clinical_review")
     with engines[0].connect() as connection, connection.begin() as transaction:
+        drop_notification_schema(connection)
         with Session(connection) as db:
             case = new_case(db)
             field_id = db.scalar(

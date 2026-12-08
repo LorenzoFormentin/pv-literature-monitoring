@@ -23,6 +23,9 @@ export type DuplicateRow = Schemas["PairRow"];
 export type DuplicateDetail = Schemas["PairDetail"];
 export type DuplicateEvidence = Schemas["Evidence"];
 export type DuplicateDecision = Schemas["DecisionResult"];
+export type NotificationItem = Schemas["NotificationItem"];
+export type NotificationPage = Schemas["NotificationPage"];
+export type NotificationFilter = "all" | "unread";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -71,6 +74,17 @@ function withBody(method: string, body?: unknown): RequestInit {
   };
 }
 
+async function notificationRequest<T>(
+  role: SessionInfo["role"],
+  path: string,
+  signal: AbortSignal,
+  init?: RequestInit,
+): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set("X-Notification-Role", role);
+  return (await request(path, { ...init, headers, signal })).json();
+}
+
 async function get<T>(path: string): Promise<T> {
   return (await request(path)).json();
 }
@@ -95,6 +109,44 @@ export const api = {
   login: (body: LoginRequest) => send<SessionInfo>("POST", "/auth/login", body),
   logout: async (): Promise<void> =>
     void (await request("/auth/logout", { method: "POST" })),
+
+  notifications: (
+    role: SessionInfo["role"],
+    status: NotificationFilter,
+    cursor: string | null,
+    signal: AbortSignal,
+  ): Promise<NotificationPage> => {
+    const query = new URLSearchParams({ status });
+    if (cursor) query.set("cursor", cursor);
+    return notificationRequest(role, `/notifications?${query}`, signal);
+  },
+  unreadNotifications: (
+    role: SessionInfo["role"],
+    signal: AbortSignal,
+  ): Promise<Schemas["UnreadCount"]> =>
+    notificationRequest(role, "/notifications/unread-count", signal),
+  readNotification: (
+    role: SessionInfo["role"],
+    id: number,
+    signal: AbortSignal,
+  ): Promise<Schemas["ReadResult"]> =>
+    notificationRequest(
+      role,
+      `/notifications/${id}/read`,
+      signal,
+      withBody("PUT", {}),
+    ),
+  readObservedNotifications: (
+    role: SessionInfo["role"],
+    observations: string[],
+    signal: AbortSignal,
+  ): Promise<Schemas["ReadResult"]> =>
+    notificationRequest(
+      role,
+      "/notifications/read-all",
+      signal,
+      withBody("POST", { observations }),
+    ),
 
   sources: () => get<SourceInfo[]>("/sources"),
   adapters: () => get<string[]>("/sources/adapters"),

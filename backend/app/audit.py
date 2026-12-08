@@ -69,6 +69,8 @@ class Action(StrEnum):
     DUPLICATE_PAUSE_UPDATED = "duplicate.pause_updated"
     CASE_DUPLICATE_EXCLUDED = "case.duplicate_excluded"
     CASE_DUPLICATE_REVIEW_CLEARED = "case.duplicate_review_cleared"
+    NOTIFICATION_READ = "notification.read"
+    NOTIFICATION_READ_ALL = "notification.read_all"
 
 
 class Rule(NamedTuple):
@@ -148,6 +150,8 @@ RULES: dict[Action, Rule] = {
     Action.CASE_REPORT_ATTEMPT_FAILED: Rule("case", ("new_value",)),
     Action.CASE_REPORT_FAILED: Rule("case", ("new_value",)),
     Action.CASE_REPORT_REQUEUED: Rule("case", ("new_value",)),
+    Action.NOTIFICATION_READ: Rule(required=("new_value",), user_only=True),
+    Action.NOTIFICATION_READ_ALL: Rule(required=("new_value",), user_only=True),
 }
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]

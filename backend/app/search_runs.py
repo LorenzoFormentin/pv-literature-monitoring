@@ -9,7 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit import Event, record_event
-from app.models import AppSetting, AuditEvent, SearchRun
+from app.models import AppSetting, AuditEvent, NotificationWork, SearchRun
+from app.notification_work import enqueue as enqueue_notification
 
 # Time without any audit event of the run. One article can keep the OCR busy for up to six hours
 # (ADR 0013); a worker that restarts closes its runs at once (close_interrupted_runs).
@@ -46,6 +47,7 @@ def create_run(db: Session, trigger: Literal["manual", "scheduled"], role: str |
             new_value={"trigger": trigger},
         ),
     )
+    enqueue_notification(db, "search_started", run.id)
     return run
 
 
@@ -63,11 +65,12 @@ def close_run(
     outcome: Outcome,
     counts: dict[str, int] | None = None,
     reason: str | None = None,
+    notification_reason: str = "other",
 ) -> None:
     run.finished_at = datetime.now(UTC)
     run.outcome = outcome
     run.counts = counts
-    record_event(
+    event = record_event(
         db,
         Event(
             actor_type="system",
@@ -78,6 +81,19 @@ def close_run(
             reason=reason,
         ),
     )
+    enqueue_notification(db, "reconcile_run", run.id)
+    started = db.scalar(
+        select(NotificationWork.id)
+        .where(
+            NotificationWork.kind == "search_started",
+            NotificationWork.entity_id == run.id,
+        )
+        .limit(1)
+    )
+    if started is not None:
+        enqueue_notification(
+            db, "search_closed", run.id, reason=notification_reason, audit_event_id=event.id
+        )
 
 
 def _open_runs(db: Session, *conditions) -> list[SearchRun]:
