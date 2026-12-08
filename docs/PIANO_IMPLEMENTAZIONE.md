@@ -542,6 +542,9 @@ la verifica delle condizioni d'uso e la lingua degli articoli (`TODO(info-mancan
 | T27    | Help: guide rapide e ticket via email (bassa priorità)       | T10            |
 | T28    | Test end-to-end sul golden set e taratura di pesi e soglie   | T22, T24       |
 
+T25 DEV decisions are provisional pending PV-team ratification. ADR 0024 defines
+the role inbox, silent baseline, durable work and observed eligibility semantics.
+
 # 11. Qualità e test
 
 - **Golden set:** raccolta di articoli delle fonti pilota annotati

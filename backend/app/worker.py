@@ -23,6 +23,7 @@ from app.config import BrokerSettings, Settings
 from app.db import get_session
 from app.extraction import extract_article
 from app.models import Product
+from app.notification_work import consume_one, repair_batch
 from app.ocr import DoclingClient
 from app.qdrant_client import QdrantClient
 from app.scraper_client import ScraperClient
@@ -96,6 +97,16 @@ celery_app.conf.update(
             "schedule": 15,
             "options": {"expires": 15},
         },
+        "poll-notifications": {
+            "task": "notifications.poll",
+            "schedule": 15,
+            "options": {"expires": 15},
+        },
+        "repair-notifications": {
+            "task": "notifications.repair",
+            "schedule": 60,
+            "options": {"expires": 60},
+        },
     },
 )
 
@@ -103,6 +114,23 @@ celery_app.conf.update(
 @celery_app.task(name="case_reports.poll", soft_time_limit=60, time_limit=90)
 def poll_case_reports() -> None:
     process_report(Settings().storage_path)
+
+
+@celery_app.task(name="notifications.poll", soft_time_limit=10, time_limit=14)
+def poll_notifications() -> None:
+    for _ in range(10):
+        with get_session() as db:
+            if not consume_one(db):
+                return
+            db.commit()
+
+
+@celery_app.task(name="notifications.repair", soft_time_limit=20, time_limit=30)
+def repair_notifications() -> None:
+    with get_session() as db:
+        scanned = repair_batch(db)
+        db.commit()
+    logger.debug("Notification repair observed %s cases", scanned)
 
 
 def _deps() -> Deps:

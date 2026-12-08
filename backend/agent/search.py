@@ -36,7 +36,13 @@ def start_search(deps: Deps, run_id: int) -> list[tuple[int, str | None]] | None
             return None
         if not has_products:
             # Without products every article would be discarded: no source is contacted.
-            close_run(db, run, "failed", reason="No monitored products are configured")
+            close_run(
+                db,
+                run,
+                "failed",
+                reason="No monitored products are configured",
+                notification_reason="no_products",
+            )
             db.commit()
             return None
         if deps.screening_enabled:
@@ -46,7 +52,7 @@ def start_search(deps: Deps, run_id: int) -> list[tuple[int, str | None]] | None
                     case_extraction.check_ready(db)
             except Exception as error:  # files, settings and definitions that could not be read
                 reason = f"The screening cannot start: {type(error).__name__}: {str(error)[:200]}"
-                close_run(db, run, "failed", reason=reason)
+                close_run(db, run, "failed", reason=reason, notification_reason="configuration")
                 db.commit()
                 return None
         sources = active_sources(db)
@@ -152,7 +158,14 @@ def finish_search(deps: Deps, run_id: int) -> None:
             ),
         }
         if counts["sources"] and counts["sources_failed"] == counts["sources"]:
-            close_run(db, run, "failed", counts, reason="No source could be consulted")
+            close_run(
+                db,
+                run,
+                "failed",
+                counts,
+                reason="No source could be consulted",
+                notification_reason="source_access",
+            )
         else:
             close_run(db, run, "succeeded", counts)
         db.commit()

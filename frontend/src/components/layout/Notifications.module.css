@@ -6,18 +6,14 @@
   border-radius: var(--radius-md);
 }
 
-.dot,
-.unread {
-  width: 0.5rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--bg-danger-solid);
-}
-
 .dot {
   position: absolute;
   top: 0.25rem;
   right: 0.25rem;
+  width: 0.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--bg-danger-solid);
 }
 
 .list {
@@ -36,8 +32,38 @@
   font-weight: 500;
 }
 
-.unread {
-  flex: none;
-  align-self: flex-start;
-  margin-inline-start: auto;
+.panel {
+  width: min(24rem, calc(100vw - 6.5rem));
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.action {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: var(--space-2);
+}
+
+.action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.footer {
+  text-align: center;
 }

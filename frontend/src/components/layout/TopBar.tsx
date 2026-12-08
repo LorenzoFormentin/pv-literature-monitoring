@@ -20,8 +20,7 @@ export function TopBar() {
       <div className={styles.actions}>
         {/* Remove when every page reads from the API. */}
         {showsSampleData(pathname) && <Badge tone="warning">Sample data</Badge>}
-        {/* Keys close the panels when the page changes. */}
-        <Notifications key={`n${pathname}`} />
+        <Notifications />
         <UserMenu key={`u${pathname}`} />
       </div>
     </header>

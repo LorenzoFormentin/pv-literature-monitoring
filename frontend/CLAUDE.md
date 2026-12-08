@@ -39,3 +39,6 @@
 - Accessible markup: semantic elements, labels on fields, visible focus, keyboard use.
 - Vitest only for logic (`src/lib/**`), not for rendering.
 - `npm run lint` (ESLint + Prettier check), `npm run format`, `npm run typecheck`, `npm test`.
+- The bell uses the authenticated role inbox. Keep polling abortable and make collective
+  reads use the observation tokens for the pages actually loaded. The footer becomes active
+  with T26. `VITE_NOTIFICATIONS_POLL_MS` defaults to 30000 in the frontend.

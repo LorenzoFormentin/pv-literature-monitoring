@@ -159,6 +159,10 @@ to the case, never to the article or journal. `sources` (websites) are distinct 
 T24 adds versioned clinical sheets and decision references. See ADR 0023 for the DEV-only
 approval setting, report recovery, clinical pauses and pending PV decisions.
 
+T25 keeps the notification inbox separate from the audit trail. The observed eligibility
+projection uses the same T23 rules. Read transitions audit the demo role and references only.
+See ADR 0024 and the T25 activation procedure in `infra/README.md`.
+
 Every agent and operator action writes an event to `audit_events` (append-only: never UPDATE/DELETE), only through
 `record_event` in `backend/app/audit.py`, in the same transaction as the change. Closed action catalogue (ADR 0003);
 no technical logs in it.

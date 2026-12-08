@@ -379,6 +379,22 @@
         "title": "ArticleRow",
         "type": "object"
       },
+      "CaseDestination": {
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": ["case", "approved_case"],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": ["kind", "case_id"],
+        "title": "CaseDestination",
+        "type": "object"
+      },
       "CaseDetail": {
         "properties": {
           "article": {
@@ -707,6 +723,18 @@
           "can_approve"
         ],
         "title": "ClinicalDraft",
+        "type": "object"
+      },
+      "DashboardDestination": {
+        "properties": {
+          "kind": {
+            "const": "dashboard",
+            "default": "dashboard",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "DashboardDestination",
         "type": "object"
       },
       "DashboardInfo": {
@@ -1205,6 +1233,28 @@
           "reviewed_with_new_evidence"
         ],
         "title": "DuplicateCounts",
+        "type": "object"
+      },
+      "DuplicateDestination": {
+        "properties": {
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "duplicate",
+            "default": "duplicate",
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "enum": ["article", "case"],
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": ["level", "candidate_id"],
+        "title": "DuplicateDestination",
         "type": "object"
       },
       "Endpoint": {
@@ -2084,6 +2134,194 @@
         "title": "Notice",
         "type": "object"
       },
+      "NotificationItem": {
+        "properties": {
+          "case_status": {
+            "anyOf": [
+              {
+                "enum": ["to_be_reviewed", "in_progress", "approved"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Status"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "approved_case": "#/components/schemas/CaseDestination",
+                    "case": "#/components/schemas/CaseDestination",
+                    "dashboard": "#/components/schemas/DashboardDestination",
+                    "duplicate": "#/components/schemas/DuplicateDestination"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CaseDestination"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DuplicateDestination"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DashboardDestination"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "destination_state": {
+            "enum": ["available", "superseded"],
+            "title": "Destination State",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "case_available",
+              "case_reopened",
+              "duplicate_pending",
+              "source_errors",
+              "search_failed",
+              "report_available",
+              "report_failed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_access",
+                  "configuration",
+                  "no_products",
+                  "interrupted",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sources_failed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources Failed"
+          },
+          "sources_partial": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources Partial"
+          },
+          "sources_unrecorded": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources Unrecorded"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "occurred_at",
+          "published_at",
+          "read_at",
+          "destination",
+          "destination_state"
+        ],
+        "title": "NotificationItem",
+        "type": "object"
+      },
+      "NotificationPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "observation_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Token"
+          }
+        },
+        "required": ["items", "next_cursor", "observation_token"],
+        "title": "NotificationPage",
+        "type": "object"
+      },
       "PairDetail": {
         "properties": {
           "can_confirm": {
@@ -2489,6 +2727,42 @@
         },
         "required": ["active_ingredient"],
         "title": "ProductInput",
+        "type": "object"
+      },
+      "ReadAllCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "observations": {
+            "items": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Observations",
+            "type": "array"
+          }
+        },
+        "required": ["observations"],
+        "title": "ReadAllCommand",
+        "type": "object"
+      },
+      "ReadCommand": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "ReadCommand",
+        "type": "object"
+      },
+      "ReadResult": {
+        "properties": {
+          "read": {
+            "title": "Read",
+            "type": "integer"
+          }
+        },
+        "required": ["read"],
+        "title": "ReadResult",
         "type": "object"
       },
       "Rejection": {
@@ -2932,6 +3206,17 @@
         },
         "required": ["counts"],
         "title": "StatusCounts",
+        "type": "object"
+      },
+      "UnreadCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": ["count"],
+        "title": "UnreadCount",
         "type": "object"
       },
       "ValidationError": {
@@ -5407,6 +5692,333 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/notifications": {
+      "get": {
+        "operationId": "list_notifications_notifications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": ["all", "unread"],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Notification-Role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["user", "superadmin"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Notification-Role"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Notifications",
+        "tags": ["notifications"]
+      }
+    },
+    "/notifications/read-all": {
+      "post": {
+        "operationId": "mark_all_read_notifications_read_all_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Notification-Role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["user", "superadmin"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Notification-Role"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadAllCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark All Read",
+        "tags": ["notifications"]
+      }
+    },
+    "/notifications/unread-count": {
+      "get": {
+        "operationId": "unread_count_notifications_unread_count_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Notification-Role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["user", "superadmin"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Notification-Role"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unread Count",
+        "tags": ["notifications"]
+      }
+    },
+    "/notifications/{notification_id}/read": {
+      "put": {
+        "operationId": "mark_read_notifications__notification_id__read_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Notification-Role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["user", "superadmin"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Notification-Role"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Read",
+        "tags": ["notifications"]
       }
     },
     "/products": {

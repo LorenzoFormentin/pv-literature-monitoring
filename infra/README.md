@@ -1,5 +1,39 @@
 # infra
 
+## In-app notifications (T25)
+
+T25 is a DEV prototype. Before first activation, stop the backend and worker and
+stop any separate domain writers against the same database. Keep them stopped
+until the baseline succeeds. From the repository root, against the intended DEV
+project:
+
+```sh
+docker compose -f infra/docker-compose.yml stop backend worker
+docker compose -f infra/docker-compose.yml build backend frontend
+docker compose -f infra/docker-compose.yml run --rm migrate
+docker compose -f infra/docker-compose.yml run --rm --no-deps backend python -m app.activate_notifications
+docker compose -f infra/docker-compose.yml up -d --wait
+```
+
+The activation command can resume after interruption while writers are still
+stopped. After activation it reports completion without backfilling existing
+records. The application inbox and read state live in PostgreSQL. Redis and Beat
+wake the supported single Celery worker at concurrency 1. A broker outage delays
+publication and PostgreSQL retains the pending work.
+
+Monitor pending and exhausted work by status and diagnostic class in
+`notification_work`. After resolving the diagnosed cause, requeue the one
+exhausted row by its ID:
+
+```sh
+docker compose -f infra/docker-compose.yml run --rm --no-deps backend python -m app.requeue_notification WORK_ID
+```
+
+This preserves reconciliation progress. The worker's bounded repair scan logs
+the number of cases observed at debug level. No automatic deletion is configured.
+Migration 0016 refuses to downgrade once T25 data or activation state exists.
+See ADR 0024 for read sharing and the observed eligibility guarantee.
+
 DEV stack. Run everything from the repo root.
 
 ## Services

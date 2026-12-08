@@ -4,9 +4,22 @@ from collections.abc import Iterator
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Connection, Engine, create_engine
 
 from app.config import Settings
+from app.models import Notification, NotificationCaseState, NotificationDelivery, NotificationWork
+
+
+@pytest.fixture
+def drop_notification_schema():
+    """Rewind test-only DDL before exercising an older migration in a rollback transaction."""
+
+    def drop(connection: Connection) -> None:
+        assert connection.in_transaction()
+        for model in (NotificationDelivery, NotificationWork, NotificationCaseState, Notification):
+            model.__table__.drop(connection)
+
+    return drop
 
 
 @pytest.fixture(scope="session")

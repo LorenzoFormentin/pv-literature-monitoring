@@ -6,6 +6,7 @@ export type Auth = {
   session: SessionInfo | null | undefined;
   signIn: (body: LoginRequest) => Promise<void>;
   signOut: () => Promise<void>;
+  refreshSession: () => Promise<void>;
 };
 
 export const AuthContext = createContext<Auth | null>(null);
