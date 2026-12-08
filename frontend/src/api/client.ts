@@ -16,6 +16,8 @@ export type ArticlePage = Schemas["ArticlePage"];
 export type EventPage = Schemas["EventPage"];
 export type StatusCounts = Schemas["StatusCounts"];
 export type CaseDetail = Schemas["CaseDetail"];
+export type ClinicalDraft = Schemas["ClinicalDraft"];
+export type DraftEdit = Schemas["DraftEdit"];
 export type DashboardInfo = Schemas["DashboardInfo"];
 export type DuplicateRow = Schemas["PairRow"];
 export type DuplicateDetail = Schemas["PairDetail"];
@@ -26,18 +28,20 @@ export class ApiError extends Error {
   readonly status: number;
   readonly detail?: string;
   readonly code?: string;
-  constructor(status: number, detail?: string, code?: string) {
+  readonly data?: unknown;
+  constructor(status: number, detail?: string, code?: string, data?: unknown) {
     super(`Request failed with status ${status}`);
     this.status = status;
     this.detail = detail;
     this.code = code;
+    this.data = data;
   }
 }
 
 /** A message to show for any failure of a request. */
 export function describe(failure: unknown): string {
   return failure instanceof ApiError
-    ? errorMessage(failure.status, failure.detail)
+    ? errorMessage(failure.status, failure.detail, failure.code)
     : errorMessage();
 }
 
@@ -46,11 +50,13 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(apiUrl("/api", path), init);
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
-    const code = (body as { detail?: { code?: unknown } } | null)?.detail?.code;
+    const data = (body as { detail?: { code?: unknown } } | null)?.detail;
+    const code = data?.code;
     throw new ApiError(
       response.status,
       errorDetail(body),
       typeof code === "string" ? code : undefined,
+      data,
     );
   }
   return response;
@@ -133,6 +139,50 @@ export const api = {
       })
     ).json(),
   caseDetail: (id: number) => get<CaseDetail>(`/cases/${id}`),
+  caseDraft: (id: string) => get<ClinicalDraft>(`/cases/${id}/draft`),
+  saveCaseDraft: async (
+    id: string,
+    key: string,
+    body: DraftEdit,
+  ): Promise<ClinicalDraft> =>
+    (
+      await request(`/cases/${id}/draft`, {
+        ...withBody("PATCH", body),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      })
+    ).json(),
+  rejectCase: async (id: number, key: string, body: Schemas["Rejection"]) =>
+    (
+      await request(`/cases/${id}/reject`, {
+        ...withBody("POST", body),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      })
+    ).json() as Promise<Schemas["ClinicalDecisionResult"]>,
+  approveCase: async (
+    id: string,
+    key: string,
+    body: Schemas["Approval"],
+  ): Promise<Schemas["ClinicalDecisionResult"]> =>
+    (
+      await request(`/cases/${id}/approve`, {
+        ...withBody("POST", body),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      })
+    ).json(),
+  approvedCase: (id: string) =>
+    get<Schemas["ApprovedSheet"]>(`/cases/${id}/approved`),
+  downloadCaseReport: async (id: string, report: number) => {
+    const response = await request(`/cases/${id}/reports/${report}/download`);
+    const blob = URL.createObjectURL(await response.blob());
+    const anchor = document.createElement("a");
+    anchor.href = blob;
+    anchor.download =
+      /filename="([^"]+)"/.exec(
+        response.headers.get("Content-Disposition") ?? "",
+      )?.[1] ?? "report.docx";
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(blob), 1000);
+  },
   caseStatusCounts: (query: string) =>
     get<StatusCounts>(`/cases/status-counts?${query}`),
 };

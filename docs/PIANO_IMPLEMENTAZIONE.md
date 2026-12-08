@@ -327,7 +327,7 @@ segnaposto marcato `TODO(info-mancante)`.
 | tipo | `possible_adverse_case`, `possible_duplicate` | Ogni caso da revisionare è sempre di uno dei due tipi |
 | stato | `to_be_reviewed` | Appena creato dall'agente |
 | | `in_progress` | L'operatore ha aperto l'approvazione e salvato una bozza |
-| | `approved` | Approvato; esiste il report Word |
+| | `approved` | Decisione registrata; il report Word è generato in un job durevole e ha uno stato separato |
 | | `excluded_rejected` | Rifiutato con motivazione; visibile solo nel log |
 | | `excluded_duplicate` | Duplicato confermato; visibile nel log e nella lista duplicati (proposta da confermare) |
 
@@ -469,7 +469,7 @@ I nomi delle sezioni sono quelli dell'interfaccia (in inglese).
 | Adverse event · detail         | Entrambi                                 | Dettagli dell'articolo (titolo, autori, rivista, anno, volume, pagine, DOI, link di citazione), passaggi rilevanti citati con riferimento di pagina, dati del caso, motivazione dello screening, link alla fonte. Nessun visualizzatore PDF |
 | Reject                         | Entrambi                                 | Rifiuto con motivazione obbligatoria (validata dal backend); stato `excluded_rejected`; evento di audit |
 | Approve · draft report         | Entrambi                                 | Bozza della scheda con tutti i campi modificabili (inclusi quelli dell'articolo; dose e frequenza separate); salvataggio come bozza (`in_progress`); conferma con giustificazione |
-| Approved · Word report         | Entrambi                                 | Alla conferma genera il report Word del caso (python-docx); download sempre disponibile dal dettaglio, dalla lista e dal log; ogni download è un evento di audit |
+| Approved · Word report         | Entrambi                                 | Alla conferma registra lo snapshot e il job durevole Word (python-docx). Quando il file è disponibile, download auditato dal dettaglio e dalla lista; T26 riusa lo stesso accesso dal log. ADR 0023 |
 | Duplicates                     | Entrambi                                 | Elenco con punteggio, dettaglio per parametro e spiegazione dell'LLM; confronto affiancato; conferma o scarto con giustificazione; ripresa del grafo |
 | Activity log                   | Entrambi                                 | Consultazione dell'audit trail per utente; ogni esecuzione della ricerca è una riga con export Word e JSON; export Word del log per intervallo di date |
 | Settings                       | Super admin (user: solo proprio account) | Account; criteri del modello (versioni, prodotti monitorati, frequenza); fonti con link di accesso; avvio manuale della ricerca |

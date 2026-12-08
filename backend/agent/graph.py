@@ -23,6 +23,7 @@ from agent.duplicate_pause import (
     active_pause,
     claim_pause,
     defer_pause,
+    prepare_clinical_pause,
     prepare_pause,
     reconcile,
     update_checkpoint,
@@ -49,6 +50,9 @@ class ArticleState(TypedDict):
     stop: bool  # a step failed: the article is not judged and is tried again later
     duplicate_pause_id: NotRequired[int | None]
     resumed_duplicate_pause_id: NotRequired[int | None]
+    review_flow_version: NotRequired[int]
+    clinical_pause_id: NotRequired[int | None]
+    resumed_clinical_pause_id: NotRequired[int | None]
 
 
 def monitored_products(deps: Deps) -> list[ProductTerms]:
@@ -247,6 +251,18 @@ def _review_duplicates(state: ArticleState) -> dict:
     return {"resumed_duplicate_pause_id": pause_id}
 
 
+def _review_approval(state: ArticleState) -> dict:
+    pause_id = state["clinical_pause_id"]
+    response = interrupt({"pause_id": pause_id})
+    if response != {"pause_id": pause_id}:
+        raise ValueError("Incompatible clinical review generation")
+    return {"resumed_clinical_pause_id": pause_id}
+
+
+def _after_duplicates(state: ArticleState) -> str:
+    return "prepare_clinical_review" if state.get("review_flow_version") == 2 else END
+
+
 def build_graph(deps: Deps) -> StateGraph:
     graph = StateGraph(ArticleState)
     graph.add_node("fetch", lambda state: _fetch(deps, state))
@@ -257,6 +273,15 @@ def build_graph(deps: Deps) -> StateGraph:
     graph.add_node("case_extraction", lambda state: _case_extraction(deps, state))
     graph.add_node("prepare_duplicate_review", lambda state: _prepare_review(deps, state))
     graph.add_node("review_duplicates", _review_duplicates)
+    graph.add_node(
+        "prepare_clinical_review",
+        lambda state: {
+            "clinical_pause_id": prepare_clinical_pause(
+                deps.session, state["article_id"], state["search_run_id"]
+            )
+        },
+    )
+    graph.add_node("review_approval", _review_approval)
     graph.add_edge(START, "fetch")
     steps = (
         ("fetch", "extract_text"),
@@ -277,10 +302,20 @@ def build_graph(deps: Deps) -> StateGraph:
     graph.add_edge("case_extraction", "prepare_duplicate_review")
     graph.add_conditional_edges(
         "prepare_duplicate_review",
-        lambda state: "review_duplicates" if state["duplicate_pause_id"] else END,
-        ["review_duplicates", END],
+        lambda state: (
+            "review_duplicates" if state["duplicate_pause_id"] else _after_duplicates(state)
+        ),
+        ["review_duplicates", "prepare_clinical_review", END],
     )
-    graph.add_edge("review_duplicates", END)
+    graph.add_conditional_edges(
+        "review_duplicates", _after_duplicates, ["prepare_clinical_review", END]
+    )
+    graph.add_conditional_edges(
+        "prepare_clinical_review",
+        lambda state: "review_approval" if state["clinical_pause_id"] else END,
+        ["review_approval", END],
+    )
+    graph.add_edge("review_approval", END)
     return graph
 
 
@@ -324,12 +359,17 @@ def process_article(deps: Deps, article_id: int, run_id: int, pdf_url: str | Non
             stop=False,
             duplicate_pause_id=None,
             resumed_duplicate_pause_id=None,
+            review_flow_version=2 if deps.clinical_review_enabled else 1,
+            clinical_pause_id=None,
+            resumed_clinical_pause_id=None,
         )
         graph = build_graph(deps).compile(checkpointer=saver)
         config = {"configurable": {"thread_id": str(article_id)}}
         graph.invoke(state, config, durability="sync")
         snapshot = graph.get_state(config)
         if pause_id := snapshot.values.get("duplicate_pause_id"):
+            update_checkpoint(deps.session, pause_id, None, snapshot)
+        if pause_id := snapshot.values.get("clinical_pause_id"):
             update_checkpoint(deps.session, pause_id, None, snapshot)
 
 
@@ -379,7 +419,12 @@ def recover_review_boundary(deps: Deps) -> None:
         config = {"configurable": {"thread_id": str(article_id)}}
         graph = build_graph(deps).compile(checkpointer=saver)
         snapshot = graph.get_state(config)
-        boundary = {"prepare_duplicate_review", "review_duplicates"}
+        boundary = {
+            "prepare_duplicate_review",
+            "review_duplicates",
+            "prepare_clinical_review",
+            "review_approval",
+        }
         if article.status in {"cases_created", "no_case_found"}:
             boundary.add("case_extraction")
         if (
@@ -391,4 +436,6 @@ def recover_review_boundary(deps: Deps) -> None:
         graph.invoke(None, config, durability="sync")
         snapshot = graph.get_state(config)
         if pause_id := snapshot.values.get("duplicate_pause_id"):
+            update_checkpoint(deps.session, pause_id, None, snapshot)
+        if pause_id := snapshot.values.get("clinical_pause_id"):
             update_checkpoint(deps.session, pause_id, None, snapshot)

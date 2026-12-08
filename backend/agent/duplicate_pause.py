@@ -22,15 +22,16 @@ RETRY_DELAY = timedelta(seconds=30)
 LEASE_TIME = timedelta(minutes=2)
 
 
-def active_pause(article_id):  # noqa: ANN001, ANN201
-    return select(DuplicatePause).where(
+def active_pause(article_id, kind: str | None = None):  # noqa: ANN001, ANN201
+    query = select(DuplicatePause).where(
         DuplicatePause.article_id == article_id, DuplicatePause.completed_at.is_(None)
     )
+    return query if kind is None else query.where(DuplicatePause.kind == kind)
 
 
 def prepare_pause(session, article_id: int, run_id: int) -> int | None:  # noqa: ANN001
     with session() as db:
-        if pause := db.scalar(active_pause(article_id)):
+        if pause := db.scalar(active_pause(article_id, "duplicate")):
             return pause.id
         # A committed cutoff belongs to this run even if LangGraph had not yet
         # checkpointed the node's return value when the process stopped.
@@ -39,6 +40,7 @@ def prepare_pause(session, article_id: int, run_id: int) -> int | None:  # noqa:
             .where(
                 DuplicatePause.article_id == article_id,
                 DuplicatePause.search_run_id == run_id,
+                DuplicatePause.kind == "duplicate",
                 DuplicatePause.completed_at.is_not(None),
             )
             .limit(1)
@@ -88,6 +90,43 @@ def prepare_pause(session, article_id: int, run_id: int) -> int | None:  # noqa:
         return pause_id
 
 
+def prepare_clinical_pause(session, article_id: int, run_id: int) -> int | None:  # noqa: ANN001
+    with session() as db:
+        if pause := db.scalar(active_pause(article_id, "clinical")):
+            return pause.id
+        if db.scalar(
+            select(DuplicatePause.id).where(
+                DuplicatePause.article_id == article_id,
+                DuplicatePause.search_run_id == run_id,
+                DuplicatePause.kind == "clinical",
+            )
+        ):
+            return None
+        cases = db.execute(
+            select(Case.id, Case.status).where(Case.article_id == article_id).order_by(Case.id)
+        ).all()
+        if not cases or all(status in (*EXCLUDED_STATES, "approved") for _, status in cases):
+            return None
+        now = db.scalar(select(func.clock_timestamp()))
+        pause = DuplicatePause(
+            article_id=article_id,
+            search_run_id=run_id,
+            kind="clinical",
+            state="preparing",
+            available_at=now,
+        )
+        db.add(pause)
+        db.flush()
+        db.add_all(
+            DuplicateObligation(pause_id=pause.id, clinical_case_id=case_id, cycle=1)
+            for case_id, _ in cases
+        )
+        audit(db, pause, "prepared")
+        pause_id = pause.id
+        db.commit()
+        return pause_id
+
+
 def audit(db, pause: DuplicatePause, outcome: str, **details) -> None:  # noqa: ANN001, ANN003
     record_event(
         db,
@@ -96,7 +135,12 @@ def audit(db, pause: DuplicatePause, outcome: str, **details) -> None:  # noqa: 
             action="duplicate.pause_updated",
             entity_id=str(pause.id),
             search_run_id=pause.search_run_id,
-            new_value={"outcome": outcome, "article_id": pause.article_id, **details},
+            new_value={
+                "outcome": outcome,
+                "article_id": pause.article_id,
+                "kind": pause.kind,
+                **details,
+            },
         ),
     )
 
@@ -111,6 +155,21 @@ def resolve_obligations(db, pause: DuplicatePause) -> bool:  # noqa: ANN001
         )
         .order_by(DuplicateObligation.id)
     ):
+        if obligation.clinical_case_id is not None:
+            case = db.get_one(Case, obligation.clinical_case_id)
+            if case.status in (*EXCLUDED_STATES, "approved"):
+                obligation.resolution = case.status
+                audit(
+                    db,
+                    pause,
+                    "clinical_obligation_resolved",
+                    case_id=case.id,
+                    resolution=case.status,
+                    obligation_id=obligation.id,
+                )
+            else:
+                complete = False
+            continue
         if obligation.case_candidate_id is not None:
             column = DuplicateDecision.case_candidate_id
             candidate_id = obligation.case_candidate_id
@@ -190,7 +249,15 @@ def checkpoint_action(pause: DuplicatePause, snapshot) -> str:  # noqa: ANN001
         or snapshot.values.get("search_run_id") != pause.search_run_id
     ):
         return "incompatible"
-    if snapshot.values.get("resumed_duplicate_pause_id") == pause.id:
+    clinical = pause.kind == "clinical"
+    key = "clinical_pause_id" if clinical else "duplicate_pause_id"
+    prepared = "prepare_clinical_review" if clinical else "prepare_duplicate_review"
+    review = "review_approval" if clinical else "review_duplicates"
+    if snapshot.values.get(f"resumed_{key}") == pause.id:
+        if not clinical and snapshot.values.get("review_flow_version") == 2:
+            if "prepare_clinical_review" in snapshot.next and not snapshot.interrupts:
+                return "continue"
+            return "finalize"
         return "incompatible" if snapshot.next or snapshot.interrupts else "finalize"
     config = (snapshot.config or {}).get("configurable", {})
     if any(
@@ -205,11 +272,8 @@ def checkpoint_action(pause: DuplicatePause, snapshot) -> str:  # noqa: ANN001
         and pause.interrupt_id is None
         and not snapshot.interrupts
         and (
-            "prepare_duplicate_review" in snapshot.next
-            or (
-                "review_duplicates" in snapshot.next
-                and snapshot.values.get("duplicate_pause_id") == pause.id
-            )
+            prepared in snapshot.next
+            or (review in snapshot.next and snapshot.values.get(key) == pause.id)
         )
     ):
         return "continue"

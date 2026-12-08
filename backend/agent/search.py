@@ -107,7 +107,18 @@ def finish_search(deps: Deps, run_id: int) -> None:
                 select(func.count())
                 .select_from(DuplicatePause)
                 .where(
-                    DuplicatePause.search_run_id == run_id, DuplicatePause.completed_at.is_(None)
+                    DuplicatePause.search_run_id == run_id,
+                    DuplicatePause.completed_at.is_(None),
+                    DuplicatePause.kind == "duplicate",
+                )
+            ),
+            "awaiting_clinical_review": db.scalar(
+                select(func.count())
+                .select_from(DuplicatePause)
+                .where(
+                    DuplicatePause.search_run_id == run_id,
+                    DuplicatePause.completed_at.is_(None),
+                    DuplicatePause.kind == "clinical",
                 )
             ),
             "sources": len(run.source_ids),

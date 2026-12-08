@@ -148,7 +148,8 @@ def test_events_come_newest_first_with_the_two_values_and_no_other_patient_data(
     assert first["substance"] == "cardioxetan" and first["event"] == "liver injury"
     assert first["journal_name"] == "Journal One" and first["source_type"] == "journal"
     assert set(first) == {
-        "id", "article_id", "article_title", "journal_id", "journal_name", "source_type",
+        "id", "article_id", "article_title", "article_original_title", "report_id",
+        "journal_id", "journal_name", "source_type",
         "access_type", "substance", "event", "type", "status", "priority", "seriousness",
         "day_zero",
     }  # fmt: skip
@@ -348,6 +349,25 @@ def test_status_counts_ignore_the_status_filter_but_keep_the_others(world: dict)
     assert (
         chosen.json()["counts"]["to_be_reviewed"] == 2 and chosen.json()["counts"]["approved"] == 0
     )
+
+
+def test_status_counts_follow_the_search_of_each_view(world: dict) -> None:
+    http = client()
+    subject = world["cases"][0]
+    original = world["articles"][0].title
+    title = "Synthetic revised search key"
+    saved = http.patch(
+        f"/cases/{subject.id}/draft",
+        headers={"Idempotency-Key": "synthetic-citation-search"},
+        json={"expected_version": 0, "citation": {"title": title}},
+    )
+    assert saved.status_code == 200
+    assert ids(http.get("/cases", params={"q": title})) == [subject.id]
+    for view, expected in (("event", 1), ("article", 0), ("journal", 0)):
+        counted = http.get("/cases/status-counts", params={"view": view, "q": title})
+        assert counted.status_code == 200 and counted.json()["counts"]["in_progress"] == expected
+    grouped = http.get("/cases/by-article", params={"q": original})
+    assert grouped.status_code == 200 and grouped.json()["items"][0]["title"] == original
 
 
 def test_reading_writes_no_audit_event(world: dict) -> None:

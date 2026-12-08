@@ -22,6 +22,7 @@ class Deps:
     screening_enabled: bool = False
     extraction_enabled: bool = False
     indexing_enabled: bool = False
+    clinical_review_enabled: bool = False
 
     @property
     def extraction_active(self) -> bool:

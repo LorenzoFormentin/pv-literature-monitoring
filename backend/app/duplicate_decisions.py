@@ -73,7 +73,35 @@ def wake_pauses(db: Session, decision: DuplicateDecision, case_id: int | None) -
         match = DuplicateObligation.case_candidate_id == decision.case_candidate_id
         if case_id is not None:
             incident = select(CaseDuplicateCandidate.id).where(incident_case(case_id))
-            match = or_(match, DuplicateObligation.case_candidate_id.in_(incident))
+            match = or_(
+                match,
+                DuplicateObligation.case_candidate_id.in_(incident),
+                DuplicateObligation.clinical_case_id == case_id,
+            )
+    _wake_matching_pauses(db, match, {"decision_id": decision.id})
+
+
+def wake_pauses_for_rejection(db: Session, case_id: int) -> None:
+    incident = select(CaseDuplicateCandidate.id).where(incident_case(case_id))
+    _wake_matching_pauses(
+        db,
+        or_(
+            DuplicateObligation.case_candidate_id.in_(incident),
+            DuplicateObligation.clinical_case_id == case_id,
+        ),
+        {"clinical_decision_case_id": case_id},
+    )
+
+
+def wake_pauses_for_approval(db: Session, case_id: int) -> None:
+    _wake_matching_pauses(
+        db,
+        DuplicateObligation.clinical_case_id == case_id,
+        {"clinical_decision_case_id": case_id},
+    )
+
+
+def _wake_matching_pauses(db: Session, match, details: dict[str, int]) -> None:  # noqa: ANN001
     pause_ids = select(DuplicateObligation.pause_id).where(match)
     active = list(
         db.scalars(
@@ -99,7 +127,7 @@ def wake_pauses(db: Session, decision: DuplicateDecision, case_id: int | None) -
                     actor_type="system",
                     action="duplicate.pause_requested",
                     entity_id=str(pause_id),
-                    new_value={"decision_id": decision.id},
+                    new_value=details,
                 ),
             )
 

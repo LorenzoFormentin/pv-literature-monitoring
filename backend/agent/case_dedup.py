@@ -24,6 +24,7 @@ from agent.indexing import (
     case_preprocessing,
 )
 from app.audit import Action, Event, record_event
+from app.field_values import correction_state, effective_value
 from app.indexing_jobs import enqueue_case_comparison
 from app.models import (
     Case,
@@ -56,6 +57,7 @@ class CaseSnapshot:
     index_state: str
     values: dict = field(default_factory=dict)
     references: dict = field(default_factory=dict)
+    input_revision: str | None = None
 
     def verify(self, dimensions: int) -> str | None:
         if self.index_state != "indexed":
@@ -92,7 +94,11 @@ def snapshot(db: Session, origin_id: int) -> tuple[dict[int, CaseSnapshot], Cata
     catalog = Catalog(
         db.execute(select(Product.active_ingredient, Product.brand_names, Product.synonyms))
     )
-    passage_array = sql_case((func.jsonb_typeof(CaseField.passage) == "array", CaseField.passage))
+    selected_passage = sql_case(
+        (CaseField.correction_state == "set", CaseField.operator_passage),
+        else_=CaseField.passage,
+    )
+    passage_array = sql_case((func.jsonb_typeof(selected_passage) == "array", selected_passage))
     passages = func.jsonb_array_elements(passage_array).column_valued("block")
     references = (
         select(func.jsonb_agg(passages.op("-")("text")))
@@ -105,6 +111,7 @@ def snapshot(db: Session, origin_id: int) -> tuple[dict[int, CaseSnapshot], Cata
             CaseField.case_id,
             CaseField.operator_value,
             CaseField.ai_value,
+            CaseField.correction_state,
             references.label("passage"),
             CaseSchema.field_key,
         )
@@ -122,12 +129,15 @@ def snapshot(db: Session, origin_id: int) -> tuple[dict[int, CaseSnapshot], Cata
             IndexingJob.attempts,
             IndexingJob.available_at,
             IndexingJob.vector_profile,
+            CaseDedupJob.input_revision,
             fields.c.field_key,
             fields.c.operator_value,
             fields.c.ai_value,
+            fields.c.correction_state,
             fields.c.passage,
         )
         .outerjoin(IndexingJob, IndexingJob.case_id == Case.id)
+        .outerjoin(CaseDedupJob, CaseDedupJob.case_id == Case.id)
         .outerjoin(fields, fields.c.case_id == Case.id)
         .where(or_(Case.id == origin_id, Case.status.in_(ELIGIBLE)))
         .order_by(Case.id)
@@ -144,9 +154,11 @@ def snapshot(db: Session, origin_id: int) -> tuple[dict[int, CaseSnapshot], Cata
         attempts,
         available,
         profile,
+        input_revision,
         key,
         edited,
         ai,
+        correction,
         passage,
     ) in rows:
         if case_id not in cases:
@@ -158,18 +170,21 @@ def snapshot(db: Session, origin_id: int) -> tuple[dict[int, CaseSnapshot], Cata
                 state = "index_attempts_exhausted"
             else:
                 state = "index_pending"
-            cases[case_id] = CaseSnapshot(case_id, article, status, run, profile, state)
+            cases[case_id] = CaseSnapshot(
+                case_id, article, status, run, profile, state, input_revision=input_revision
+            )
         if key is not None:
             current = cases[case_id]
-            current.values[key] = edited if edited is not None else ai
+            state = correction_state(correction, edited)
+            current.values[key] = effective_value(correction, edited, ai)
             current.references[key] = {
-                "source": "operator" if edited is not None else "ai",
+                "source": "ai" if state == "inherit" else "operator",
                 "passages": [
                     {"block_index": block.get("block_index"), "locations": block.get("locations")}
                     for block in (passage or [])
                     if isinstance(block, dict)
                 ]
-                if edited is None
+                if state == "inherit" or correction == "set"
                 else [],
             }
     return cases, catalog
@@ -421,6 +436,7 @@ def compare_cases(
                     case.status,
                     case.index_state,
                     case.profile,
+                    case.input_revision,
                     case.values,
                     case.references,
                 ]
@@ -604,6 +620,7 @@ def process_comparison(
             claimed_profile != current_profile
             or origin.profile != current_profile
             or job.revision != revision
+            or job.input_revision != origin.input_revision
         ):
             job.lease = None
             job.available_at = now
@@ -629,6 +646,22 @@ def process_comparison(
                 catalog.version,
             )
         diagnostics = coverage["diagnostics"]
+        revisions = {
+            peer_id: current
+            for peer_id, current in db.execute(
+                select(Case.id, CaseDedupJob.input_revision)
+                .outerjoin(CaseDedupJob, CaseDedupJob.case_id == Case.id)
+                .where(Case.status.in_(ELIGIBLE))
+            )
+        }
+        changed_peers = sum(
+            peer_id != case_id
+            and (peer_id not in revisions or peer.input_revision != revisions[peer_id])
+            for peer_id, peer in cases.items()
+        )
+        if changed_peers:
+            diagnostics["peer_input_obsolete"] = changed_peers
+            coverage.pop("continuation", None)
         permanent = any(
             code.startswith("qdrant_http_4") and code not in {"qdrant_http_408", "qdrant_http_429"}
             for code in diagnostics
@@ -666,6 +699,7 @@ def process_comparison(
                 "vector_profile_incompatible",
                 "index_attempts_exhausted",
                 "case_input_changed",
+                "peer_input_obsolete",
             }:
                 outcome = "partial"
             elif retry or "index_pending" in diagnostics and not (permanent or transient):
@@ -675,6 +709,7 @@ def process_comparison(
         # Keep prior diagnostic causes even if a later retry is interrupted earlier.
         history = set((job.coverage or {}).get("observed_diagnostics", []))
         coverage.update(
+            origin_input_revision=origin.input_revision,
             observed_diagnostics=sorted(history | diagnostics.keys()),
             attempts_exhausted=transient and not permanent and not retry,
             matches_in_attempt=len(matches),

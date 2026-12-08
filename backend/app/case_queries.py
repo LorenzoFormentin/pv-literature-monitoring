@@ -26,7 +26,17 @@ from sqlalchemy import (
 from sqlalchemy.orm import Session
 
 from app.duplicate_rules import clinical_visible
-from app.models import Article, Case, CaseField, CaseSchema, Journal, Source
+from app.field_values import effective_value_sql
+from app.models import (
+    Article,
+    Case,
+    CaseField,
+    CaseReport,
+    CaseRevision,
+    CaseSchema,
+    Journal,
+    Source,
+)
 
 STATUSES = ("to_be_reviewed", "in_progress", "approved", "excluded_rejected", "excluded_duplicate")
 MAX_QUERY_LENGTH = 100
@@ -66,7 +76,7 @@ def _field_values(key: str):  # noqa: ANN202 - a SQLAlchemy subquery
     return (
         select(
             CaseField.case_id.label("case_id"),
-            _text_of(func.coalesce(CaseField.operator_value, CaseField.ai_value)).label("value"),
+            _text_of(effective_value_sql()).label("value"),
         )
         .join(CaseSchema, CaseSchema.id == CaseField.field_id)
         .where(CaseSchema.field_key == key)
@@ -102,7 +112,13 @@ def _search(q: str | None, extra: list[ColumnElement[Any]]) -> list[ColumnElemen
     q = (q or "").strip()[:MAX_QUERY_LENGTH]
     if not q:
         return []
-    columns = [Article.title, func.array_to_string(Article.authors, " "), Journal.name, *extra]
+    columns = [
+        Article.title,
+        Article.doi,
+        func.array_to_string(Article.authors, " "),
+        Journal.name,
+        *extra,
+    ]
     matches = [_like(column, q) for column in columns]
     if match := _CASE_ID.match(q):
         matches.append(Case.id == int(match.group(1)))
@@ -154,12 +170,17 @@ def _kind() -> list[ColumnElement[Any]]:
     ]
 
 
-def status_counts(db: Session, f: Filters) -> dict[str, int]:
+def status_counts(db: Session, f: Filters, *, event_view: bool = True) -> dict[str, int]:
     """Cases per status under every filter but the status itself (the tabs of the page)."""
     stmt = _from_cases(select(*_status_counts()))
-    sub, term = _field_values("active_substance"), _field_values("reported_term")
-    stmt = stmt.outerjoin(sub, sub.c.case_id == Case.id).outerjoin(term, term.c.case_id == Case.id)
-    stmt = stmt.where(*_conditions(f, status=False), *_search(f.q, [sub.c.value, term.c.value]))
+    extra = []
+    if event_view:
+        sub, term = _field_values("active_substance"), _field_values("reported_term")
+        stmt = stmt.outerjoin(sub, sub.c.case_id == Case.id).outerjoin(
+            term, term.c.case_id == Case.id
+        )
+        extra = [sub.c.value, term.c.value, _citation_value("title"), _citation_value("doi")]
+    stmt = stmt.where(*_conditions(f, status=False), *_search(f.q, extra))
     return _statuses(db.execute(stmt).one())
 
 
@@ -216,9 +237,33 @@ def by_article(db: Session, f: Filters, sort: str, direction: Direction, page: i
     return _page(db, stmt, page, size)
 
 
+def available_report_id() -> ColumnElement[int]:
+    return (
+        select(CaseReport.id)
+        .where(CaseReport.case_id == Case.id, CaseReport.state == "available")
+        .order_by(CaseReport.version.desc())
+        .limit(1)
+        .correlate(Case)
+        .scalar_subquery()
+    )
+
+
+def _citation_value(key: str) -> ColumnElement[str]:
+    return (
+        select(CaseRevision.snapshot["citation"][key].astext)
+        .where(CaseRevision.case_id == Case.id)
+        .order_by(CaseRevision.version.desc())
+        .limit(1)
+        .correlate(Case)
+        .scalar_subquery()
+    )
+
+
 def by_event(db: Session, f: Filters, sort: str, direction: Direction, page: int, size: int):  # noqa: ANN201
     # One statement: the two field values come from sub-selects joined to the cases, not per row.
     sub, term = _field_values("active_substance"), _field_values("reported_term")
+    title = _citation_value("title")
+    revised_doi = _citation_value("doi")
     sorts: dict[str, ColumnElement[Any]] = {
         "id": Case.id,
         "event": func.lower(sub.c.value),
@@ -239,7 +284,9 @@ def by_event(db: Session, f: Filters, sort: str, direction: Direction, page: int
         select(
             Case.id,
             Case.article_id,
-            Article.title,
+            func.coalesce(title, Article.title).label("title"),
+            Article.title.label("article_original_title"),
+            available_report_id().label("report_id"),
             Article.journal_id,
             Journal.name.label("journal_name"),
             Source.source_type,
@@ -254,7 +301,9 @@ def by_event(db: Session, f: Filters, sort: str, direction: Direction, page: int
         )
     )
     stmt = stmt.outerjoin(sub, sub.c.case_id == Case.id).outerjoin(term, term.c.case_id == Case.id)
-    stmt = stmt.where(*_conditions(f), *_search(f.q, [sub.c.value, term.c.value]))
+    stmt = stmt.where(
+        *_conditions(f), *_search(f.q, [sub.c.value, term.c.value, title, revised_doi])
+    )
     stmt = _ordered(stmt, sorts, sort, direction, Case.id)
     return _page(db, stmt, page, size)
 

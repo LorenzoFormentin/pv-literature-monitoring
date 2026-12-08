@@ -27,7 +27,13 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T20 Qdrant indexing | Done | #21 | Optional source abstract, transactional indexing jobs and bounded retries. Verified with synthetic records on PostgreSQL and Qdrant 1.20.3. Disabled by default. ADR 0019 |
 | T21 Article duplicate candidates | Done | #22 | Exact matching and deferred semantic matching across and within runs. Pre-merge follow-up preserves deferred modes across Qdrant errors. 366 backend tests passed on Windows with isolated PostgreSQL and Qdrant. Thresholds inactive pending calibration. ADR 0020 |
 | T22 Case duplicate candidates | Merged | #23 | Exact Qdrant batches, deterministic weighted scoring, immutable evidence and asynchronous explanations. 408 backend tests passed after the independent review follow-up on Windows with isolated PostgreSQL 17 and Qdrant 1.20.3, zero failed or skipped. Policy and explanations inactive by default. ADR 0021 |
-| T23 Duplicate review and graph resume | PR open, pending review | #24 | Hybrid clinical responsibility derives from case-creation audit provenance independently of comparison direction. 438 backend and 53 frontend tests passed with synthetic inputs. Edge verified single-case and same-run responsibility, dismissal and distinct counts. Earlier recovery and evidence protections remain in place. Prototype rules require functional ratification. ADR 0022 |
+| T23 Duplicate review and graph resume | Merged | #24 | Merge `526276bb5849885e243827881dc7e60731bb0fae`; CI #72 and #73 succeeded. Hybrid responsibility derives from case-creation provenance. The synthetic baseline passed 438 backend and 53 frontend tests. The prototype rules require functional ratification. ADR 0022 |
+| T24 Clinical review and Word report | Integrated verification complete, pending review | — | Final Windows backend suite passed 570 with two POSIX-only skips, both covered separately on Linux. All 54 frontend tests passed. The integrated Edge smoke verified real API writes, an audited Celery-generated DOCX, lists, Dashboard and durable LangGraph resume. See T24_VERIFICATION.md and ADR 0023. |
+
+T24 focused follow-ups covered Block 1 concurrency, Block 2 report recovery
+and Block 3 checkpoint recovery. Block 3 moved the duplicate-to-clinical
+continuation behind the durable pause lease check.
+The final integrated suite and its environment are recorded in `T24_VERIFICATION.md`.
 
 ## Open points
 
@@ -86,12 +92,12 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
   references and the disabled buttons (ADR 0016, 0017).
 - **T17 differs from the Figma:** the Year filter became a day zero range (plan 9.1) and the Journal drop-down is not
   built (needs an endpoint with the journals); tell the designers (ADR 0016).
-- **Until T24** `/approve` and `/approved` show a notice for a real case number and Approve
-  and Reject are disabled; the sample records of the dashboard keep their sample pages (ADR 0017, decision 11).
+- **T24** real cases use authenticated draft, decision and report APIs. Sample IDs retain their separate
+  preview routes. Synthetic approval is explicitly enabled only in the verification environment (ADR 0023).
 - **T18 differs from the Figma:** passages are labelled by the fields that cite them and a "Case data" card is added
   (the plan asks for the link field → passage); the abstract and the issue are not stored. Tell the designers
   (ADR 0017).
-- **T19:** "Approved this week" shows "—" until T24 adds the approval date; the card says "new articles", not "articles
+- **T19/T24:** "Approved this week" uses committed T24 decisions since Monday UTC; the card says "new articles", not "articles
   read" (not counted); the notices have no Figma design, the "waiting for screening / extraction" ones are provisional
   and the setup ones are for the super admin only; all times are UTC (ADR 0018).
 - **`no_case_found`** articles are in no list (ADR 0016, ADR 0015).

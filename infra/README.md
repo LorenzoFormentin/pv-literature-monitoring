@@ -341,6 +341,11 @@ Use the case command without `--comparison-only` to rebuild the point from the c
 case fields. Comparison retries are bounded and do not rewrite Qdrant. Later peer indexing
 can reopen a comparison that recorded the peer as pending, even after an interrupted attempt.
 
+A clinical save can supersede an indexing attempt while its HTTP write is in flight.
+Use the targeted repair above if the old write reaches Qdrant after the newer vector.
+The Block 1 test exercised this ordering with real Qdrant and retained the clinical
+decision and historical evidence throughout. See `docs/T24_VERIFICATION.md`.
+
 Text-based case summaries keep the case-document-v1 profile. Valid structured substance
 lists use case-document-v2 in the same embedding space. Reindex a case with a legacy v1
 profile that omitted a valid list. Empty or malformed lists provide no substance segment.
@@ -379,3 +384,56 @@ Rescheduling a pause must preserve the original cutoff and its obligations.
 Migration 0014 refuses downgrade when T23 review or cutoff history exists. Application rollback
 after pauses are in use also needs a checkpoint-compatible plan. Use the isolated PostgreSQL and
 Qdrant procedure above for verification with synthetic inputs.
+
+## Synthetic clinical review and Word reports
+
+For isolated DEV verification with synthetic cases, set
+`SYNTHETIC_CLINICAL_APPROVAL_ENABLED=true` on the API. It defaults to false. The
+API also closes approval while screening or extraction is enabled. Keep the
+fixture marker `cases.synthetic_fixture` on deliberately seeded synthetic rows only.
+Extraction and clinical API commands cannot mark a case as synthetic. Keep the
+single worker at concurrency 1. The worker polls reports and clinical resumes
+independently. See ADR 0023 for the workflow and release boundaries.
+Use the isolated API's configured session secret of at least 32 characters.
+Rotating it invalidates issued coverage disclosures. Populate the fixture marker
+only through synthetic test setup; the API does not expose a setter.
+
+The backend and worker must share the initialized `storage/reports` directory.
+The report row distinguishes approval from file availability and records the
+published file digest. Generation never requires a second clinical approval.
+After diagnosing a failed or damaged report, run
+`python -m app.requeue_case_report <report_id>` in the worker environment.
+Use the worker's PostgreSQL connection settings and shared storage mount.
+Supply the ID of the latest artifact after the storage cause has been resolved.
+An intact artifact, work already pending or generating, an older artifact,
+and an unknown ID all exit with status 2. Success prints `Queued report <id>`
+and exits with status 0. Keep report polling enabled to generate the queued work.
+The command schedules a new artifact version. Preserve the backed-up copy of
+the original report where required. For expired attempts, inspect the database
+row and lease before cleaning unreferenced files from the report directory.
+The synthetic verification exercised one file in each inspection category and
+confirmed that a restarted worker generated a new artifact from the original
+approval after restarting PostgreSQL and Redis. See `docs/T24_VERIFICATION.md`.
+
+The existing `python -m app.requeue_duplicate_pause <pause_id>` command reconciles
+a failed clinical or duplicate generation against its real checkpoint. Use the
+backend environment for the affected database and identify the pause ID, kind,
+run, diagnostic and last audit event before running the command. The pause must
+be incomplete and failed, with no lease or live checkpointer session for its article.
+Exit code 0 means the same generation was queued with a fresh retry budget and
+a `duplicate.pause_updated` event with outcome `requeued`. The Celery poller
+continues preparation, waits for outstanding obligations, resumes a matching
+interrupt, or finalizes a generation whose resume marker is already persisted.
+The cohort, cutoff and committed decisions remain attached to that generation.
+Inspect the worker and subsequent pause audit to confirm completion. Exit code 2
+reports a refused recovery, including incompatible checkpoints and completed
+generations. Investigate the diagnostic before retrying and keep checkpoint
+tables and identifiers intact.
+
+The checkpointer session registry coordinates ownership of the article. Its
+PID and backend start time identify the PostgreSQL session. Losing that
+session does not fence writes through other connections or external calls
+already in progress. Keep the supported Celery worker at concurrency 1.
+Migration 0015 refuses downgrade when T24 data cannot
+be preserved. Deploying older code against a T24 database can misinterpret a
+field explicitly removed by a reviewer.

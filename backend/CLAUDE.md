@@ -58,3 +58,9 @@ Use app/duplicate_rules.py for clinical visibility and exclusion eligibility. Ke
 writes, evidence writers and decisions under the same sorted case-lock protocol. Decision,
 exclusion, audit and pause recheck commit together. All graph entry points use the checkpoint
 session registration. See ADR 0022 for recovery and the T24 boundary.
+
+## Clinical review (T24)
+
+Use the shared effective-value projection for clinical corrections and the T23 case lock
+and eligibility predicates for mutations. Word reports render a fixed approved revision,
+and clinical choices and report work commit together. See ADR 0023 for retry and rollout.

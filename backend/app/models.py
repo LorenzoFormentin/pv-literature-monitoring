@@ -2,7 +2,7 @@
 tests/test_postgres.py checks that the two stay aligned."""
 
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import (
     ARRAY,
@@ -206,10 +206,20 @@ class Case(Base):
     priority: Mapped[str | None]
     day_zero: Mapped[date]
     rejection_reason: Mapped[str | None]
+    synthetic_fixture: Mapped[bool] = mapped_column(server_default=false())
+
+
+CorrectionState = Literal["inherit", "set", "cleared", "unknown", "not_applicable"]
 
 
 class CaseField(Base):
     __tablename__ = "case_fields"
+    __table_args__ = (
+        CheckConstraint(
+            "correction_state IN ('inherit', 'set', 'cleared', 'unknown', 'not_applicable')",
+            name="ck_case_field_correction_state",
+        ),
+    )
 
     case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), primary_key=True)
     field_id: Mapped[int] = mapped_column(
@@ -217,9 +227,78 @@ class CaseField(Base):
     )
     ai_value: Mapped[Any | None]
     operator_value: Mapped[Any | None]
+    correction_state: Mapped[CorrectionState | None] = mapped_column(Text)
+    operator_passage: Mapped[Any | None]
     passage: Mapped[Any | None]
     model: Mapped[str | None]
     prompt_version: Mapped[str | None]
+
+
+class CaseRevision(Base):
+    """A saved clinical sheet, including the field definitions used to validate it."""
+
+    __tablename__ = "case_revisions"
+    __table_args__ = (CheckConstraint("version > 0", name="ck_case_revision_positive"),)
+
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), primary_key=True)
+    version: Mapped[int] = mapped_column(primary_key=True)
+    schema_version: Mapped[str]
+    snapshot: Mapped[dict[str, Any]]
+    actor_role: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class DraftRequest(Base):
+    """A completed save for HTTP replay, including saves that changed no fields."""
+
+    __tablename__ = "case_draft_requests"
+
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), primary_key=True)
+    key: Mapped[str] = mapped_column(primary_key=True)
+    actor_role: Mapped[str]
+    request_hash: Mapped[str]
+    response: Mapped[dict[str, Any]]
+
+
+class ClinicalDecision(Base):
+    __tablename__ = "clinical_decisions"
+    __table_args__ = (
+        CheckConstraint("outcome IN ('approved', 'excluded_rejected')", name="ck_clinical_outcome"),
+        ForeignKeyConstraint(
+            ["case_id", "version"], ["case_revisions.case_id", "case_revisions.version"]
+        ),
+    )
+
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), primary_key=True)
+    version: Mapped[int]
+    outcome: Mapped[str]
+    previous_status: Mapped[str]
+    actor_role: Mapped[str]
+    reason: Mapped[str]
+    key: Mapped[str]
+    request_hash: Mapped[str]
+    facts: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class CaseReport(Base):
+    __tablename__ = "case_reports"
+    __table_args__ = (UniqueConstraint("case_id", "version", name="uq_case_report_version"),)
+
+    id: Mapped[int] = pk()
+    case_id: Mapped[int] = mapped_column(ForeignKey("clinical_decisions.case_id"))
+    version: Mapped[int] = mapped_column(server_default=text("1"))
+    template_version: Mapped[str]
+    template_digest: Mapped[str]
+    state: Mapped[str] = mapped_column(server_default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    lease: Mapped[str | None]
+    available_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    generated_at: Mapped[datetime | None]
+    storage_key: Mapped[str | None]
+    sha256: Mapped[str | None]
+    size: Mapped[int | None]
+    diagnostic: Mapped[str | None]
 
 
 class IndexingJob(Base):
@@ -257,6 +336,7 @@ class CaseDedupJob(Base):
     case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), primary_key=True)
     search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"))
     revision: Mapped[str | None]
+    input_revision: Mapped[str | None]
     policy_hash: Mapped[str | None]
     attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     available_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
@@ -370,6 +450,7 @@ class DuplicatePause(Base):
         Index(
             "uq_duplicate_pause_active",
             "article_id",
+            "kind",
             unique=True,
             postgresql_where=text("completed_at IS NULL"),
         ),
@@ -381,6 +462,7 @@ class DuplicatePause(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
     completed_at: Mapped[datetime | None]
     state: Mapped[str]
+    kind: Mapped[str] = mapped_column(server_default="duplicate")
     interrupt_id: Mapped[str | None]
     checkpoint_id: Mapped[str | None]
     available_at: Mapped[datetime | None] = mapped_column(index=True)
@@ -393,11 +475,12 @@ class DuplicateObligation(Base):
     __tablename__ = "duplicate_obligations"
     __table_args__ = (
         CheckConstraint(
-            "(article_candidate_id IS NULL) <> (case_candidate_id IS NULL)",
+            "num_nonnulls(article_candidate_id, case_candidate_id, clinical_case_id) = 1",
             name="ck_duplicate_obligation_level",
         ),
         UniqueConstraint("pause_id", "article_candidate_id", name="uq_obligation_article"),
         UniqueConstraint("pause_id", "case_candidate_id", name="uq_obligation_case"),
+        UniqueConstraint("pause_id", "clinical_case_id", name="uq_obligation_clinical_case"),
     )
 
     id: Mapped[int] = pk()
@@ -409,6 +492,7 @@ class DuplicateObligation(Base):
         ForeignKey("case_duplicate_candidates.id"), index=True
     )
     cycle: Mapped[int]
+    clinical_case_id: Mapped[int | None] = mapped_column(ForeignKey("cases.id"), index=True)
     resolution: Mapped[str | None]
 
 

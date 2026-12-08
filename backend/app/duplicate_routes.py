@@ -3,10 +3,10 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query
 from sqlalchemy import func, select
 
-from app.auth import SessionInfo, require_user
+from app.auth import SessionInfo, require_same_origin, require_user
 from app.case_routes import Page, PageNumber, PageSize, Priority, Seriousness
 from app.db import get_session
 from app.duplicate_decisions import DecisionRequest, DecisionResult, decide
@@ -122,17 +122,6 @@ def duplicate_history(
             page=page,
             page_size=page_size,
         )
-
-
-def require_same_origin(request: Request) -> None:
-    origin = request.headers.get("origin")
-    if request.headers.get("sec-fetch-site") in {"cross-site", "same-site"} or (
-        origin is not None and origin != f"{request.url.scheme}://{request.url.netloc}"
-    ):
-        raise HTTPException(403, "Duplicate decisions require a same-origin request")
-    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-    if content_type != "application/json":
-        raise HTTPException(415, "Duplicate decisions require JSON")
 
 
 @router.post("/{level}/{candidate_id}/decisions", dependencies=[Depends(require_same_origin)])

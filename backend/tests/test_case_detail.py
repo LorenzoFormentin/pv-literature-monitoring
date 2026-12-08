@@ -142,6 +142,7 @@ def test_the_case_the_article_and_the_origin(world: dict) -> None:
         "seriousness": "serious",
         "day_zero": "2026-11-26",
         "rejection_reason": None,
+        "report_id": None,
     }
     article = body["article"]
     assert article["title"] == "Hepatotoxicity during cardioxetan therapy"
@@ -341,9 +342,7 @@ def test_a_duplicate_and_the_excluded_states(world: dict) -> None:
     case.status = "excluded_rejected"
     case.rejection_reason = "Not related to a monitored product"
     world["db"].flush()
-    body = get(world)["case"]
-    assert body["type"] == "possible_duplicate" and body["status"] == "excluded_rejected"
-    assert body["rejection_reason"] == "Not related to a monitored product"
+    assert client().get(f"/cases/{case.id}").status_code == 404
     case.status = "excluded_duplicate"
     world["db"].flush()
     response = client().get(f"/cases/{case.id}")

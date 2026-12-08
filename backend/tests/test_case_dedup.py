@@ -1,10 +1,14 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from threading import Event
+from time import monotonic, sleep
 from uuid import uuid4
 
 import pytest
 from fakes import FakeEmbeddings, FakeLLM
+from fastapi import HTTPException
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 from test_postgres import new_case
@@ -13,8 +17,9 @@ from agent import case_dedup
 from agent.case_dedup import process_comparison, requeue_comparison
 from agent.case_duplicate_explanation import process_explanation, requeue_explanation
 from agent.case_similarity import RULES, Catalog, Policy, compare, load_policy
-from agent.indexing import MAX_ATTEMPTS, process_next
+from agent.indexing import MAX_ATTEMPTS, process_next, requeue_record
 from agent.providers import Outcome
+from app.clinical_edits import DraftEdit, save_draft
 from app.indexing_jobs import enqueue_case_comparison, enqueue_indexing
 from app.models import (
     AuditEvent,
@@ -101,6 +106,423 @@ def setup_case(
         enqueue_indexing(db, case_id=case.id, search_run_id=run)
         enqueue_case_comparison(db, case.id, run)
     return case
+
+
+@pytest.fixture
+def concurrent_sessions(engines, monkeypatch):
+    """A fresh database with independently committing worker and operator sessions."""
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    owner = engines[0]
+    database = f"t24_b1_{uuid4().hex}"
+    with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as admin:
+        admin.execute(text(f"CREATE DATABASE {database}"))
+        engine = create_engine(owner.url.set(database=database))
+        try:
+            with monkeypatch.context() as environment:
+                environment.setenv("DB_NAME", database)
+                environment.setenv("DB_USER", owner.url.username)
+                environment.setenv("DB_PASSWORD", owner.url.password)
+                command.upgrade(Config("alembic.ini"), "head")
+            yield sessionmaker(bind=engine, expire_on_commit=False)
+        finally:
+            engine.dispose()
+            admin.execute(text(f"DROP DATABASE {database}"))
+
+
+def clinical_change(sessions, case_id, version, field, value, **extra):
+    with sessions() as db:
+        draft = save_draft(
+            db,
+            case_id,
+            "user",
+            uuid4().hex,
+            DraftEdit(
+                expected_version=version, fields={field: {"state": "set", "value": value, **extra}}
+            ),
+        )
+        db.commit()
+        return draft.version
+
+
+def assert_waiting_on_postgres(sessions, pid):
+    with sessions() as db:
+        deadline = monotonic() + 8
+        while not db.scalar(select(func.pg_blocking_pids(pid))):
+            assert monotonic() < deadline, "Expected the competing transaction to wait"
+            sleep(0.01)
+
+
+@pytest.mark.parametrize("stage", ["embedding", "before_upsert", "after_upsert"])
+def test_t24_edit_supersedes_running_t20(concurrent_sessions, qdrant, stage):
+    sessions = concurrent_sessions
+    entered, release = Event(), Event()
+    with sessions() as db:
+        case_id = setup_case(db, "alpha").id
+        db.commit()
+
+    def pause(at):
+        if stage == at:
+            entered.set()
+            assert release.wait(15)
+
+    class PausedEmbedding(FakeEmbeddings):
+        def embed(self, texts):
+            pause("embedding")
+            return super().embed(texts)
+
+    class PausedQdrant(QdrantClient):
+        def upsert(self, *args, **kwargs):
+            pause("before_upsert")
+            response = super().upsert(*args, **kwargs)
+            pause("after_upsert")
+            return response
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        old = pool.submit(
+            process_next,
+            sessions,
+            PausedEmbedding(),
+            PausedQdrant(qdrant.url, qdrant.dimensions),
+            "fixture-space",
+        )
+        try:
+            assert entered.wait(10)
+            assert clinical_change(sessions, case_id, 0, "reported_term", "revised event") == 1
+            assert clinical_change(sessions, case_id, 1, "active_substance", ["alpha", "beta"]) == 2
+        finally:
+            release.set()
+        assert old.result(timeout=15)
+    with sessions() as db:
+        job = db.scalar(select(IndexingJob).where(IndexingJob.case_id == case_id))
+        assert job.completed_at is None and job.vector_profile is None and job.attempts == 0
+        assert db.get(CaseDedupJob, case_id).input_revision == "sheet-2"
+        assert db.get(CaseDedupJob, case_id).revision is None
+    assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    with sessions() as db:
+        job = db.scalar(select(IndexingJob).where(IndexingJob.case_id == case_id))
+        assert job.attempts == 1 and job.completed_at is not None
+        assert job.vector_profile["preprocessing"] == "case-document-v2"
+        comparison = db.get(CaseDedupJob, case_id)
+        assert comparison.input_revision == "sheet-2"
+        assert comparison.revision == job.vector_profile["revision"]
+    with qdrant.reader("cases") as reader:
+        assert reader.vector(case_id, comparison.revision)
+
+
+def test_t24_late_qdrant_write_requires_targeted_repair(
+    concurrent_sessions, qdrant, policy, tmp_path
+):
+    from app.clinical_decisions import Approval, approve_case
+    from app.config import Settings
+    from app.duplicate_decisions import DecisionRequest, decide
+    from app.duplicate_detail import view
+    from app.models import ClinicalDecision, DuplicateDecision
+
+    sessions = concurrent_sessions
+    entered, release = Event(), Event()
+    with sessions() as db:
+        db.add(Product(active_ingredient="alpha"))
+        approved = setup_case(db, "alpha")
+        approved.synthetic_fixture = True
+        origin, peer = approved.id, setup_case(db, "alpha").id
+        db.flush()
+        settings = Settings(synthetic_clinical_approval_enabled=True, jwt_secret="x" * 32)
+        approval = Approval(expected_version=0, justification="Synthetic approval", attested=True)
+        key = uuid4().hex
+        with pytest.raises(HTTPException) as disclosure, db.begin_nested():
+            approve_case(db, origin, "user", key, approval, settings)
+        confirmed = approval.model_copy(
+            update={"coverage_token": disclosure.value.detail["coverage_token"]}
+        )
+        approve_case(db, origin, "user", key, confirmed, settings)
+        db.commit()
+    for _ in range(2):
+        assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    assert process_comparison(sessions, qdrant, policy)
+    with sessions() as db:
+        candidate = db.scalars(select(CaseDuplicateCandidate)).one()
+        original_evidence = db.scalars(select(CaseDuplicateEvidence.id)).one()
+        decide(
+            db,
+            "case",
+            candidate.id,
+            "user",
+            uuid4().hex,
+            DecisionRequest(
+                outcome="dismissed",
+                justification="Synthetic adjudication",
+                review_version=view(db, "case", candidate).review_version,
+            ),
+        )
+        requeue_comparison(db, origin)
+        requeue_record(db, "cases", peer, tmp_path)
+        db.commit()
+
+    class LateWriter(QdrantClient):
+        def upsert(self, *args, **kwargs):
+            entered.set()
+            assert release.wait(15)
+            return super().upsert(*args, **kwargs)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        old = pool.submit(
+            process_next,
+            sessions,
+            FakeEmbeddings(),
+            LateWriter(qdrant.url, qdrant.dimensions),
+            "fixture-space",
+        )
+        try:
+            assert entered.wait(10)
+            clinical_change(sessions, peer, 0, "patient_age", "25 years")
+            assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+            with sessions() as db:
+                latest = db.get(CaseDedupJob, peer).revision
+        finally:
+            release.set()
+        assert old.result(timeout=15)
+    with sessions() as db:
+        assert db.get(CaseDedupJob, peer).revision == latest
+    assert process_comparison(sessions, qdrant, policy)
+    with sessions() as db:
+        result = db.get(CaseDedupJob, origin)
+        assert result.outcome != "completed"
+        assert result.coverage["diagnostics"]["point_revision_mismatch"] >= 1
+        assert db.scalars(select(CaseDuplicateEvidence.id)).all() == [original_evidence]
+        requeue_record(db, "cases", peer, tmp_path)
+        db.commit()
+    assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    assert process_comparison(sessions, qdrant, policy)
+    with sessions() as db:
+        repaired = db.get(CaseDedupJob, peer)
+        assert repaired.revision != latest and repaired.outcome == "completed"
+        assert repaired.input_revision == "sheet-1"
+        assert len(db.scalars(select(CaseDuplicateEvidence.id)).all()) == 2
+        assert db.get(CaseDuplicateEvidence, original_evidence) is not None
+        assert db.get(Case, origin).status == "approved"
+        assert db.get(ClinicalDecision, origin).outcome == "approved"
+        assert db.scalar(select(func.count()).select_from(DuplicateDecision)) == 1
+
+
+def test_t24_t22_peer_rejected_after_scoring_is_obsolete(
+    concurrent_sessions, qdrant, policy, monkeypatch
+):
+    from app.clinical_decisions import Rejection, reject_case
+
+    sessions = concurrent_sessions
+    with sessions() as db:
+        db.add(Product(active_ingredient="alpha"))
+        origin, peer = [setup_case(db, "alpha").id for _ in range(2)]
+        db.commit()
+    for _ in range(2):
+        assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    entered, release = Event(), Event()
+    compare_cases = case_dedup.compare_cases
+
+    def pause_after_scoring(*args, **kwargs):
+        result = compare_cases(*args, **kwargs)
+        entered.set()
+        assert release.wait(15)
+        return result
+
+    monkeypatch.setattr(case_dedup, "compare_cases", pause_after_scoring)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        worker = pool.submit(process_comparison, sessions, qdrant, policy)
+        try:
+            assert entered.wait(10)
+            with sessions() as db:
+                reject_case(
+                    db,
+                    peer,
+                    "user",
+                    uuid4().hex,
+                    Rejection(expected_version=0, reason="Synthetic exclusion from population"),
+                )
+                db.commit()
+        finally:
+            release.set()
+        assert worker.result(timeout=15)
+    with sessions() as db:
+        evidence = db.scalars(select(CaseDuplicateEvidence)).one()
+        assert evidence.details["case_statuses"][str(peer)] == "to_be_reviewed"
+        assert db.get(Case, peer).status == "excluded_rejected"
+        job = db.get(CaseDedupJob, origin)
+        assert job.outcome == "partial"
+        assert job.coverage["diagnostics"]["peer_input_obsolete"] == 1
+
+
+@pytest.mark.parametrize("target", ["origin", "peer"])
+@pytest.mark.parametrize("change", ["structured", "provenance", "vector"])
+def test_t24_edit_during_t22_comparison(
+    concurrent_sessions, qdrant, policy, monkeypatch, target, change
+):
+    sessions = concurrent_sessions
+    with sessions() as db:
+        db.add(Product(active_ingredient="alpha"))
+        origin, peer = [setup_case(db, "alpha").id for _ in range(2)]
+        onset = db.scalar(select(CaseSchema.id).where(CaseSchema.field_key == "event_onset"))
+        for case_id in (origin, peer):
+            db.add(
+                CaseField(
+                    case_id=case_id,
+                    field_id=onset,
+                    ai_value="2024-02-29",
+                    passage=[{"block_index": 1, "locations": []}],
+                )
+            )
+        db.commit()
+    for _ in range(2):
+        assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    target_id = origin if target == "origin" else peer
+    with sessions() as db:
+        previous = db.scalar(
+            select(IndexingJob.vector_profile).where(IndexingJob.case_id == target_id)
+        )
+        db.get(CaseDedupJob, target_id).coverage = {"continuation": {"snapshot": "obsolete"}}
+        db.commit()
+
+    p = policy.model_copy(
+        update={
+            "weights": {**policy.weights, "event_onset": 1},
+            "onset_tolerance_days": 3,
+        }
+    )
+    entered, release = Event(), Event()
+    real_compare = case_dedup.compare_cases
+
+    def pause_after_scoring(*args, **kwargs):
+        result = real_compare(*args, **kwargs)
+        entered.set()
+        assert release.wait(15)
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(case_dedup, "compare_cases", pause_after_scoring)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            worker = pool.submit(process_comparison, sessions, qdrant, p)
+            try:
+                assert entered.wait(10)
+                with sessions() as db:
+                    assert db.get(CaseDedupJob, origin).lease
+                field, value = {
+                    "structured": ("event_onset", "2024-03-01"),
+                    "provenance": ("event_onset", "2024-02-29"),
+                    "vector": ("patient_age", "25 years"),
+                }[change]
+                source = {"passage_blocks": [1]} if change == "provenance" else {}
+                assert clinical_change(sessions, target_id, 0, field, value, **source) == 1
+                with sessions() as db:
+                    edited = db.get(CaseDedupJob, target_id)
+                    assert edited.input_revision == "sheet-1"
+                    assert edited.completed_at is None and edited.coverage is None
+                    assert edited.lease is None
+                    index = db.scalar(select(IndexingJob).where(IndexingJob.case_id == target_id))
+                    if change == "vector":
+                        assert index.vector_profile is None and index.completed_at is None
+                    else:
+                        assert index.vector_profile == previous and index.completed_at is not None
+            finally:
+                release.set()
+            assert worker.result(timeout=15)
+    with sessions() as db:
+        old_count = db.scalar(select(func.count()).select_from(CaseDuplicateEvidence))
+        origin_job = db.get(CaseDedupJob, origin)
+        if target == "origin":
+            assert origin_job.completed_at is None and origin_job.coverage is None
+            assert old_count == 0
+        else:
+            assert old_count == 1
+            assert origin_job.outcome == "partial"
+            assert origin_job.coverage["diagnostics"]["peer_input_obsolete"] == 1
+            assert "continuation" not in origin_job.coverage
+    if change == "vector":
+        assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    for _ in range(2):
+        process_comparison(sessions, qdrant, p)
+    with sessions() as db:
+        edited = db.get(CaseDedupJob, target_id)
+        assert edited.completed_at is not None and edited.outcome == "completed"
+        assert edited.coverage["origin_input_revision"] == "sheet-1"
+        if target == "peer":
+            fingerprints = db.scalars(select(CaseDuplicateEvidence.fingerprint)).all()
+            assert len(set(fingerprints)) >= 2
+
+
+def test_t24_draft_rollback_restores_index_and_comparison(sessions, qdrant, monkeypatch):
+    from app import clinical_edits
+    from app.models import CaseRevision
+
+    with sessions() as db:
+        case_id = setup_case(db, "alpha").id
+        db.commit()
+    assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    with sessions() as db:
+        profile = db.scalar(
+            select(IndexingJob.vector_profile).where(IndexingJob.case_id == case_id)
+        )
+
+    def fail_audit(*args, **kwargs):
+        raise RuntimeError("Synthetic audit failure after job scheduling")
+
+    monkeypatch.setattr(clinical_edits, "record_event", fail_audit)
+    with pytest.raises(RuntimeError, match="audit failure"):
+        clinical_change(sessions, case_id, 0, "reported_term", "revised event")
+    with sessions() as db:
+        assert db.get(Case, case_id).status == "to_be_reviewed"
+        assert db.get(CaseRevision, (case_id, 1)) is None
+        index = db.scalars(select(IndexingJob).where(IndexingJob.case_id == case_id)).one()
+        compare_job = db.get(CaseDedupJob, case_id)
+        assert index.completed_at is not None and index.vector_profile == profile
+        assert compare_job.revision == profile["revision"] and compare_job.input_revision is None
+
+
+def test_t24_matched_peer_waits_for_t22_finalization(
+    concurrent_sessions, qdrant, policy, monkeypatch
+):
+    sessions = concurrent_sessions
+    with sessions() as db:
+        db.add(Product(active_ingredient="alpha"))
+        origin, peer = [setup_case(db, "alpha").id for _ in range(2)]
+        db.commit()
+    for _ in range(2):
+        assert process_next(sessions, FakeEmbeddings(), qdrant, "fixture-space")
+    entered, release, contender = Event(), Event(), Event()
+    persist = case_dedup.persist
+    pid = None
+
+    def pause_publication(*args, **kwargs):
+        entered.set()
+        assert release.wait(15)
+        return persist(*args, **kwargs)
+
+    def attempt_save():
+        nonlocal pid
+        with sessions() as db:
+            pid = db.scalar(select(func.pg_backend_pid()))
+            contender.set()
+            with pytest.raises(HTTPException) as error:
+                save_draft(db, peer, "user", uuid4().hex, DraftEdit(expected_version=0))
+            assert error.value.detail["code"] == "duplicate_review_blocked"
+
+    monkeypatch.setattr(case_dedup, "persist", pause_publication)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        writer = pool.submit(process_comparison, sessions, qdrant, policy)
+        try:
+            assert entered.wait(10)
+            editor = pool.submit(attempt_save)
+            assert contender.wait(10)
+            assert_waiting_on_postgres(sessions, pid)
+        finally:
+            release.set()
+        assert writer.result(timeout=15)
+        editor.result(timeout=15)
+    with sessions() as db:
+        assert db.get(CaseDedupJob, origin).outcome == "completed"
+        assert db.get(CaseDedupJob, peer).input_revision is None
 
 
 def test_weighted_score_missing_and_inclusive(policy):
@@ -1323,3 +1745,115 @@ def test_first_crash_checkpoints_pending_dependency(sessions, qdrant, policy):
         assert job.pending_case_ids == [pending_id]
         assert job.lease is not None
         assert job.coverage is None
+
+
+def test_t24_terminal_decisions_during_clinical_poll(concurrent_sessions, monkeypatch):
+    from queue import Queue
+
+    from agent import duplicate_pause
+    from app.clinical_decisions import Approval, Rejection, approve_case, reject_case
+    from app.config import Settings
+    from app.duplicate_decisions import DecisionRequest, decide
+    from app.duplicate_detail import view
+    from app.models import DuplicateObligation, DuplicatePause
+
+    sessions = concurrent_sessions
+    settings = Settings(synthetic_clinical_approval_enabled=True, jwt_secret="x" * 32)
+    with sessions() as db:
+        incoming = setup_case(db, "alpha", queue_index=False)
+        incoming.synthetic_fixture = True
+        approval_id = incoming.id
+        rejection_id = setup_case(db, "alpha", article=incoming.article_id, queue_index=False).id
+        excluded = setup_case(db, "alpha", article=incoming.article_id, queue_index=False)
+        external = setup_case(db, "alpha", status="approved", queue_index=False)
+        candidate = CaseDuplicateCandidate(
+            case_low_id=excluded.id,
+            case_high_id=external.id,
+            origin_case_id=excluded.id,
+        )
+        run = SearchRun(trigger="manual", finished_at=datetime.now(UTC), outcome="succeeded")
+        db.add_all([candidate, run])
+        db.flush()
+        pause = DuplicatePause(
+            article_id=incoming.article_id,
+            search_run_id=run.id,
+            kind="clinical",
+            state="waiting",
+            available_at=datetime.now(UTC),
+        )
+        db.add(pause)
+        db.flush()
+        pause_id, candidate_id = pause.id, candidate.id
+        db.add_all(
+            DuplicateObligation(pause_id=pause_id, cycle=1, clinical_case_id=item)
+            for item in (approval_id, rejection_id, excluded.id)
+        )
+        confirmation = DecisionRequest(
+            outcome="confirmed",
+            excluded_case_id=excluded.id,
+            justification="Synthetic exclusion",
+            review_version=view(db, "case", candidate).review_version,
+        )
+        db.flush()
+        approval = Approval(expected_version=0, justification="Synthetic approval", attested=True)
+        with pytest.raises(HTTPException) as disclosure, db.begin_nested():
+            approve_case(db, approval_id, "user", uuid4().hex, approval, settings)
+        approval = approval.model_copy(
+            update={"coverage_token": disclosure.value.detail["coverage_token"]}
+        )
+        db.commit()
+
+    polling, release = Event(), Event()
+    contenders = Queue()
+    resolve = duplicate_pause.resolve_obligations
+
+    def pause_poll(*args):
+        polling.set()
+        assert release.wait(15)
+        return resolve(*args)
+
+    def decide_case(command):
+        with sessions() as db:
+            contenders.put(db.scalar(select(func.pg_backend_pid())))
+            if command == "approve":
+                approve_case(db, approval_id, "user", uuid4().hex, approval, settings)
+            elif command == "reject":
+                reject_case(
+                    db,
+                    rejection_id,
+                    "user",
+                    uuid4().hex,
+                    Rejection(expected_version=0, reason="Synthetic rejection"),
+                )
+            else:
+                decide(db, "case", candidate_id, "user", uuid4().hex, confirmation)
+            db.commit()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(duplicate_pause, "resolve_obligations", pause_poll)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            poll = pool.submit(duplicate_pause.claim_pause, sessions)
+            try:
+                assert polling.wait(10)
+                decisions = [
+                    pool.submit(decide_case, command)
+                    for command in ("approve", "reject", "exclude")
+                ]
+                for _ in decisions:
+                    assert_waiting_on_postgres(sessions, contenders.get(timeout=10))
+            finally:
+                release.set()
+            assert poll.result(timeout=15) is None
+            for decision in decisions:
+                decision.result(timeout=15)
+    claim = duplicate_pause.claim_pause(sessions)
+    assert claim is not None and claim[0] == pause_id
+    assert duplicate_pause.claim_pause(sessions) is None
+    with sessions() as db:
+        assert set(
+            db.scalars(
+                select(DuplicateObligation.resolution).where(
+                    DuplicateObligation.pause_id == pause_id
+                )
+            )
+        ) == {"approved", "excluded_rejected", "excluded_duplicate"}

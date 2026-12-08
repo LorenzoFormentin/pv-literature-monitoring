@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     article_embedding_space_version: str = "v1"
     case_embedding_space_version: str = "v1"
     case_explanation_enabled: bool = False
+    synthetic_clinical_approval_enabled: bool = False
     embedding_dimensions: int = Field(3072, gt=0)
     # Demo auth; empty by default because migrations do not need them.
     demo_passphrase: SecretStr = SecretStr("")

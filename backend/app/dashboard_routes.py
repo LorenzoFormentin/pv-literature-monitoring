@@ -4,7 +4,7 @@ Read-only, both roles, no audit event. Only counts and source names: no patient 
 is `GET /cases` with the open statuses; the texts of the notices belong to the frontend.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
@@ -17,7 +17,7 @@ from app.case_queries import Filters, status_counts
 from app.db import get_session
 from app.duplicate_queries import DuplicateCounts, counts
 from app.duplicate_rules import clinical_blocked
-from app.models import Article, AuditEvent, Case, Product, SearchRun, Source
+from app.models import Article, AuditEvent, Case, ClinicalDecision, Product, SearchRun, Source
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -64,6 +64,7 @@ class DashboardInfo(BaseModel):
     cases_awaiting_duplicate_review: int
     cases_excluded_duplicate: int
     in_progress: int
+    approved_this_week: int = 0
     last_search: LastSearch | None
     notices: list[Notice]
 
@@ -164,6 +165,10 @@ def _notices(db: Session, role: str, running: bool, last: SearchRun | None) -> l
 @router.get("")
 def dashboard(session: Annotated[SessionInfo, Depends(require_user)]) -> DashboardInfo:
     with get_session() as db:
+        now = datetime.now(UTC)
+        monday = (now - timedelta(days=now.weekday())).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
         every = status_counts(db, Filters())
         duplicates = counts(db)
         latest = db.scalars(
@@ -182,6 +187,13 @@ def dashboard(session: Annotated[SessionInfo, Depends(require_user)]) -> Dashboa
             cases_awaiting_duplicate_review=_count(db, Case, clinical_blocked()),
             cases_excluded_duplicate=_count(db, Case, Case.status == "excluded_duplicate"),
             in_progress=every["in_progress"],
+            approved_this_week=_count(
+                db,
+                ClinicalDecision,
+                ClinicalDecision.outcome == "approved",
+                ClinicalDecision.created_at >= monday,
+                ClinicalDecision.created_at < monday + timedelta(days=7),
+            ),
             last_search=_last_search(latest),
             notices=_notices(
                 db, session.role, bool(latest and latest.finished_at is None), finished

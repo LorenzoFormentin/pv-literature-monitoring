@@ -45,6 +45,10 @@ services:
     build: ../backend
     image: literature-monitoring-backend:dev
     environment:
+      SYNTHETIC_CLINICAL_APPROVAL_ENABLED: ${SYNTHETIC_CLINICAL_APPROVAL_ENABLED:-false}
+      INDEXING_ENABLED: ${INDEXING_ENABLED:-false}
+      SCREENING_ENABLED: ${SCREENING_ENABLED:-false}
+      EXTRACTION_ENABLED: ${EXTRACTION_ENABLED:-false}
       DB_HOST: postgres
       DB_NAME: ${POSTGRES_DB}
       DB_USER: ${POSTGRES_APP_USER}

@@ -13,7 +13,9 @@ from pydantic import BaseModel
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
+from app.case_queries import available_report_id
 from app.duplicate_rules import clinical_visible
+from app.field_values import correction_state, effective_value
 from app.models import Article, Case, CaseField, CaseSchema, Journal, ScreeningResult, Source
 
 SERIOUSNESS_KEY = (
@@ -79,6 +81,7 @@ class CaseInfo(BaseModel):
     seriousness: Literal["serious", "non_serious"] | None
     day_zero: date
     rejection_reason: str | None
+    report_id: int | None = None
 
 
 class CaseDetail(BaseModel):
@@ -154,9 +157,14 @@ def _fields(db: Session, case_id: int) -> tuple[list[FieldInfo], list[PassageInf
         definition = schema.definition
         current = None if stored is None else stored.operator_value
         ai = None if stored is None else stored.ai_value
-        value = _text(current if current is not None else ai)
+        correction = None if stored is None else stored.correction_state
+        state = correction_state(correction, current)
+        value = _text(effective_value(correction, current, ai))
+        passage = None
+        if stored and value is not None:
+            passage = stored.passage if correction in (None, "inherit") else stored.operator_passage
         cited: list[int] = []
-        for block, text, pages in _blocks(stored.passage if stored and value is not None else None):
+        for block, text, pages in _blocks(passage):
             if block not in numbers:
                 numbers[block] = len(numbers) + 1
                 passages[block] = PassageInfo(
@@ -165,7 +173,7 @@ def _fields(db: Session, case_id: int) -> tuple[list[FieldInfo], list[PassageInf
             if numbers[block] not in cited:
                 cited.append(numbers[block])
                 passages[block].used_by.append(schema.field_key)
-        edited = current is not None and current != ai
+        edited = state != "inherit" and (correction is not None or current != ai)
         fields.append(
             FieldInfo(
                 key=schema.field_key,
@@ -183,7 +191,7 @@ def _fields(db: Session, case_id: int) -> tuple[list[FieldInfo], list[PassageInf
 
 def load_detail(db: Session, case_id: int, *, operative: bool = False) -> CaseDetail | None:
     stmt = (
-        select(Case, Article, Journal.name, Source)
+        select(Case, Article, Journal.name, Source, available_report_id())
         .join(Article, Article.id == Case.article_id)
         .join(Source, Source.id == Article.source_id)
         .outerjoin(Journal, Journal.id == Article.journal_id)
@@ -194,10 +202,12 @@ def load_detail(db: Session, case_id: int, *, operative: bool = False) -> CaseDe
     row = db.execute(stmt).first()
     if row is None:
         return None
-    case, article, journal_name, source = row
+    case, article, journal_name, source, report_id = row
     fields, passages = _fields(db, case_id)
     serious = next((f.value for f in fields if f.key == SERIOUSNESS_KEY), None)
     seriousness = serious if serious in ("serious", "non_serious") else case.seriousness
+    if any(f.key == SERIOUSNESS_KEY and f.edited for f in fields) and serious is None:
+        seriousness = None
     screening = db.scalars(
         select(ScreeningResult)
         .where(ScreeningResult.article_id == article.id)
@@ -214,6 +224,7 @@ def load_detail(db: Session, case_id: int, *, operative: bool = False) -> CaseDe
             seriousness=seriousness,
             day_zero=case.day_zero,
             rejection_reason=case.rejection_reason if case.status == "excluded_rejected" else None,
+            report_id=report_id,
         ),
         article=ArticleInfo(
             id=article.id,
