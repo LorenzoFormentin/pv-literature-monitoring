@@ -46,10 +46,23 @@ def engines() -> Iterator[tuple[Engine, Engine]]:
 @pytest.fixture(scope="session")
 def activity_engines(engines: tuple[Engine, Engine]) -> Iterator[tuple[Engine, Engine]]:
     """Keep committed T26 concurrency fixtures out of other PostgreSQL integration tests."""
+    yield from isolated_database(engines, "t26")
+
+
+@pytest.fixture
+def support_engines(engines: tuple[Engine, Engine]) -> Iterator[tuple[Engine, Engine]]:
+    """Keep committed support work out of existing audit and concurrency fixtures."""
+    yield from isolated_database(engines, "t27")
+
+
+def isolated_database(
+    engines: tuple[Engine, Engine],
+    prefix: str,
+) -> Iterator[tuple[Engine, Engine]]:
     owner, application = engines
     app_user = application.url.username
     assert app_user
-    database = f"t26_test_{uuid4().hex}"
+    database = f"{prefix}_test_{uuid4().hex}"
     quote = owner.dialect.identifier_preparer.quote_identifier
     db_name, app_role = quote(database), quote(app_user)
     maintenance = owner.execution_options(isolation_level="AUTOCOMMIT")

@@ -9,6 +9,7 @@ class BrokerSettings(BaseSettings):
     """Needed at import time, so it must not require the database settings."""
 
     redis_url: str = "redis://localhost:6379/0"
+    support_enabled: bool = False
 
 
 class Settings(BaseSettings):
@@ -45,6 +46,24 @@ class Settings(BaseSettings):
     activity_export_max_rows: int = Field(2_000, gt=0, le=10_000)
     activity_export_max_snapshot_bytes: int = Field(2_000_000, gt=0, le=20_000_000)
     activity_export_capture_timeout_ms: int = Field(10_000, gt=0, le=60_000)
+    support_enabled: bool = False
+    support_smtp_host: str = ""
+    support_smtp_sender: str = ""
+    support_smtp_recipient: str = ""
+    support_body_limit: int = Field(16384, ge=8192, le=65536)
+    support_rate_per_role: int = Field(5, ge=1, le=100)
+    support_rate_window_seconds: int = Field(600, ge=1, le=3600)
+    support_queue_limit: int = Field(20, ge=1, le=200)
+
+    @property
+    def support_mail_configured(self) -> bool:
+        return bool(
+            self.support_enabled
+            and self.support_smtp_host == "mailpit"
+            and self.support_smtp_sender == "literature-monitoring@example.invalid"
+            and self.support_smtp_recipient == "support@example.invalid"
+        )
+
     # Demo auth; empty by default because migrations do not need them.
     demo_passphrase: SecretStr = SecretStr("")
     jwt_secret: SecretStr = SecretStr("")

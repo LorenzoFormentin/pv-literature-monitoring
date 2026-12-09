@@ -696,6 +696,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/support-tickets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create Ticket */
+    post: operations["create_ticket_support_tickets_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2120,6 +2137,25 @@ export interface components {
       counts: {
         [key: string]: number;
       };
+    };
+    /** SupportReceipt */
+    SupportReceipt: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * State
+       * @default recorded
+       * @constant
+       */
+      state: "recorded";
+      /**
+       * Ticket Id
+       * Format: uuid
+       */
+      ticket_id: string;
     };
     /** TechnicalRelease */
     TechnicalRelease: {
@@ -3894,6 +3930,110 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
         };
+      };
+    };
+  };
+  create_ticket_support_tickets_post: {
+    parameters: {
+      query?: never;
+      header: {
+        "x-support-role"?: string | null;
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** Description */
+          description: string;
+          /**
+           * Page
+           * @enum {string}
+           */
+          page:
+            | "Dashboard"
+            | "Adverse events"
+            | "Duplicates"
+            | "Activity log"
+            | "Notifications"
+            | "Account"
+            | "Help"
+            | "Other"
+            | "Settings";
+          /** Subject */
+          subject: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupportReceipt"];
+        };
+      };
+      /** @description Session required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Origin rejected */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Idempotency conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Body too large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description JSON required */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid request */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Support limit reached */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Support unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

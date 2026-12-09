@@ -80,6 +80,17 @@ class Action(StrEnum):
     EXPORT_DOWNLOADED = "activity_export.downloaded"
 
 
+class SupportAction(StrEnum):
+    "Internal delivery events, excluded from the Activity log API catalogue."
+
+    SMTP_ACCEPTED = "support_ticket.smtp_accepted"
+    SEND_UNCERTAIN = "support_ticket.send_uncertain"
+    SEND_FAILED = "support_ticket.send_failed"
+    SEND_ATTEMPTED = "support_ticket.send_attempted"
+    RECOVERED = "support_ticket.recovered"
+    CREATED = "support_ticket.created"
+
+
 class Rule(NamedTuple):
     # "case": case_id + article_id. "article": article_id only. "other": neither, entity_id given.
     scope: Literal["case", "article", "other"] = "other"
@@ -91,7 +102,7 @@ class Rule(NamedTuple):
 
 _SETTING = Rule(required=("new_value",), user_only=True)
 
-RULES: dict[Action, Rule] = {
+RULES: dict[Action | SupportAction, Rule] = {
     Action.SEARCH_RUN_STARTED: Rule(required=("search_run_id", "new_value")),
     Action.SEARCH_RUN_COMPLETED: Rule(required=("search_run_id", "new_value")),
     Action.SOURCE_CONSULTED: Rule(required=("search_run_id", "new_value", "reason")),
@@ -159,6 +170,12 @@ RULES: dict[Action, Rule] = {
     Action.CASE_REPORT_REQUEUED: Rule("case", ("new_value",)),
     Action.NOTIFICATION_READ: Rule(required=("new_value",), user_only=True),
     Action.NOTIFICATION_READ_ALL: Rule(required=("new_value",), user_only=True),
+    SupportAction.SMTP_ACCEPTED: Rule(required=("new_value",)),
+    SupportAction.SEND_UNCERTAIN: Rule(required=("new_value",)),
+    SupportAction.SEND_FAILED: Rule(required=("new_value",)),
+    SupportAction.SEND_ATTEMPTED: Rule(required=("new_value",)),
+    SupportAction.RECOVERED: Rule(required=("new_value",)),
+    SupportAction.CREATED: Rule(required=("new_value",), user_only=True),
     Action.EXPORT_REQUESTED: Rule(required=("new_value",), user_only=True),
     Action.EXPORT_CAPTURED: Rule(required=("new_value",)),
     Action.EXPORT_PUBLISHED: Rule(required=("new_value",)),
@@ -187,7 +204,7 @@ class Event(BaseModel):
 
     actor_type: Literal["agent", "user", "system"]
     actor_role: Literal["user", "superadmin"] | None = None
-    action: Action
+    action: Action | SupportAction
     entity_id: NonBlank | None = None
     case_id: int | None = None
     article_id: int | None = None

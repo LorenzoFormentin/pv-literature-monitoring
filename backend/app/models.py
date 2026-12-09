@@ -3,6 +3,7 @@ tests/test_postgres.py checks that the two stay aligned."""
 
 from datetime import date, datetime
 from typing import Any, Literal
+from uuid import UUID
 
 from sqlalchemy import (
     ARRAY,
@@ -17,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    Uuid,
     event,
     false,
     func,
@@ -757,3 +759,45 @@ class AuditEvent(Base):
     new_value: Mapped[Any | None]
     reason: Mapped[str | None]
     agent_details: Mapped[Any | None]
+
+
+class SupportTicket(Base):
+    __tablename__ = "support_tickets"
+    __table_args__ = (
+        CheckConstraint("role IN ('user', 'superadmin')", name="ck_support_tickets_role"),
+        CheckConstraint(
+            "state IN ('pending', 'sending', 'smtp_accepted', 'failed', 'uncertain')",
+            name="ck_support_tickets_state",
+        ),
+        CheckConstraint("attempts BETWEEN 0 AND 3", name="ck_support_tickets_attempts"),
+        CheckConstraint(
+            "(state = 'sending' AND lease_until IS NOT NULL AND attempt_token IS NOT NULL) "
+            "OR (state <> 'sending' AND lease_until IS NULL AND attempt_token IS NULL)",
+            name="ck_support_tickets_lease",
+        ),
+        CheckConstraint(
+            "(state = 'smtp_accepted') = (smtp_accepted_at IS NOT NULL)",
+            name="ck_support_tickets_accepted",
+        ),
+        UniqueConstraint("role", "idempotency_key", name="uq_support_tickets_role_key"),
+        Index("ix_support_tickets_role_created", "role", "created_at"),
+        Index("ix_support_tickets_state_next", "state", "next_attempt_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(), primary_key=True)
+    role: Mapped[str] = mapped_column()
+    subject: Mapped[str] = mapped_column(String(120))
+    page: Mapped[str] = mapped_column()
+    description: Mapped[str] = mapped_column(String(2000))
+    idempotency_key: Mapped[UUID] = mapped_column(Uuid())
+    request_digest: Mapped[str] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column()
+    attempts: Mapped[int] = mapped_column(Integer)
+    message_id: Mapped[str] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column()
+    updated_at: Mapped[datetime] = mapped_column()
+    next_attempt_at: Mapped[datetime] = mapped_column()
+    lease_until: Mapped[datetime | None] = mapped_column()
+    attempt_token: Mapped[UUID | None] = mapped_column(Uuid())
+    smtp_accepted_at: Mapped[datetime | None] = mapped_column()
+    diagnostic: Mapped[str | None] = mapped_column()

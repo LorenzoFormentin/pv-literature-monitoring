@@ -15,8 +15,10 @@ from app.product_routes import router as product_router
 from app.search_run_routes import router as search_run_router
 from app.settings_routes import router as settings_router
 from app.source_routes import router as source_router
+from app.support_routes import router as support_router
 
 app = FastAPI(title="Literature Monitoring API")
+app.include_router(support_router)
 app.include_router(auth_router)
 app.include_router(activity_router)
 app.include_router(activity_export_router)

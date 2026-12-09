@@ -1,9 +1,11 @@
+import { useAuth } from "../../auth/context";
 import layout from "../../components/ui/Layout.module.css";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Guides } from "./Guides";
 import { ReportProblem } from "./ReportProblem";
 
 export function HelpPage() {
+  const { session } = useAuth();
   return (
     <>
       <PageHeader
@@ -12,7 +14,10 @@ export function HelpPage() {
       />
       <div className={layout.split}>
         <Guides />
-        <ReportProblem />
+        <ReportProblem
+          key={session?.role}
+          superadmin={session?.role === "superadmin"}
+        />
       </div>
     </>
   );

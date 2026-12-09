@@ -1,0 +1,65 @@
+.guides {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.guide + .guide {
+  border-top: 1px solid var(--border-default);
+}
+
+.guideButton {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  padding: var(--space-3) 0;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+
+.summary {
+  display: block;
+  font-size: var(--font-caption);
+  color: var(--text-muted);
+  font-weight: 400;
+  margin-top: var(--space-1);
+}
+
+.steps {
+  padding: 0 0 var(--space-3) var(--space-5);
+  color: var(--text-secondary);
+}
+
+.steps li + li {
+  margin-top: var(--space-2);
+}
+
+.warning,
+.error {
+  margin: 0;
+  font-size: var(--font-caption);
+}
+
+.warning {
+  color: var(--text-warning);
+}
+
+.error {
+  color: var(--text-danger);
+}
+
+.receipt {
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+}

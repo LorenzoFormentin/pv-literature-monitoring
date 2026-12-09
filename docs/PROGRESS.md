@@ -30,7 +30,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T23 Duplicate review and graph resume | Merged | #24 | Merge `526276bb5849885e243827881dc7e60731bb0fae`; CI #72 and #73 succeeded. Hybrid responsibility derives from case-creation provenance. The synthetic baseline passed 438 backend and 53 frontend tests. The prototype rules require functional ratification. ADR 0022 |
 | T24 Clinical review and Word report | Merged | #25 | Merge `0a37335a2a9c2485d78ed30784e33cb144040c8a`. CI #75 and #76 passed all four jobs. The #75 backend job had 524 passes, 51 skips and zero failures. The final local run had 573 backend passes, zero failures, two POSIX skips covered by five separate Linux tests, and 55 frontend passes. See T24_VERIFICATION.md and ADR 0023. |
 | T25 In-app notifications | Merged | #26 | Merge `ae3d2e79e6173fc80e4bf70be5c739dfca304f52`. CI #78 and #79 each passed all four jobs. Windows backend had 598 passes, zero failures and two POSIX skips covered by nine separate nonprivileged Linux checks. Frontend had 64 Vitest passes. CI #79 backend had 548 passes, 52 skips and zero failures. PV-team ratification remains pending. See T25_VERIFICATION.md and ADR 0024. |
-| T26 Activity log and versioned exports | Review follow-up verified locally | #27 | Pause visibility, historical cursors, download race verification, versioned document metadata and immediate refresh. Follow-up backend had 623 passes, zero failures and three Windows skips verified separately on nonprivileged Linux. Frontend had 64 Vitest passes and Edge passed with both roles. PV ratification remains pending. See T26_VERIFICATION.md and ADR 0025. |
+| T26 Activity log and versioned exports | Merged | #27 | Merge 0c49ab928a499f4ea6b7d7b762e1679c63604c58. Post-merge CI #82 passed all four jobs (572 backend passes, 54 skips and 64 Vitest passes). Pause visibility, historical cursors, download race verification, versioned document metadata and immediate refresh. Follow-up backend had 623 passes, zero failures and three Windows skips verified separately on nonprivileged Linux. Frontend had 64 Vitest passes and Edge passed with both roles. PV ratification remains pending. See T26_VERIFICATION.md and ADR 0025. |
+| T27 Help guides and email support | Implemented and verified locally | — | Five Figma guides and DEV-only Mailpit ticket workflow. See ADR 0026 and T27_VERIFICATION.md. Functional, privacy and operational decisions await PV-team ratification. |
 
 T24 focused follow-ups covered Block 1 concurrency, Block 2 report recovery
 and Block 3 checkpoint recovery. Block 3 moved the duplicate-to-clinical
@@ -68,7 +69,7 @@ coverage and distinguishes retryable Word attempt failures from terminal ones.
 - Settings: source dialog, monitored products and search card have no Figma screen: provisional structure (ADR 0010).
 - Source type and access values are provisional (ADR 0010): to confirm with the team.
 - macOS: run the stack and the tests after T11, T08b, T13, T14, T15, T16, T17, T18 and T19 (verified on Windows only).
-- Frontend: apart from sign-in and Settings (sources, products, search), pages show sample data; guide texts (T27), real case form fields and criteria are TODO(info-mancante).
+- Frontend: the criteria workflow remains sample data. Real case form fields and model criteria remain TODO(info-mancante). The fifth Help guide reports the unavailable criteria workflow.
 - Exact Azure OpenAI deployment name and region, and credentials (TODO(info-mancante)): not verified against Azure.
 - **Before enabling the screening** (`SCREENING_ENABLED=true`, default false; ADR 0014): run `python -m agent.check_azure`
   and confirm that structured output works with gpt-6-luna; if it does not, plan B (Chat Completions) stays isolated in
