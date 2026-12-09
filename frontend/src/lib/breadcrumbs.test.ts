@@ -29,5 +29,6 @@ it("still flags the sample records, which have ids of their own", () => {
   expect(showsSampleData("/duplicates/AE-0026")).toBe(false);
   expect(showsSampleData("/duplicates")).toBe(false);
   expect(showsSampleData("/duplicates/case/26")).toBe(false);
-  expect(showsSampleData("/activity-log")).toBe(true);
+  expect(showsSampleData("/activity-log")).toBe(false);
+  expect(showsSampleData("/activity-log/runs/26")).toBe(false);
 });

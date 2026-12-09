@@ -70,3 +70,10 @@ and clinical choices and report work commit together. See ADR 0023 for retry and
 Stage notification work in the domain transaction. Eligibility observations use T23's
 shared projection and T25-only serialization. Keep publication, delivery and work
 completion in one PostgreSQL transaction. Follow ADR 0024 for silent activation and recovery.
+
+## Activity log and exports (T26)
+
+Use the versioned projection for live queries, snapshot capture and access revalidation. Keep raw
+audit payloads internal. Captures use a fresh PostgreSQL REPEATABLE READ session with bounded work.
+Keep artifact claims separate by format and verify bytes and commit audit before download.
+See ADR 0025 and the operational recovery instructions in `infra/README.md`.

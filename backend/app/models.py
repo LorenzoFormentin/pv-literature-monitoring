@@ -599,6 +599,130 @@ class NotificationCaseState(Base):
     observed_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
 
 
+class ActivityExport(Base):
+    __tablename__ = "activity_exports"
+    __table_args__ = (
+        CheckConstraint("role IN ('user', 'superadmin')", name="ck_activity_exports_role"),
+        CheckConstraint(
+            "(scope = 'run' AND run_id IS NOT NULL AND range_start IS NULL AND range_end IS NULL)"
+            " OR (scope = 'date_range' AND run_id IS NULL AND range_start IS NOT NULL"
+            " AND range_end IS NOT NULL AND range_start < range_end)",
+            name="ck_activity_exports_scope",
+        ),
+        CheckConstraint(
+            "state IN ('pending', 'capturing', 'captured', 'failed')"
+            " AND ((state = 'capturing') = (lease IS NOT NULL))"
+            " AND ((state = 'failed') = (failure_code IS NOT NULL))"
+            " AND attempts >= 0 AND version > 0 AND projection_version > 0",
+            name="ck_activity_exports_state",
+        ),
+        UniqueConstraint("role", "scope_digest", "version", name="uq_activity_exports_version"),
+        Index(
+            "ix_activity_exports_due",
+            "available_at",
+            "id",
+            postgresql_where=text("state IN ('pending', 'capturing')"),
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    role: Mapped[str]
+    scope: Mapped[str]
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"), index=True)
+    range_start: Mapped[datetime | None]
+    range_end: Mapped[datetime | None]
+    filters: Mapped[dict[str, Any]]
+    scope_digest: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(Integer)
+    projection_version: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(server_default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    lease: Mapped[str | None]
+    available_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    requested_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    failure_code: Mapped[str | None]
+
+
+class ActivityExportRequest(Base):
+    __tablename__ = "activity_export_requests"
+
+    role: Mapped[str] = mapped_column(primary_key=True)
+    request_key: Mapped[str] = mapped_column(String(128), primary_key=True)
+    request_digest: Mapped[str] = mapped_column(String(64))
+    export_id: Mapped[int] = mapped_column(ForeignKey("activity_exports.id"))
+
+
+class ActivityExportSnapshot(Base):
+    __tablename__ = "activity_export_snapshots"
+    __table_args__ = (
+        CheckConstraint(
+            "row_count >= 0 AND byte_count > 0 AND jsonb_typeof(payload) = 'object'",
+            name="ck_activity_export_snapshots_payload",
+        ),
+    )
+
+    export_id: Mapped[int] = mapped_column(ForeignKey("activity_exports.id"), primary_key=True)
+    captured_at: Mapped[datetime]
+    payload: Mapped[dict[str, Any]]
+    row_count: Mapped[int] = mapped_column(Integer)
+    byte_count: Mapped[int] = mapped_column(Integer)
+
+
+class ActivityExportArtifact(Base):
+    __tablename__ = "activity_export_artifacts"
+    __table_args__ = (
+        UniqueConstraint("snapshot_id", "format", "version", name="uq_activity_artifact_version"),
+        ForeignKeyConstraint(
+            ["snapshot_id", "format", "replaces_version"],
+            [
+                "activity_export_artifacts.snapshot_id",
+                "activity_export_artifacts.format",
+                "activity_export_artifacts.version",
+            ],
+            name="fk_activity_artifact_replaces",
+        ),
+        CheckConstraint(
+            "format IN ('word', 'json') AND version > 0 AND renderer_version > 0"
+            " AND schema_version > 0 AND attempts >= 0"
+            " AND (replaces_version IS NULL OR replaces_version < version)",
+            name="ck_activity_artifact_version",
+        ),
+        CheckConstraint(
+            "state IN ('pending', 'generating', 'available', 'failed')"
+            " AND ((state = 'generating') = (lease_until IS NOT NULL))"
+            " AND ((state = 'generating') = (attempt_token IS NOT NULL))"
+            " AND ((state = 'available') = (storage_key IS NOT NULL))"
+            " AND ((state = 'available') = (size IS NOT NULL))"
+            " AND ((state = 'available') = (sha256 IS NOT NULL))"
+            " AND (size IS NULL OR size > 0)"
+            " AND (sha256 IS NULL OR sha256 ~ '^[0-9a-f]{64}$')",
+            name="ck_activity_artifact_state",
+        ),
+        Index(
+            "ix_activity_artifacts_due",
+            "available_at",
+            "id",
+            postgresql_where=text("state IN ('pending', 'generating')"),
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    snapshot_id: Mapped[int] = mapped_column(ForeignKey("activity_export_snapshots.export_id"))
+    format: Mapped[str]
+    version: Mapped[int] = mapped_column(Integer)
+    renderer_version: Mapped[int] = mapped_column(Integer)
+    schema_version: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(server_default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    lease_until: Mapped[datetime | None]
+    attempt_token: Mapped[str | None]
+    available_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    storage_key: Mapped[str | None] = mapped_column(unique=True)
+    size: Mapped[int | None]
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    replaces_version: Mapped[int | None] = mapped_column(Integer)
+
+
 class AppSetting(Base):
     __tablename__ = "app_settings"
 

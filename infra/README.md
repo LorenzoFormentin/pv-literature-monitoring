@@ -475,3 +475,37 @@ already in progress. Keep the supported Celery worker at concurrency 1.
 Migration 0015 refuses downgrade when T24 data cannot
 be preserved. Deploying older code against a T24 database can misinterpret a
 field explicitly removed by a reviewer.
+
+## Activity log and exports
+
+The existing Celery worker polls activity exports through Beat. Keep concurrency at 1.
+Apply migration 0017 as the owner. Mount the same storage root in the API and worker with
+permissions that allow both to access its `activity-exports` subdirectory. Files published on
+Windows and served by another process also require compatible Windows ACLs.
+
+DEV settings are `ACTIVITY_EXPORT_MAX_INTERVAL_DAYS` (31), `ACTIVITY_EXPORT_MAX_PENDING_PER_ROLE`
+(8), `ACTIVITY_EXPORT_MAX_ROWS` (2000), `ACTIVITY_EXPORT_MAX_SNAPSHOT_BYTES` (2000000) and
+`ACTIVITY_EXPORT_CAPTURE_TIMEOUT_MS` (10000). The HTTP request queues work in PostgreSQL.
+The per-role queue limit covers both pending captures and exports with pending or generating formats.
+An unavailable broker delays the worker wake-up. A rejected capture can be retried after its
+cause is removed. Use the existing backend environment for the recovery commands.
+
+```text
+python -m app.requeue_activity_export 123
+python -m app.requeue_activity_export 123 --format word
+```
+
+The first command requires an exhausted or expired capture without a committed snapshot.
+The second queues a replacement from the existing snapshot when the selected format has failed,
+its generation lease expired, or its published file fails verification. The unaffected format
+keeps its existing version. Keep sufficient storage for versions and failed attempts.
+
+After an interruption between rename and commit, inspect files that have no matching storage key
+in `activity_export_artifacts`. Check generating leases and stop export processing while carrying
+out manual storage maintenance. Also inspect temporary files left by interrupted writes.
+The prototype has no automatic orphan cleanup or retention. Review retention and permissions with PV.
+
+Download authorization is evaluated at the second database view after the bytes have been
+buffered and verified. Later visibility changes affect subsequent requests. Request a new
+capture when the current projection cannot attest an earlier snapshot. Operational recovery
+checks the renderer and schema version before queuing a physical replacement.

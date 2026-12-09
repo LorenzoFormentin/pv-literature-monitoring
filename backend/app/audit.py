@@ -71,6 +71,13 @@ class Action(StrEnum):
     CASE_DUPLICATE_REVIEW_CLEARED = "case.duplicate_review_cleared"
     NOTIFICATION_READ = "notification.read"
     NOTIFICATION_READ_ALL = "notification.read_all"
+    EXPORT_REQUESTED = "activity_export.requested"
+    EXPORT_CAPTURED = "activity_export.captured"
+    EXPORT_PUBLISHED = "activity_export.published"
+    EXPORT_ATTEMPT_FAILED = "activity_export.attempt_failed"
+    EXPORT_FAILED = "activity_export.failed"
+    EXPORT_REQUEUED = "activity_export.requeued"
+    EXPORT_DOWNLOADED = "activity_export.downloaded"
 
 
 class Rule(NamedTuple):
@@ -152,6 +159,13 @@ RULES: dict[Action, Rule] = {
     Action.CASE_REPORT_REQUEUED: Rule("case", ("new_value",)),
     Action.NOTIFICATION_READ: Rule(required=("new_value",), user_only=True),
     Action.NOTIFICATION_READ_ALL: Rule(required=("new_value",), user_only=True),
+    Action.EXPORT_REQUESTED: Rule(required=("new_value",), user_only=True),
+    Action.EXPORT_CAPTURED: Rule(required=("new_value",)),
+    Action.EXPORT_PUBLISHED: Rule(required=("new_value",)),
+    Action.EXPORT_ATTEMPT_FAILED: Rule(required=("new_value",)),
+    Action.EXPORT_FAILED: Rule(required=("new_value",)),
+    Action.EXPORT_REQUEUED: Rule(required=("new_value",)),
+    Action.EXPORT_DOWNLOADED: Rule(required=("new_value",), user_only=True),
 }
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]

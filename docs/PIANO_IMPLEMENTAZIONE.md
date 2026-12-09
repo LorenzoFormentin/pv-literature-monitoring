@@ -539,6 +539,10 @@ la verifica delle condizioni d'uso e la lingua degli articoli (`TODO(info-mancan
 | T24    | Bozza e approvazione della scheda, report Word del caso, rifiuto con motivazione obbligatoria | T18            |
 | T25    | Notifiche in-app                                             | T23, T24       |
 | T26    | Activity log: consultazione, export Word e JSON per esecuzione, export Word per intervallo di date | T05            |
+
+Per T26, l'ADR 0025 definisce la proiezione autorizzata, la cattura versionata e la semantica
+UTC degli intervalli per il prototipo DEV. Visibilità, conservazione e limiti restano soggetti
+a ratifica PV.
 | T27    | Help: guide rapide e ticket via email (bassa priorità)       | T10            |
 | T28    | Test end-to-end sul golden set e taratura di pesi e soglie   | T22, T24       |
 

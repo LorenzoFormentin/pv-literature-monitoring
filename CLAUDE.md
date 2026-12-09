@@ -192,3 +192,6 @@ Two DB roles: **owner** (runs Alembic migrations) and **app** (backend + worker,
    - The repository is public: nothing confidential or personal in code, docs, commits or PR text.
 6. Stop and summarize: done, open points, next ticket. While the first pilot source is missing (T08b, plan §10),
    remind the user in every summary; do not start T12 or T14 without it.
+
+T26 uses the authorized Activity log projection and immutable export snapshots. See ADR 0025,
+`docs/T26_VERIFICATION.md` and the export recovery instructions in `infra/README.md`.
