@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agent.case_schema import SERIOUSNESS_LEVELS
 from agent.case_similarity import PARAMETERS, Catalog, Policy, input_identity, load_policy
 from agent.indexing import case_document_values, case_preprocessing
 from agent.priority_registry import active_rules
@@ -214,8 +215,7 @@ def _persist_field_edits(db: Session, case: Case, draft: ClinicalDraft, changed:
 
     if "seriousness" in changed:
         serious = fields["seriousness"].value
-        case.seriousness = serious if serious in ("serious", "non_serious") else None
-        case.priority = active_rules(db).priority_for(case.seriousness)
+        case.seriousness = serious if serious in SERIOUSNESS_LEVELS else None
     if "seriousness_criterion" in changed:
         criterion = fields["seriousness_criterion"].value
         case.seriousness_criterion = criterion if isinstance(criterion, str) else None
@@ -266,7 +266,9 @@ def save_draft(
             if previous_status != case.status:
                 enqueue_notification(db, "reconcile_case", case_id)
         draft.case.seriousness = case.seriousness
-        draft.case.priority = case.priority
+        draft.case.priority = active_rules(db).priority_for(
+            case.status, case.day_zero, case.seriousness
+        )
         draft.version += 1
         content = DraftContent.model_validate(draft.model_dump()).model_dump(mode="json")
         revision = CaseRevision(

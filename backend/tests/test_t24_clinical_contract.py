@@ -55,8 +55,8 @@ def disclose(db, case_id, approval, settings, key="approval-contract"):
 @pytest.mark.parametrize(
     ("state", "operator", "value"),
     [
-        ("inherit", None, "serious"),
-        ("set", "non_serious", "non_serious"),
+        ("inherit", None, "other_serious"),
+        ("set", "not_serious", "not_serious"),
         ("cleared", None, None),
         ("unknown", None, None),
         ("not_applicable", None, None),
@@ -70,7 +70,7 @@ def test_correction_agrees_in_snapshot_detail_and_sql(session, state, operator, 
     stored = CaseField(
         case_id=case.id,
         field_id=schema.id,
-        ai_value="serious",
+        ai_value="other_serious",
         model="synthetic-model",
         prompt_version="synthetic-prompt",
         passage=passage,
@@ -83,7 +83,7 @@ def test_correction_agrees_in_snapshot_detail_and_sql(session, state, operator, 
     saved = save(session, case.id, fields={"seriousness": edit})
     session.flush()
     field = next(field for field in saved.fields if field.key == "seriousness")
-    assert field.value == value and field.ai_value == "serious"
+    assert field.value == value and field.ai_value == "other_serious"
     assert field.ai_passage == passage and field.ai_model == "synthetic-model"
     assert field.ai_prompt_version == "synthetic-prompt"
     assert field.operator_passage == (passage if operator else None)
@@ -98,8 +98,9 @@ def test_correction_agrees_in_snapshot_detail_and_sql(session, state, operator, 
     detail = load_detail(session, case.id)
     assert detail.case.seriousness == value and detail.case.day_zero == original_day
     assert saved.case.day_zero == original_day
-    if operator:
-        assert detail.case.priority == "low"
+    if operator:  # computed from the age and the new seriousness, never stored (ADR 0027)
+        assert detail.case.priority in ("low", "medium", "high")
+        assert saved.case.priority == detail.case.priority
     if value is None:
         assert next(row for row in detail.fields if row.key == schema.field_key).passages == []
 

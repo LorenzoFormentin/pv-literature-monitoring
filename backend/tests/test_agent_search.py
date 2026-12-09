@@ -567,8 +567,13 @@ def test_a_search_does_not_start_with_unreadable_criteria(
 SECRET = "A 67-year-old woman developed liver injury after Fictozen and was admitted to hospital."
 
 
+# The seriousness is always decided and rests on the reported term (ADR 0027).
+ALWAYS = {"reported_term": ("liver injury", [0]), "seriousness": ("not_serious", [])}
+
+
 def case(world: World, **given: tuple[str, list[int]]) -> dict:
     """One case, as the model answers: every field of the schema, empty unless given."""
+    given = ALWAYS | given
     keys = world.db.scalars(select(CaseSchema.field_key).order_by(CaseSchema.id)).all()
     return {
         "fields": [
@@ -585,8 +590,8 @@ FULL = {
     "patient_sex": ("woman", [0]),
     "reported_term": ("liver injury", [0]),
     "meddra_preferred_term": ("Drug-induced liver injury", []),
-    "seriousness": ("serious", [0]),
-    "seriousness_criterion": ("admitted to hospital", [0]),
+    "seriousness": ("other_serious", []),
+    "seriousness_criterion": ("admitted to hospital", []),
 }
 
 
@@ -611,12 +616,16 @@ def test_cases_are_created_with_their_passages_and_no_values_in_the_audit(world:
         select(Case).where(Case.article_id == article.id).order_by(Case.id)
     ).all()
     assert [(c.type, c.status, c.priority) for c in cases] == [
-        ("possible_adverse_case", "to_be_reviewed", "high"),
-        ("possible_adverse_case", "to_be_reviewed", "medium"),  # no seriousness stated
+        ("possible_adverse_case", "to_be_reviewed", None),  # the priority is computed when read
+        ("possible_adverse_case", "to_be_reviewed", None),
     ]
+    assert [c.seriousness for c in cases] == ["other_serious", "not_serious"]
     first = cases[0]
     assert first.day_zero == article.discovered_at.astimezone(UTC).date()  # UTC, ADR 0015
-    assert (first.seriousness, first.seriousness_criterion) == ("serious", "admitted to hospital")
+    assert (first.seriousness, first.seriousness_criterion) == (
+        "other_serious",
+        "admitted to hospital",
+    )
     rows = {
         key: row
         for row, key in world.db.execute(
@@ -632,14 +641,14 @@ def test_cases_are_created_with_their_passages_and_no_values_in_the_audit(world:
     assert rows["meddra_preferred_term"].passage == rows["reported_term"].passage
     assert (rows["dose"].ai_value, rows["dose"].passage) == (None, None)
     assert rows["dose"].model == "fake-llm"
-    assert rows["dose"].prompt_version.startswith("case_extraction@v1#")
+    assert rows["dose"].prompt_version.startswith("case_extraction@v2#")
 
     created = world.events(run, "case.created")
     assert len(created) == 2 and {e.case_id for e in created} == {c.id for c in cases}
     assert created[0].new_value["schema_version"].startswith("case_schema#")
-    assert created[0].new_value["rules_version"].startswith("v1#")
+    assert created[0].new_value["rules_version"].startswith("v2#")
     assert (created[0].new_value["fields"], created[0].new_value["filled"]) == (16, 6)
-    assert (created[0].new_value["proposed"], created[0].new_value["priority"]) == (1, "high")
+    assert created[0].new_value["proposed"] == 3 and "priority" not in created[0].new_value
     [extracted] = world.events(run, "article.extracted")
     assert extracted.new_value["cases"] == 2 and extracted.agent_details["outcome"] == "succeeded"
     trail = audit_text(world, run)  # patient data never reaches the append-only trail
@@ -779,14 +788,14 @@ def test_new_searches_leave_clinical_threads_to_resume_worker(world: World) -> N
         recent = subsequent.id
 
 
-def test_priority_follows_the_seriousness(world: World) -> None:
-    url = world.scraper.add("new", "priority", SECRET)
+def test_the_seriousness_is_stored_and_the_priority_is_not(world: World) -> None:
+    url = world.scraper.add("new", "seriousness", SECRET)
     world.enable_screening(
         RELEVANT,
         {
             "cases": [
-                case(world, seriousness=("serious", [0])),
-                case(world, seriousness=("non_serious", [0])),
+                case(world, seriousness=("fatal_life_threatening", [])),
+                case(world, seriousness=("other_serious", [])),
                 case(world),
             ]
         },
@@ -797,10 +806,24 @@ def test_priority_follows_the_seriousness(world: World) -> None:
         select(Case).where(Case.article_id == world.article(url).id).order_by(Case.id)
     ).all()
     assert [(c.seriousness, c.priority) for c in cases] == [
-        ("serious", "high"),
-        ("non_serious", "low"),
-        (None, "medium"),
+        ("fatal_life_threatening", None),
+        ("other_serious", None),
+        ("not_serious", None),
     ]
+
+
+def test_an_answer_without_a_seriousness_is_not_trusted(world: World) -> None:
+    url = world.scraper.add("new", "no-seriousness", SECRET)
+    world.enable_screening(
+        RELEVANT, {"cases": [case(world, seriousness=(None, []))]}, extraction=True
+    )
+
+    run = world.search()
+
+    assert world.article(url).status == "extraction_failed"
+    assert world.db.scalars(select(Case)).all() == []
+    [failed] = world.events(run, "article.extraction_failed")
+    assert "seriousness is always decided" in failed.reason
 
 
 def test_extraction_waits_until_both_stages_are_enabled(world: World) -> None:

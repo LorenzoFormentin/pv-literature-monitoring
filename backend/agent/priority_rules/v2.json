@@ -1,0 +1,12 @@
+{
+  "todo": "TODO(info-mancante): weights, the cap and the thresholds are a DEV decision of the requester (2026-12-09) and may change.",
+  "weights": {"age": 0.6, "seriousness": 0.4},
+  "max_age_days": 15,
+  "seriousness": {
+    "fatal_life_threatening": 1.0,
+    "other_serious": 0.5,
+    "not_serious": 0.0,
+    "not_stated": 0.5
+  },
+  "thresholds": {"high": 0.66, "medium": 0.33}
+}

@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query
 from sqlalchemy import func, select
 
+from agent.priority_registry import active_rules
 from app.auth import SessionInfo, require_same_origin, require_user
 from app.case_routes import Page, PageNumber, PageSize, Priority, Seriousness
 from app.db import get_session
@@ -47,7 +48,10 @@ def list_duplicates(
 ) -> PairPage:
     if any("\x00" in value for value in (q, source) if value is not None):
         raise HTTPException(422, "Duplicate filters cannot contain null characters")
+    with get_session() as db:
+        rules = active_rules(db)
     stmt = filter_pending(
+        rules,
         level=level,
         q=q,
         case_id=case_id,

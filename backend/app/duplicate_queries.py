@@ -8,6 +8,7 @@ from sqlalchemy import Float, String, cast, column, func, literal, or_, select, 
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, aliased
 
+from agent.priority_registry import PriorityRules, active_rules
 from app.case_queries import _field_values, _like
 from app.duplicate_rules import article_pending, case_pending
 from app.models import (
@@ -73,7 +74,7 @@ def article_detected_at(candidate=DuplicateCandidate):  # noqa: ANN001, ANN201
     return func.coalesce(candidate.created_at, recorded)
 
 
-def pending_pairs():  # noqa: ANN201
+def pending_pairs(rules: PriorityRules):  # noqa: ANN201
     article = DuplicateCandidate
     case = CaseDuplicateCandidate
     al, ar = aliased(Article), aliased(Article)
@@ -153,7 +154,7 @@ def pending_pairs():  # noqa: ANN201
             *columns(
                 "case", case, case.case_low_id, case.case_high_id, case.created_at, Case.article_id
             ),
-            Case.priority,
+            rules.sql().label("priority"),
             Case.seriousness,
             Case.day_zero,
             literal(None).label("article_exact_criteria"),
@@ -172,8 +173,8 @@ def pending_pairs():  # noqa: ANN201
     return union_all(article_rows, case_rows).subquery()
 
 
-def filter_pending(**filters: Any):  # noqa: ANN201
-    rows = pending_pairs()
+def filter_pending(rules: PriorityRules, **filters: Any):  # noqa: ANN201
+    rows = pending_pairs(rules)
     stmt = select(rows)
     for name in ("level", "late"):
         if (value := filters.get(name)) is not None:
@@ -244,7 +245,7 @@ class DuplicateCounts(BaseModel):
 
 
 def counts(db: Session) -> DuplicateCounts:
-    rows = pending_pairs()
+    rows = pending_pairs(active_rules(db))
     article, case, late = db.execute(
         select(
             func.count().filter(rows.c.level == "article"),

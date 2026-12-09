@@ -122,15 +122,16 @@ export function caseLink(row: Pick<EventRow, "id" | "status" | "type">) {
 }
 
 export const SERIOUSNESS_LABELS = {
-  serious: "Serious",
-  non_serious: "Non-serious",
+  fatal_life_threatening: "Fatal/Life Threatening",
+  other_serious: "Other Seriousness",
+  not_serious: "Not Serious",
   not_stated: "Not stated",
 };
 export const PRIORITY_LABELS = {
   high: "High",
   medium: "Medium",
   low: "Low",
-  not_stated: "Not stated",
+  not_stated: "No priority",
 };
 
 const SOURCE_TYPES: Record<string, string> = {

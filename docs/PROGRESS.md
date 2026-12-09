@@ -32,6 +32,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T25 In-app notifications | Merged | #26 | Merge `ae3d2e79e6173fc80e4bf70be5c739dfca304f52`. CI #78 and #79 each passed all four jobs. Windows backend had 598 passes, zero failures and two POSIX skips covered by nine separate nonprivileged Linux checks. Frontend had 64 Vitest passes. CI #79 backend had 548 passes, 52 skips and zero failures. PV-team ratification remains pending. See T25_VERIFICATION.md and ADR 0024. |
 | T26 Activity log and versioned exports | Merged | #27 | Merge 0c49ab928a499f4ea6b7d7b762e1679c63604c58. Post-merge CI #82 passed all four jobs (572 backend passes, 54 skips and 64 Vitest passes). Pause visibility, historical cursors, download race verification, versioned document metadata and immediate refresh. Follow-up backend had 623 passes, zero failures and three Windows skips verified separately on nonprivileged Linux. Frontend had 64 Vitest passes and Edge passed with both roles. PV ratification remains pending. See T26_VERIFICATION.md and ADR 0025. |
 | T27 Help guides and email support | Implemented and verified locally | — | Five Figma guides and DEV-only Mailpit ticket workflow. See ADR 0026 and T27_VERIFICATION.md. Functional, privacy and operational decisions await PV-team ratification. |
+| T29 Seriousness levels and computed priority | In review | — | Requester decision of 2026-12-09 (DEV). Three seriousness levels decided by the model from the event, priority = 0.6 × age (cap 15 days) + 0.4 × seriousness computed on every read for open cases, migration 0019, prompt `case_extraction/v2`, rules `v2.json`. 648 backend passes and 11 skips (as before), 67 Vitest passes. Not verified with a real model. ADR 0027. |
 
 T24 focused follow-ups covered Block 1 concurrency, Block 2 report recovery
 and Block 3 checkpoint recovery. Block 3 moved the duplicate-to-clinical
@@ -92,7 +93,7 @@ coverage and distinguishes retryable Word attempt failures from terminal ones.
   re-check with real durations; worker memory peak 375 MiB of 512 after start.
 - AI model parameters in `app_settings` (plan 7.1) are not built, and `temperature` and `reasoning_effort` are not sent
   (ADR 0012): decide after `check_azure` and the golden set (T28).
-- Exclusion criteria and priority rules still undefined (TODO(info-mancante)).
+- Exclusion criteria still undefined (TODO(info-mancante)). The priority rules are a DEV decision of the requester (ADR 0027).
 - **T17 and T18 screens not tried in a browser** (none available to the agent): open Adverse
   events and a case with some test data and check layout, sorting, paging, filters, the day zero fields, the passage
   references and the disabled buttons (ADR 0016, 0017).
@@ -108,8 +109,7 @@ coverage and distinguishes retryable Word attempt failures from terminal ones.
   and the setup ones are for the super admin only; all times are UTC (ADR 0018).
 - **`no_case_found`** articles are in no list (ADR 0016, ADR 0015).
 - **Before enabling the extraction** (`EXTRACTION_ENABLED=true`, default false, needs `SCREENING_ENABLED=true`; ADR 0015):
-  the team must define the case fields (the 16 in `case_schema` are placeholders from the Figma), the priority rules
-  (placeholder: serious high, non-serious low, not stated medium) and how to count cases (case series, several events or
+  the team must define the case fields (the 16 in `case_schema` are placeholders from the Figma) and how to count cases (case series, several events or
   suspect substances). With the flag off the searches keep articles `screened_in` and the summary shows them as
   `awaiting_extraction`.
 - **`day_zero`:** it is the UTC date of the discovery and can differ by one day from the local date shortly after local

@@ -3,7 +3,7 @@
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -26,6 +26,7 @@ from app.models import (
 )
 
 PASSPHRASE = "test-passphrase"
+DAY_ZERO = datetime.now(UTC).date() - timedelta(days=10)
 
 
 def block(index: int, text: str, *pages: int) -> dict[str, Any]:
@@ -79,9 +80,8 @@ def world(engines: tuple[Engine, Engine], monkeypatch: pytest.MonkeyPatch) -> It
                 article_id=article.id,
                 type="possible_adverse_case",
                 status="to_be_reviewed",
-                seriousness="serious",
-                priority="high",
-                day_zero=date(2026, 11, 26),
+                seriousness="fatal_life_threatening",
+                day_zero=DAY_ZERO,
             )
             db.add(case)
             db.flush()
@@ -90,7 +90,13 @@ def world(engines: tuple[Engine, Engine], monkeypatch: pytest.MonkeyPatch) -> It
             term = [block(5, "liver injury", 4), block(2, "took cardioxetan", 3, 4)]
             put(db, case, "reported_term", "liver injury", term)
             put(db, case, "meddra_preferred_term", "Hepatotoxicity", term)
-            put(db, case, "seriousness", "serious", [block(6, "admitted to hospital", 4)])
+            put(
+                db,
+                case,
+                "seriousness",
+                "fatal_life_threatening",
+                [block(6, "admitted to hospital", 4)],
+            )
             put(db, case, "patient_sex", None)  # not reported: no value, no passage
             db.commit()
             yield {"db": db, "case": case, "article": article, "source": source}
@@ -138,9 +144,9 @@ def test_the_case_the_article_and_the_origin(world: dict) -> None:
         "id": world["case"].id,
         "type": "possible_adverse_case",
         "status": "to_be_reviewed",
-        "priority": "high",
-        "seriousness": "serious",
-        "day_zero": "2026-11-26",
+        "priority": "high",  # fatal and ten days old: 0.4 + 0.6 * 10 / 15 = 0.8
+        "seriousness": "fatal_life_threatening",
+        "day_zero": DAY_ZERO.isoformat(),
         "rejection_reason": None,
         "report_id": None,
     }
@@ -235,13 +241,13 @@ def test_a_value_that_is_not_text_is_shown_as_json_text(world: dict) -> None:
 def test_the_seriousness_comes_from_its_field_then_from_the_column(world: dict) -> None:
     db, case = world["db"], world["case"]
     field_id = db.scalar(select(CaseSchema.id).where(CaseSchema.field_key == "seriousness"))
-    db.get(CaseField, (case.id, field_id)).operator_value = "non_serious"
+    db.get(CaseField, (case.id, field_id)).operator_value = "not_serious"
     db.flush()
-    assert get(world)["case"]["seriousness"] == "non_serious"
+    assert get(world)["case"]["seriousness"] == "not_serious"
     db.get(CaseField, (case.id, field_id)).operator_value = "whatever"  # not a closed value
     db.get(CaseField, (case.id, field_id)).ai_value = None
     db.flush()
-    assert get(world)["case"]["seriousness"] == "serious"  # the copy in the column
+    assert get(world)["case"]["seriousness"] == "fatal_life_threatening"  # the copy in the column
     case.seriousness = None
     db.flush()
     assert get(world)["case"]["seriousness"] is None  # not stated
@@ -365,4 +371,5 @@ def test_reading_writes_no_audit_event_and_does_not_ask_once_per_field(world: di
     finally:
         event.remove(engine, "before_cursor_execute", count)
     assert db.scalar(select(func.count()).select_from(AuditEvent)) == before
-    assert len([s for s in statements if s.lstrip().upper().startswith("SELECT")]) <= 4
+    # Four to read the case and one for the active priority rules (ADR 0027): none per field.
+    assert len([s for s in statements if s.lstrip().upper().startswith("SELECT")]) <= 5

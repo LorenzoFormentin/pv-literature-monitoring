@@ -1015,7 +1015,8 @@ export interface components {
       /** Report Id */
       report_id?: number | null;
       /** Seriousness */
-      seriousness: ("serious" | "non_serious") | null;
+      seriousness:
+        ("fatal_life_threatening" | "other_serious" | "not_serious") | null;
       /**
        * Status
        * @enum {string}
@@ -1358,7 +1359,8 @@ export interface components {
       /** Report Id */
       report_id?: number | null;
       /** Seriousness */
-      seriousness: ("serious" | "non_serious") | null;
+      seriousness:
+        ("fatal_life_threatening" | "other_serious" | "not_serious") | null;
       /** Source Type */
       source_type: string | null;
       /**
@@ -2614,7 +2616,14 @@ export interface operations {
             )[]
           | null;
         priority?: ("high" | "medium" | "low" | "not_stated") | null;
-        seriousness?: ("serious" | "non_serious" | "not_stated") | null;
+        seriousness?:
+          | (
+              | "fatal_life_threatening"
+              | "other_serious"
+              | "not_serious"
+              | "not_stated"
+            )
+          | null;
         journal_id?: number | "none" | null;
         article_id?: number | null;
         day_zero_from?: string | null;
@@ -2667,7 +2676,14 @@ export interface operations {
             )[]
           | null;
         priority?: ("high" | "medium" | "low" | "not_stated") | null;
-        seriousness?: ("serious" | "non_serious" | "not_stated") | null;
+        seriousness?:
+          | (
+              | "fatal_life_threatening"
+              | "other_serious"
+              | "not_serious"
+              | "not_stated"
+            )
+          | null;
         journal_id?: number | "none" | null;
         article_id?: number | null;
         day_zero_from?: string | null;
@@ -2729,7 +2745,14 @@ export interface operations {
             )[]
           | null;
         priority?: ("high" | "medium" | "low" | "not_stated") | null;
-        seriousness?: ("serious" | "non_serious" | "not_stated") | null;
+        seriousness?:
+          | (
+              | "fatal_life_threatening"
+              | "other_serious"
+              | "not_serious"
+              | "not_stated"
+            )
+          | null;
         journal_id?: number | "none" | null;
         article_id?: number | null;
         day_zero_from?: string | null;
@@ -2779,7 +2802,14 @@ export interface operations {
             )[]
           | null;
         priority?: ("high" | "medium" | "low" | "not_stated") | null;
-        seriousness?: ("serious" | "non_serious" | "not_stated") | null;
+        seriousness?:
+          | (
+              | "fatal_life_threatening"
+              | "other_serious"
+              | "not_serious"
+              | "not_stated"
+            )
+          | null;
         journal_id?: number | "none" | null;
         article_id?: number | null;
         day_zero_from?: string | null;
@@ -3155,7 +3185,14 @@ export interface operations {
         method?:
           ("article_exact" | "article_semantic" | "case_weighted") | null;
         priority?: ("high" | "medium" | "low" | "not_stated") | null;
-        seriousness?: ("serious" | "non_serious" | "not_stated") | null;
+        seriousness?:
+          | (
+              | "fatal_life_threatening"
+              | "other_serious"
+              | "not_serious"
+              | "not_stated"
+            )
+          | null;
         day_zero_from?: string | null;
         day_zero_to?: string | null;
         late?: boolean | null;

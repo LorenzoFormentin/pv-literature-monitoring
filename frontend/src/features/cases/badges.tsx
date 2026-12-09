@@ -60,7 +60,7 @@ export function TypeLabel({ type }: { type: CaseType }) {
   );
 }
 
-/** The priority and seriousness of a record from the API; empty when the article does not say. */
+/** Priority and seriousness of a record from the API. The priority is empty once the case is closed. */
 export function ListPriority({
   value,
   suffix = "",
@@ -68,7 +68,7 @@ export function ListPriority({
   value: EventRow["priority"];
   suffix?: string;
 }) {
-  if (!value) return <span className="muted">Not stated</span>;
+  if (!value) return <span className="muted">—</span>; // closed cases have no priority
   return (
     <Badge tone={value === "high" ? "warning" : "neutral"}>
       {PRIORITY_LABELS[value] + suffix}
@@ -78,9 +78,11 @@ export function ListPriority({
 
 export function ListSeriousness({ value }: { value: EventRow["seriousness"] }) {
   if (!value) return <span className="muted">Not stated</span>;
-  return value === "serious" ? (
-    <Badge tone="danger">{SERIOUSNESS_LABELS.serious}</Badge>
-  ) : (
-    <Badge dot={false}>{SERIOUSNESS_LABELS.non_serious}</Badge>
+  if (value === "not_serious")
+    return <Badge dot={false}>{SERIOUSNESS_LABELS.not_serious}</Badge>;
+  return (
+    <Badge tone={value === "fatal_life_threatening" ? "danger" : "warning"}>
+      {SERIOUSNESS_LABELS[value]}
+    </Badge>
   );
 }

@@ -22,7 +22,8 @@
   by exact version (a release is a new file). It runs only with `SCREENING_ENABLED=true`. A failed call is
   `screening_failed`, never `screened_out` (ADR 0014).
 - Case extraction (`agent/case_extraction.py`) reads the fields from `case_schema` (`agent/case_schema.py`) and the
-  priority rules from `agent/priority_rules/v<N>.json`; it runs only with `EXTRACTION_ENABLED` and
+  priority rules (weights, cap, thresholds) from `agent/priority_rules/v<N>.json`, used when a case is read, never
+  stored (ADR 0027); it runs only with `EXTRACTION_ENABLED` and
   `SCREENING_ENABLED`. Every value has a passage resolved by the code; audit events never hold field values; seriousness
   and criterion live in `case_fields` and are copied to `cases` (ADR 0015).
 - The Adverse events lists (`app/case_routes.py`, `app/case_queries.py`) are read-only and write no audit event; every

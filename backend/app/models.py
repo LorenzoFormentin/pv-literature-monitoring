@@ -205,7 +205,7 @@ class Case(Base):
     status: Mapped[str] = mapped_column(server_default="to_be_reviewed")
     seriousness: Mapped[str | None]
     seriousness_criterion: Mapped[str | None]
-    priority: Mapped[str | None]
+    priority: Mapped[str | None]  # legacy, never written since 0019: computed when read (ADR 0027)
     day_zero: Mapped[date]
     rejection_reason: Mapped[str | None]
     synthetic_fixture: Mapped[bool] = mapped_column(server_default=false())
