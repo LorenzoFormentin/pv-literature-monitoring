@@ -1,5 +1,6 @@
 """case_extraction (plan 6, node 7): the possible adverse cases of a screened article, with the
-value of each field and its passage, the seriousness the article reports and a priority.
+value of each field and its passage, and the seriousness the model decides from the event. The
+priority is not decided here: it is computed when a case is read (ADR 0027).
 
 One call per article, which can give no case, one case or many. A field the article does not report
 stays empty. A call that did not succeed is not an extraction: the article is not discarded and the
@@ -26,7 +27,7 @@ from app.indexing_jobs import enqueue_case_comparison, enqueue_indexing
 from app.models import Article, Case, CaseField
 from app.notification_work import enqueue as enqueue_notification
 
-PROMPT = ("case_extraction", 1)
+PROMPT = ("case_extraction", 2)
 FINAL = ("cases_created", "no_case_found")
 
 
@@ -69,7 +70,11 @@ def find_problem(
         for field in case.fields:
             definition = definitions[field.key]
             if field.value is None:
+                if field.key == SERIOUSNESS_KEY:
+                    return f"case {number}: the seriousness is always decided, never empty"
                 continue
+            if definition.values and field.value not in definition.values:
+                return f"case {number}: {field.key} is not one of the allowed values"
             if definition.derived_from:  # a proposal: it needs the field it derives from
                 if values[definition.derived_from].value is None:
                     return (
@@ -78,8 +83,6 @@ def find_problem(
                 continue
             if not any(index in blocks for index in field.passages):
                 return f"case {number}: {field.key} has a value without a passage"
-            if definition.values and field.value not in definition.values:
-                return f"case {number}: {field.key} is not one of the allowed values"
     return None
 
 
@@ -188,7 +191,6 @@ def _record_cases(
                 status="to_be_reviewed",
                 seriousness=seriousness,
                 seriousness_criterion=criterion,
-                priority=rules.priority_for(seriousness),
                 day_zero=day_zero,
             )
             db.add(case)
@@ -232,7 +234,6 @@ def _record_cases(
                         "filled": filled,
                         "proposed": proposed,
                         "seriousness": seriousness,
-                        "priority": case.priority,
                     },
                     agent_details=details,
                 ),

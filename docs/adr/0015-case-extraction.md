@@ -1,5 +1,7 @@
 # ADR 0015 – case_extraction: configurable fields, cases with passages, seriousness and priority
 
+> Seriousness values and the priority were replaced by [ADR 0027](0027-seriousness-and-priority.md).
+
 - Status: accepted, **provisional**; **not verified against Azure** (no model has ever been called)
 - Date: 2026-12-06
 - Ticket: T16

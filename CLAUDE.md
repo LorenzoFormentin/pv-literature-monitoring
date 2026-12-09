@@ -24,7 +24,8 @@ Dashboard. The other pages show **sample data**, and approval, rejection and dup
 disabled or show a notice for a real case. Screening and
 case extraction exist but are **off** (`SCREENING_ENABLED` and `EXTRACTION_ENABLED` false): until a person confirms the
 data processing agreement and an EU region, no article text goes to a model, and articles wait as `selected` or
-`screened_in`. The screening criteria, the case fields (16 placeholders) and the priority rules are placeholders. T21 adds article duplicate candidates in PostgreSQL (ADR 0020).
+`screened_in`. The screening criteria and the case fields (16 placeholders) are placeholders; seriousness has three levels and the
+priority is computed when a case is read (ADR 0027). T21 adds article duplicate candidates in PostgreSQL (ADR 0020).
 T22 adds case duplicate evidence and asynchronous explanations (ADR 0021). The T22 policy
 and explanations ship inactive. T22 is merged in PR #23. T23 was merged in PR #24 and adds prototype
 duplicate review, explicit logical exclusion, and durable graph resume (ADR 0022).

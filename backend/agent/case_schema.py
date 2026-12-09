@@ -20,6 +20,7 @@ NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)
 # These two fields are also columns of `cases` (ADR 0015).
 SERIOUSNESS_KEY = "seriousness"
 CRITERION_KEY = "seriousness_criterion"
+SERIOUSNESS_LEVELS = ("fatal_life_threatening", "other_serious", "not_serious")
 
 
 class FieldDefinition(BaseModel):
@@ -58,10 +59,10 @@ class CaseFields:
         for field in self.fields:
             d = field.definition
             line = f"- {field.key} ({d.section}, {d.label})"
+            if d.values:
+                line += ": one of " + ", ".join(d.values)
             if d.derived_from:
                 line += f": your proposal, from the field {d.derived_from}; it needs no passage"
-            elif d.values:
-                line += ": one of " + ", ".join(d.values)
             lines.append(line)
         return "\n".join(lines)
 
@@ -81,11 +82,12 @@ def load_fields(db: Session) -> CaseFields:
         source = field.definition.derived_from
         if source and (source not in by_key or by_key[source].definition.derived_from):
             raise ValueError(f"Field {field.key} must derive from an active field that does not")
-        if field.key == SERIOUSNESS_KEY and set(field.definition.values or []) != {
-            "serious",
-            "non_serious",
-        }:
-            raise ValueError("The seriousness field must allow exactly serious and non_serious")
+        if field.key == SERIOUSNESS_KEY and set(field.definition.values or []) != set(
+            SERIOUSNESS_LEVELS
+        ):
+            raise ValueError(
+                "The seriousness field must allow exactly " + ", ".join(SERIOUSNESS_LEVELS)
+            )
     canonical = json.dumps(
         [(f.key, f.definition.model_dump()) for f in sorted(fields, key=lambda f: f.key)],
         sort_keys=True,

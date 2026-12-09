@@ -1,5 +1,0 @@
-{
-  "todo": "TODO(info-mancante): the priority rules are not defined. Placeholder, based on seriousness only (plan 7.1); the values below are not decided by the PV team.",
-  "priority": {"serious": "high", "non_serious": "low"},
-  "default": "medium"
-}

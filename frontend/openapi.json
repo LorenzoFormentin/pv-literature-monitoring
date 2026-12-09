@@ -799,7 +799,11 @@
           "seriousness": {
             "anyOf": [
               {
-                "enum": ["serious", "non_serious"],
+                "enum": [
+                  "fatal_life_threatening",
+                  "other_serious",
+                  "not_serious"
+                ],
                 "type": "string"
               },
               {
@@ -1792,7 +1796,11 @@
           "seriousness": {
             "anyOf": [
               {
-                "enum": ["serious", "non_serious"],
+                "enum": [
+                  "fatal_life_threatening",
+                  "other_serious",
+                  "not_serious"
+                ],
                 "type": "string"
               },
               {
@@ -5325,7 +5333,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": ["serious", "non_serious", "not_stated"],
+                  "enum": [
+                    "fatal_life_threatening",
+                    "other_serious",
+                    "not_serious",
+                    "not_stated"
+                  ],
                   "type": "string"
                 },
                 {
@@ -5583,7 +5596,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": ["serious", "non_serious", "not_stated"],
+                  "enum": [
+                    "fatal_life_threatening",
+                    "other_serious",
+                    "not_serious",
+                    "not_stated"
+                  ],
                   "type": "string"
                 },
                 {
@@ -5851,7 +5869,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": ["serious", "non_serious", "not_stated"],
+                  "enum": [
+                    "fatal_life_threatening",
+                    "other_serious",
+                    "not_serious",
+                    "not_stated"
+                  ],
                   "type": "string"
                 },
                 {
@@ -6075,7 +6098,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": ["serious", "non_serious", "not_stated"],
+                  "enum": [
+                    "fatal_life_threatening",
+                    "other_serious",
+                    "not_serious",
+                    "not_stated"
+                  ],
                   "type": "string"
                 },
                 {
@@ -6941,7 +6969,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": ["serious", "non_serious", "not_stated"],
+                  "enum": [
+                    "fatal_life_threatening",
+                    "other_serious",
+                    "not_serious",
+                    "not_stated"
+                  ],
                   "type": "string"
                 },
                 {

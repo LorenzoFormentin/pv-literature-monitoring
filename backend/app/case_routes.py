@@ -30,7 +30,7 @@ CaseStatus = Literal[
     "to_be_reviewed", "in_progress", "approved", "excluded_rejected", "excluded_duplicate"
 ]
 Priority = Literal["high", "medium", "low", "not_stated"]
-Seriousness = Literal["serious", "non_serious", "not_stated"]
+Seriousness = Literal["fatal_life_threatening", "other_serious", "not_serious", "not_stated"]
 
 
 def filters(
@@ -120,7 +120,7 @@ class EventRow(BaseModel):
     type: CaseType
     status: CaseStatus
     priority: Literal["high", "medium", "low"] | None
-    seriousness: Literal["serious", "non_serious"] | None
+    seriousness: Literal["fatal_life_threatening", "other_serious", "not_serious"] | None
     day_zero: date
 
 

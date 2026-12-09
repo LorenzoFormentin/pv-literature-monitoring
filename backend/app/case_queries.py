@@ -25,6 +25,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
+from agent.priority_registry import PriorityRules, active_rules
 from app.duplicate_rules import clinical_visible
 from app.field_values import effective_value_sql
 from app.models import (
@@ -52,7 +53,9 @@ class Filters:
     type: str | None = None
     status: tuple[str, ...] = ()  # one or more statuses; empty means any
     priority: str | None = None  # high, medium, low or not_stated
-    seriousness: str | None = None  # serious, non_serious or not_stated
+    seriousness: str | None = (
+        None  # fatal_life_threatening, other_serious, not_serious or not_stated
+    )
     journal_id: int | None = None
     no_journal: bool = False  # the articles with no journal
     article_id: int | None = None
@@ -84,13 +87,16 @@ def _field_values(key: str):  # noqa: ANN202 - a SQLAlchemy subquery
     )
 
 
-def _conditions(f: Filters, *, status: bool = True) -> list[ColumnElement[bool]]:
+def _conditions(
+    f: Filters, rules: PriorityRules, *, status: bool = True
+) -> list[ColumnElement[bool]]:
     found: list[ColumnElement[bool]] = [clinical_visible()]
     if f.type:
         found.append(Case.type == f.type)
     if status and f.status:
         found.append(Case.status.in_(f.status))
-    for column, value in ((Case.priority, f.priority), (Case.seriousness, f.seriousness)):
+    # The priority is computed when read (ADR 0027): empty for a case that is no longer open.
+    for column, value in ((rules.sql(), f.priority), (Case.seriousness, f.seriousness)):
         if value == "not_stated":
             found.append(column.is_(None))
         elif value:
@@ -180,7 +186,7 @@ def status_counts(db: Session, f: Filters, *, event_view: bool = True) -> dict[s
             term, term.c.case_id == Case.id
         )
         extra = [sub.c.value, term.c.value, _citation_value("title"), _citation_value("doi")]
-    stmt = stmt.where(*_conditions(f, status=False), *_search(f.q, extra))
+    stmt = stmt.where(*_conditions(f, active_rules(db), status=False), *_search(f.q, extra))
     return _statuses(db.execute(stmt).one())
 
 
@@ -212,7 +218,9 @@ def by_journal(db: Session, f: Filters, sort: str, direction: Direction, page: i
             *_kind(),
         )
     )
-    stmt = stmt.where(*_conditions(f), *_search(f.q, [])).group_by(Article.journal_id, Journal.name)
+    stmt = stmt.where(*_conditions(f, active_rules(db)), *_search(f.q, [])).group_by(
+        Article.journal_id, Journal.name
+    )
     stmt = _ordered(stmt, JOURNAL_SORTS, sort, direction, func.lower(Journal.name))
     rows, total = _page(db, stmt, page, size)
     return rows, total
@@ -232,7 +240,9 @@ def by_article(db: Session, f: Filters, sort: str, direction: Direction, page: i
             *_status_counts(),
         )
     )
-    stmt = stmt.where(*_conditions(f), *_search(f.q, [])).group_by(Article.id, Journal.name)
+    stmt = stmt.where(*_conditions(f, active_rules(db)), *_search(f.q, [])).group_by(
+        Article.id, Journal.name
+    )
     stmt = _ordered(stmt, ARTICLE_SORTS, sort, direction, Article.id)
     return _page(db, stmt, page, size)
 
@@ -262,6 +272,8 @@ def _citation_value(key: str) -> ColumnElement[str]:
 def by_event(db: Session, f: Filters, sort: str, direction: Direction, page: int, size: int):  # noqa: ANN201
     # One statement: the two field values come from sub-selects joined to the cases, not per row.
     sub, term = _field_values("active_substance"), _field_values("reported_term")
+    rules = active_rules(db)
+    priority = rules.sql()
     title = _citation_value("title")
     revised_doi = _citation_value("doi")
     sorts: dict[str, ColumnElement[Any]] = {
@@ -270,13 +282,13 @@ def by_event(db: Session, f: Filters, sort: str, direction: Direction, page: int
         "type": Case.type,
         "status": Case.status,
         "priority": case(
-            (Case.priority == "high", 0),
-            (Case.priority == "medium", 1),
-            (Case.priority == "low", 2),
-            else_=3,
+            (priority == "high", 0), (priority == "medium", 1), (priority == "low", 2), else_=3
         ),
         "seriousness": case(
-            (Case.seriousness == "serious", 0), (Case.seriousness == "non_serious", 1), else_=2
+            (Case.seriousness == "fatal_life_threatening", 0),
+            (Case.seriousness == "other_serious", 1),
+            (Case.seriousness == "not_serious", 2),
+            else_=3,
         ),
         "day_zero": Case.day_zero,
     }
@@ -295,14 +307,14 @@ def by_event(db: Session, f: Filters, sort: str, direction: Direction, page: int
             term.c.value.label("event"),
             Case.type,
             Case.status,
-            Case.priority,
+            priority.label("priority"),
             Case.seriousness,
             Case.day_zero,
         )
     )
     stmt = stmt.outerjoin(sub, sub.c.case_id == Case.id).outerjoin(term, term.c.case_id == Case.id)
     stmt = stmt.where(
-        *_conditions(f), *_search(f.q, [sub.c.value, term.c.value, title, revised_doi])
+        *_conditions(f, rules), *_search(f.q, [sub.c.value, term.c.value, title, revised_doi])
     )
     stmt = _ordered(stmt, sorts, sort, direction, Case.id)
     return _page(db, stmt, page, size)

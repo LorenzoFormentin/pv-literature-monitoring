@@ -334,12 +334,14 @@ segnaposto marcato `TODO(info-mancante)`.
 Se l'operatore scarta un possibile duplicato ("Not a duplicate"), il
 caso diventa di tipo `possible_adverse_case` e resta `to_be_reviewed`.
 
-**Serietà e priorità:** la serietà (`serious` / `non_serious`, con il
-criterio) è proposta dall'LLM e confermata dall'operatore
-nell'approvazione. La priorità (`high` / `medium` / `low`) serve solo a
-ordinare le liste di lavoro ed è calcolata da regole in un file di
-configurazione del codice; le regole sono `TODO(info-mancante)`,
-basate principalmente sulla serietà.
+**Serietà e priorità:** la serietà (`fatal_life_threatening` /
+`other_serious` / `not_serious`, con il criterio) è decisa dall'LLM dall'evento
+avverso (mai vuota) e confermata dall'operatore nell'approvazione. La priorità
+(`high` / `medium` / `low`) serve solo a ordinare le liste di lavoro, non è
+salvata ed è ricalcolata a ogni lettura con una somma pesata di età del
+caso (giorni dal day zero, massimo 15) e serietà, solo per i casi aperti;
+pesi e soglie sono in un file di configurazione del codice (decisione del
+richiedente, DEV, soggetta a modifiche; ADR 0027).
 
 ## 7.2 Audit trail
 

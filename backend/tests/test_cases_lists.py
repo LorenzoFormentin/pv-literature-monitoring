@@ -2,18 +2,23 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, event, func, select
 from sqlalchemy.orm import Session
 
+from agent.priority_registry import active_rules
 from app import auth, case_routes
 from app.main import app
 from app.models import Article, AuditEvent, Case, CaseField, CaseSchema, Journal, Source
 
 PASSPHRASE = "test-passphrase"
+
+
+def ago(days: int) -> date:
+    return datetime.now(UTC).date() - timedelta(days=days)
 
 
 def make_case(db: Session, article: Article, **values: object) -> Case:
@@ -79,34 +84,32 @@ def world(engines: tuple[Engine, Engine], monkeypatch: pytest.MonkeyPatch) -> It
             c1 = make_case(
                 db,
                 a1,
-                day_zero=date(2026, 12, 1),
-                seriousness="serious",
-                priority="high",
+                day_zero=ago(8),  # fatal, 8 days: 0.4 + 0.6 * 8 / 15 = 0.72, high
+                seriousness="fatal_life_threatening",
                 substance="cardioxetan",
                 term="liver injury",
             )
             c2 = make_case(
                 db,
                 a1,
-                day_zero=date(2026, 11, 1),
-                seriousness="non_serious",
-                priority="low",
-                status="approved",
+                day_zero=ago(38),
+                seriousness="not_serious",
+                status="approved",  # closed: no priority
                 substance="cardioxetan",
                 term="nausea",
             )
             c3 = make_case(
                 db,
                 a2,
-                day_zero=date(2026, 10, 1),
+                day_zero=ago(69),  # not stated counts as 0.5: 0.6 + 0.2 = 0.8, high
                 status="in_progress",
                 substance="neurovaline",
                 term="skin rash",
             )
-            c4 = make_case(
-                db, a3, day_zero=date(2026, 12, 5), seriousness="serious", priority="high"
-            )
-            c5 = make_case(db, a4, day_zero=date(2026, 9, 1), type="possible_duplicate")
+            c4 = make_case(db, a3, day_zero=ago(4), seriousness="other_serious")  # 0.36, medium
+            c5 = make_case(
+                db, a4, day_zero=ago(100), seriousness="not_serious", type="possible_duplicate"
+            )  # 0.6, medium
             db.commit()
             yield {
                 "db": db,
@@ -180,15 +183,18 @@ def test_filters(world: dict) -> None:
 
     assert get(type="possible_duplicate") == [c5.id]
     assert get(status="approved") == [c2.id]
-    assert get(priority="high") == sorted([c1.id, c4.id])
-    assert get(priority="not_stated") == sorted([c3.id, c5.id])
-    assert get(seriousness="non_serious") == [c2.id]
-    assert get(seriousness="not_stated") == sorted([c3.id, c5.id])
+    assert get(priority="high") == sorted([c1.id, c3.id])
+    assert get(priority="medium") == sorted([c4.id, c5.id])
+    assert get(priority="low") == []
+    assert get(priority="not_stated") == [c2.id]  # closed cases have no priority
+    assert get(seriousness="not_serious") == sorted([c2.id, c5.id])
+    assert get(seriousness="not_stated") == [c3.id]
     assert get(journal_id=one.id) == sorted([c1.id, c2.id, c3.id])
     assert get(journal_id="none") == [c5.id]
     assert get(article_id=a1.id) == sorted([c1.id, c2.id])
-    assert get(day_zero_from="2026-11-01", day_zero_to="2026-12-01") == sorted([c1.id, c2.id])
-    assert get(status="to_be_reviewed", seriousness="serious", journal_id=two.id) == [c4.id]
+    day_zero = {"day_zero_from": ago(38).isoformat(), "day_zero_to": ago(8).isoformat()}
+    assert get(**day_zero) == sorted([c1.id, c2.id])
+    assert get(status="to_be_reviewed", seriousness="other_serious", journal_id=two.id) == [c4.id]
     assert get(day_zero_from="2027-01-01") == []
 
 
@@ -251,9 +257,11 @@ def test_sorting_and_paging(world: dict) -> None:
     http = client()
     by = lambda **p: ids(http.get("/cases", params=p))  # noqa: E731
     assert by(sort="day_zero", dir="asc") == [c5.id, c3.id, c2.id, c1.id, c4.id]
-    assert by(sort="priority", dir="asc")[:2] == sorted([c1.id, c4.id])  # high first
-    assert by(sort="priority", dir="asc")[2] == c2.id  # then low; not stated last
-    assert by(sort="seriousness", dir="asc")[-2:] == sorted([c3.id, c5.id])
+    assert by(sort="priority", dir="asc")[:2] == sorted([c1.id, c3.id])  # high first
+    assert by(sort="priority", dir="asc")[2:4] == sorted([c4.id, c5.id])  # then medium
+    assert by(sort="priority", dir="asc")[4] == c2.id  # closed last
+    assert by(sort="seriousness", dir="asc")[0] == c1.id  # fatal first
+    assert by(sort="seriousness", dir="asc")[-1] == c3.id  # not stated last
     assert by(sort="event", dir="asc")[0] == c1.id  # cardioxetan, then neurovaline; none last
     assert by(sort="id", dir="desc") == sorted([c1.id, c2.id, c3.id, c4.id, c5.id], reverse=True)
     first = http.get("/cases", params={"sort": "id", "dir": "asc", "page_size": 2}).json()
@@ -295,7 +303,7 @@ def test_by_journal_groups_counts_and_names_a_mixed_origin(world: dict) -> None:
         "to_be_reviewed": 1, "in_progress": 1, "approved": 1,
         "excluded_rejected": 0, "excluded_duplicate": 0,
     }  # fmt: skip
-    assert j1["latest_day_zero"] == "2026-12-01" and j1["mixed_kinds"] is True
+    assert j1["latest_day_zero"] == ago(8).isoformat() and j1["mixed_kinds"] is True
     j2 = items[two.id]
     assert (j2["source_type"], j2["access_type"], j2["mixed_kinds"]) == (
         "journal",
@@ -344,10 +352,11 @@ def test_status_counts_ignore_the_status_filter_but_keep_the_others(world: dict)
         "excluded_rejected": 0, "excluded_duplicate": 0,
     }  # fmt: skip
     chosen = http.get(
-        "/cases/status-counts", params={"status": "approved", "seriousness": "serious"}
+        "/cases/status-counts",
+        params={"status": "approved", "seriousness": "fatal_life_threatening"},
     )
     assert (
-        chosen.json()["counts"]["to_be_reviewed"] == 2 and chosen.json()["counts"]["approved"] == 0
+        chosen.json()["counts"]["to_be_reviewed"] == 1 and chosen.json()["counts"]["approved"] == 0
     )
 
 
@@ -377,3 +386,21 @@ def test_reading_writes_no_audit_event(world: dict) -> None:
     for path in ("/cases", "/cases/by-journal", "/cases/by-article", "/cases/status-counts"):
         assert http.get(path).status_code == 200
     assert db.scalar(select(func.count()).select_from(AuditEvent)) == before
+
+
+def test_the_sql_priority_agrees_with_the_python_rule(world: dict) -> None:
+    """Lists filter and sort on the SQL form; the detail shows the Python form (ADR 0027)."""
+    db, article = world["db"], world["articles"][0]
+    rules = active_rules(db)
+    made = [
+        make_case(db, article, day_zero=ago(days), seriousness=seriousness, status=status)
+        for seriousness in (None, "fatal_life_threatening", "other_serious", "not_serious")
+        for days in (0, 3, 6, 7, 8, 9, 15, 40)
+        for status in ("to_be_reviewed", "in_progress", "approved")
+    ]
+    rows = dict(
+        db.execute(select(Case.id, rules.sql()).where(Case.id.in_([c.id for c in made]))).all()
+    )
+    for case in made:
+        expected = rules.priority_for(case.status, case.day_zero, case.seriousness)
+        assert rows[case.id] == expected, (case.seriousness, case.day_zero, case.status)

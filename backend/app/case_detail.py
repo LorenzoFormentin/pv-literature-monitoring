@@ -13,6 +13,8 @@ from pydantic import BaseModel
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
+from agent.case_schema import SERIOUSNESS_LEVELS
+from agent.priority_registry import active_rules
 from app.case_queries import available_report_id
 from app.duplicate_rules import clinical_visible
 from app.field_values import correction_state, effective_value
@@ -78,7 +80,7 @@ class CaseInfo(BaseModel):
         "to_be_reviewed", "in_progress", "approved", "excluded_rejected", "excluded_duplicate"
     ]
     priority: Literal["high", "medium", "low"] | None
-    seriousness: Literal["serious", "non_serious"] | None
+    seriousness: Literal["fatal_life_threatening", "other_serious", "not_serious"] | None
     day_zero: date
     rejection_reason: str | None
     report_id: int | None = None
@@ -205,7 +207,7 @@ def load_detail(db: Session, case_id: int, *, operative: bool = False) -> CaseDe
     case, article, journal_name, source, report_id = row
     fields, passages = _fields(db, case_id)
     serious = next((f.value for f in fields if f.key == SERIOUSNESS_KEY), None)
-    seriousness = serious if serious in ("serious", "non_serious") else case.seriousness
+    seriousness = serious if serious in SERIOUSNESS_LEVELS else case.seriousness
     if any(f.key == SERIOUSNESS_KEY and f.edited for f in fields) and serious is None:
         seriousness = None
     screening = db.scalars(
@@ -220,7 +222,7 @@ def load_detail(db: Session, case_id: int, *, operative: bool = False) -> CaseDe
             id=case.id,
             type=case.type,
             status=case.status,
-            priority=case.priority,
+            priority=active_rules(db).priority_for(case.status, case.day_zero, seriousness),
             seriousness=seriousness,
             day_zero=case.day_zero,
             rejection_reason=case.rejection_reason if case.status == "excluded_rejected" else None,

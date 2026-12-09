@@ -67,8 +67,9 @@ export function DuplicateFilters({ params, setFilter, reset }: Props) {
         onChange={(event) => setFilter("seriousness", event.target.value)}
       >
         <option value="">Any seriousness</option>
-        <option value="serious">Serious</option>
-        <option value="non_serious">Non-serious</option>
+        <option value="fatal_life_threatening">Fatal/Life Threatening</option>
+        <option value="other_serious">Other Seriousness</option>
+        <option value="not_serious">Not Serious</option>
       </SelectField>
       <TextField
         label="Case day zero from"

@@ -161,6 +161,55 @@ def test_t24_upgrade_preserves_legacy_values_and_downgrade_protects_history(
         transaction.rollback()
 
 
+def test_0019_maps_the_old_seriousness_words_both_ways(engines):
+    from importlib import import_module
+
+    from alembic.operations import Operations
+
+    migration = import_module("migrations.versions.0019_seriousness_levels")
+    with engines[0].connect() as connection, connection.begin() as transaction:
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()  # the two old words, no proposal fields
+            with Session(connection) as db:
+                old = db.scalar(select(CaseSchema).where(CaseSchema.field_key == "seriousness"))
+                assert old.definition["values"] == ["serious", "non_serious"]
+                assert "derived_from" not in old.definition
+                first, second = new_case(db), new_case(db)
+                first.seriousness, second.seriousness = "serious", "non_serious"
+                db.add_all(
+                    [
+                        CaseField(case_id=first.id, field_id=old.id, ai_value="serious"),
+                        CaseField(
+                            case_id=second.id,
+                            field_id=old.id,
+                            ai_value="serious",
+                            operator_value="non_serious",
+                        ),
+                    ]
+                )
+                ids = (first.id, second.id, old.id)
+                db.commit()
+            migration.upgrade()
+            with Session(connection) as db:
+                first, second = (db.get_one(Case, case_id) for case_id in ids[:2])
+                assert (first.seriousness, second.seriousness) == ("other_serious", "not_serious")
+                fields = [db.get_one(CaseField, (case_id, ids[2])) for case_id in ids[:2]]
+                assert [f.ai_value for f in fields] == ["other_serious", "other_serious"]
+                assert [f.operator_value for f in fields] == [None, "not_serious"]
+                new_definition = db.get_one(CaseSchema, ids[2]).definition
+                assert new_definition["values"] == [
+                    "fatal_life_threatening",
+                    "other_serious",
+                    "not_serious",
+                ]
+                assert new_definition["derived_from"] == "reported_term"
+                criterion = db.scalar(
+                    select(CaseSchema).where(CaseSchema.field_key == "seriousness_criterion")
+                )
+                assert criterion.definition["derived_from"] == "reported_term"
+        transaction.rollback()
+
+
 def test_clinical_revisions_cannot_be_updated_or_deleted(session: Session) -> None:
     case = new_case(session)
     session.add(
