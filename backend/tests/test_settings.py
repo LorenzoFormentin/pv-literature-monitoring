@@ -129,6 +129,13 @@ def test_invalid_source_is_rejected(changes: dict) -> None:
         SourceInput.model_validate(source_body(**changes))
 
 
+@pytest.mark.parametrize(
+    "kind", ["journal", "bulletin", "press_release", "news", "congress_proceedings"]
+)
+def test_every_source_type_is_accepted(kind: str) -> None:
+    assert SourceInput.model_validate(source_body(source_type=kind)).source_type == kind
+
+
 def test_names_are_cleaned_and_deduplicated() -> None:
     product = ProductInput(
         active_ingredient="  Testium   alpha ", brand_names=["Brand", "brand ", "Other"]

@@ -3,8 +3,10 @@ import { formatDay } from "./format";
 // Provisional values, from the Figma sample data (ADR 0010).
 export const SOURCE_TYPE_LABELS = {
   journal: "Journal",
-  congress_proceedings: "Congress proceedings",
   bulletin: "Bulletin",
+  press_release: "Press release",
+  news: "News",
+  congress_proceedings: "Congress proceedings",
 } as const;
 
 export const ACCESS_TYPE_LABELS = {

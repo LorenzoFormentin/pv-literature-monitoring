@@ -136,8 +136,10 @@ export const PRIORITY_LABELS = {
 
 const SOURCE_TYPES: Record<string, string> = {
   journal: "Journal",
-  congress_proceedings: "Congress proceedings",
   bulletin: "Bulletin",
+  press_release: "Press release",
+  news: "News",
+  congress_proceedings: "Congress proceedings",
 };
 const ACCESS_TYPES: Record<string, string> = {
   open_access: "open access",
