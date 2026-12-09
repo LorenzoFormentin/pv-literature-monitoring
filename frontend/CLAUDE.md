@@ -42,5 +42,8 @@
 - The bell uses the authenticated role inbox. Poll the count and first page, and
   retain older pages only while the first-page boundary is stable. Collective reads
   use the signed tokens for the loaded view. Serialize link-initiated reads and
-  discard queued actions when the session changes. The footer becomes active with
-  T26. `VITE_NOTIFICATIONS_POLL_MS` defaults to 30000 in the frontend.
+  discard queued actions when the session changes. The T26 footer opens Activity log without
+  marking reads. `VITE_NOTIFICATIONS_POLL_MS` defaults to 30000 in the frontend.
+- T26 uses API-backed activity rows and filters in the URL. Poll only an active export and abort
+  requests when its view closes or the authenticated role changes. Download the chosen format
+  and artifact version through the API. Clinical report links use the existing T24 view.

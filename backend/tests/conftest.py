@@ -1,5 +1,6 @@
 import os
 from collections.abc import Iterator
+from uuid import uuid4
 
 import pytest
 from alembic import command
@@ -40,3 +41,42 @@ def engines() -> Iterator[tuple[Engine, Engine]]:
     yield owner, application
     owner.dispose()
     application.dispose()
+
+
+@pytest.fixture(scope="session")
+def activity_engines(engines: tuple[Engine, Engine]) -> Iterator[tuple[Engine, Engine]]:
+    """Keep committed T26 concurrency fixtures out of other PostgreSQL integration tests."""
+    owner, application = engines
+    app_user = application.url.username
+    assert app_user
+    database = f"t26_test_{uuid4().hex}"
+    quote = owner.dialect.identifier_preparer.quote_identifier
+    db_name, app_role = quote(database), quote(app_user)
+    maintenance = owner.execution_options(isolation_level="AUTOCOMMIT")
+    with maintenance.connect() as conn:
+        conn.exec_driver_sql(f"CREATE DATABASE {db_name} TEMPLATE template0")
+    isolated_owner = create_engine(owner.url.set(database=database))
+    isolated_app = create_engine(application.url.set(database=database))
+    try:
+        with isolated_owner.begin() as conn:
+            conn.exec_driver_sql(f"GRANT CONNECT ON DATABASE {db_name} TO {app_role}")
+            conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA public TO {app_role}")
+            conn.exec_driver_sql(
+                "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+                f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {app_role}"
+            )
+            conn.exec_driver_sql(
+                "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+                f"GRANT USAGE, SELECT ON SEQUENCES TO {app_role}"
+            )
+        with pytest.MonkeyPatch.context() as environment:
+            environment.setenv("DB_NAME", database)
+            environment.setenv("DB_USER", str(owner.url.username))
+            environment.setenv("DB_PASSWORD", str(owner.url.password))
+            command.upgrade(Config("alembic.ini"), "head")
+        yield isolated_owner, isolated_app
+    finally:
+        isolated_app.dispose()
+        isolated_owner.dispose()
+        with maintenance.connect() as conn:
+            conn.exec_driver_sql(f"DROP DATABASE {db_name}")

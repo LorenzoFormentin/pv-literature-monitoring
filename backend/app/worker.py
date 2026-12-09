@@ -18,6 +18,7 @@ from agent.deps import Deps
 from agent.graph import process_article, resume_duplicate_review
 from agent.indexing import HARD_LIMIT_SECONDS, SOFT_LIMIT_SECONDS, process_next
 from agent.search import finish_search, start_search
+from app.activity_export_work import poll as poll_activity_work
 from app.case_reports import process_report
 from app.config import BrokerSettings, Settings
 from app.db import get_session
@@ -97,6 +98,11 @@ celery_app.conf.update(
             "schedule": 15,
             "options": {"expires": 15},
         },
+        "poll-activity-exports": {
+            "task": "activity_exports.poll",
+            "schedule": 20,
+            "options": {"expires": 20},
+        },
         "poll-notifications": {
             "task": "notifications.poll",
             "schedule": 15,
@@ -114,6 +120,11 @@ celery_app.conf.update(
 @celery_app.task(name="case_reports.poll", soft_time_limit=60, time_limit=90)
 def poll_case_reports() -> None:
     process_report(Settings().storage_path)
+
+
+@celery_app.task(name="activity_exports.poll", soft_time_limit=45, time_limit=60)
+def poll_activity_exports() -> None:
+    poll_activity_work(Settings())
 
 
 @celery_app.task(name="notifications.poll", soft_time_limit=10, time_limit=14)

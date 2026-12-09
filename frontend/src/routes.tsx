@@ -56,6 +56,7 @@ export const routes: RouteObject[] = [
           { path: "duplicates/:level/:id", element: <ComparePage /> },
           { path: "duplicates/:id", element: <ComparePage /> },
           { path: "activity-log", element: <ActivityLogPage /> },
+          { path: "activity-log/runs/:runId", element: <ActivityLogPage /> },
           settings,
           { path: "help", element: <HelpPage /> },
           { path: "*", element: <NotFoundPage /> },

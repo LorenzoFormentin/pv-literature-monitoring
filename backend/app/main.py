@@ -3,6 +3,8 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.activity_export_routes import router as activity_export_router
+from app.activity_routes import router as activity_router
 from app.auth import router as auth_router
 from app.case_routes import router as case_router
 from app.dashboard_routes import router as dashboard_router
@@ -16,6 +18,8 @@ from app.source_routes import router as source_router
 
 app = FastAPI(title="Literature Monitoring API")
 app.include_router(auth_router)
+app.include_router(activity_router)
+app.include_router(activity_export_router)
 app.include_router(search_run_router)
 app.include_router(source_router)
 app.include_router(product_router)

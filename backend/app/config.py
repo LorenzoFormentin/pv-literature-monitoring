@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     case_explanation_enabled: bool = False
     synthetic_clinical_approval_enabled: bool = False
     embedding_dimensions: int = Field(3072, gt=0)
+    activity_export_max_interval_days: int = Field(31, gt=0, le=366)
+    activity_export_max_pending_per_role: int = Field(8, gt=0, le=100)
+    activity_export_max_rows: int = Field(2_000, gt=0, le=10_000)
+    activity_export_max_snapshot_bytes: int = Field(2_000_000, gt=0, le=20_000_000)
+    activity_export_capture_timeout_ms: int = Field(10_000, gt=0, le=60_000)
     # Demo auth; empty by default because migrations do not need them.
     demo_passphrase: SecretStr = SecretStr("")
     jwt_secret: SecretStr = SecretStr("")

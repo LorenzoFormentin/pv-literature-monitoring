@@ -4,6 +4,125 @@
  */
 
 export interface paths {
+  "/activity-exports": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create Export */
+    post: operations["create_export_activity_exports_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/activity-exports/{export_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Export Status */
+    get: operations["export_status_activity_exports__export_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/activity-exports/{export_id}/artifacts/{format_name}/{version}/download": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Export Download */
+    get: operations["export_download_activity_exports__export_id__artifacts__format_name___version__download_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/activity-exports/{export_id}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Export Versions */
+    get: operations["export_versions_activity_exports__export_id__versions_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/activity-log": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Activity */
+    get: operations["activity_activity_log_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/activity-log/runs/{run_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Run Detail */
+    get: operations["run_detail_activity_log_runs__run_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/activity-log/runs/{run_id}/events": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Run Events */
+    get: operations["run_events_activity_log_runs__run_id__events_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/auth/login": {
     parameters: {
       query?: never;
@@ -581,6 +700,126 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /**
+     * Action
+     * @enum {string}
+     */
+    Action:
+      | "search_run.started"
+      | "search_run.completed"
+      | "source.consulted"
+      | "source.created"
+      | "source.updated"
+      | "product.created"
+      | "product.updated"
+      | "product.deleted"
+      | "settings.updated"
+      | "session.signed_in"
+      | "session.signed_out"
+      | "article.discovered"
+      | "article.fetched"
+      | "article.fetch_failed"
+      | "article.text_extracted"
+      | "article.text_extraction_failed"
+      | "article.selected"
+      | "article.discarded"
+      | "article.screened"
+      | "article.screening_failed"
+      | "article.extracted"
+      | "article.extraction_failed"
+      | "article.dedup_checked"
+      | "article.duplicate_detected"
+      | "article.duplicate_confirmed"
+      | "article.duplicate_dismissed"
+      | "article.index_requeued"
+      | "case.index_requeued"
+      | "article.indexed"
+      | "article.index_failed"
+      | "case.indexed"
+      | "case.index_failed"
+      | "case.created"
+      | "case.dedup_checked"
+      | "case.dedup_requeued"
+      | "case.duplicate_explained"
+      | "case.explanation_requeued"
+      | "case.duplicate_detected"
+      | "case.duplicate_confirmed"
+      | "case.duplicate_dismissed"
+      | "case.draft_saved"
+      | "case.approved"
+      | "case.clinically_approved"
+      | "case.rejected"
+      | "case.clinically_rejected"
+      | "case.report_downloaded"
+      | "case.report_generated"
+      | "case.report_attempt_failed"
+      | "case.report_failed"
+      | "case.report_requeued"
+      | "duplicate.decided"
+      | "duplicate.pause_requested"
+      | "duplicate.pause_updated"
+      | "case.duplicate_excluded"
+      | "case.duplicate_review_cleared"
+      | "notification.read"
+      | "notification.read_all"
+      | "activity_export.requested"
+      | "activity_export.captured"
+      | "activity_export.published"
+      | "activity_export.attempt_failed"
+      | "activity_export.failed"
+      | "activity_export.requeued"
+      | "activity_export.downloaded";
+    /** ActivityPage */
+    ActivityPage: {
+      /** Items */
+      items: components["schemas"]["ActivityRow"][];
+      /** Next Cursor */
+      next_cursor: string | null;
+    };
+    /** ActivityRow */
+    ActivityRow: {
+      /** Action */
+      action: string;
+      /** Actor Role */
+      actor_role: string | null;
+      /** Actor Type */
+      actor_type: string;
+      /** Article Id */
+      article_id: number | null;
+      /** Case Id */
+      case_id: number | null;
+      /** Category */
+      category: string;
+      /** Current Report State */
+      current_report_state:
+        ("pending" | "generating" | "available" | "failed") | null;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "run" | "event";
+      /** Motivation Recorded */
+      motivation_recorded: boolean;
+      /**
+       * Occurred At
+       * Format: date-time
+       */
+      occurred_at: string;
+      /** Pair Level */
+      pair_level: ("article" | "case") | null;
+      /** Pending Pair Id */
+      pending_pair_id: number | null;
+      /** Reference */
+      reference: string;
+      /** Relations */
+      relations?: components["schemas"]["RunRelation"][];
+      /** Result */
+      result: string | null;
+      /** Run Id */
+      run_id: number | null;
+      /** Source Id */
+      source_id: number | null;
+    };
     /** Approval */
     Approval: {
       /**
@@ -697,6 +936,27 @@ export interface components {
       title: string;
       /** Year */
       year: number | null;
+    };
+    /** ArtifactVersion */
+    ArtifactVersion: {
+      /**
+       * Format
+       * @enum {string}
+       */
+      format: "word" | "json";
+      /** Renderer Version */
+      renderer_version: number;
+      /** Replaces Version */
+      replaces_version: number | null;
+      /** Schema Version */
+      schema_version: number;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "pending" | "generating" | "available" | "failed";
+      /** Version */
+      version: number;
     };
     /** CaseDestination */
     CaseDestination: {
@@ -1158,6 +1418,95 @@ export interface components {
       /** Text */
       text: string | null;
     };
+    /** ExportCommand */
+    ExportCommand: {
+      filters?: components["schemas"]["ExportFilters"];
+      /**
+       * Refresh
+       * @default false
+       */
+      refresh: boolean;
+      scope: components["schemas"]["ExportScope"];
+    };
+    /** ExportFilters */
+    ExportFilters: {
+      action?: components["schemas"]["Action"] | null;
+      /** Actor */
+      actor?: ("agent" | "system" | "user") | null;
+      /** Category */
+      category?: string | null;
+      /** Q */
+      q?: string | null;
+      /** Resource */
+      resource?: ("case" | "article" | "run" | "source") | null;
+      /** Resource Id */
+      resource_id?: number | null;
+      /** Result */
+      result?: string | null;
+      /** Role */
+      role?: ("user" | "superadmin") | null;
+      /** Run Id */
+      run_id?: number | null;
+    };
+    /** ExportScope */
+    ExportScope: {
+      /** First Date */
+      first_date?: string | null;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "run" | "date_range";
+      /** Last Date */
+      last_date?: string | null;
+      /** Run Id */
+      run_id?: number | null;
+    };
+    /** ExportStatus */
+    ExportStatus: {
+      /** Artifacts */
+      artifacts: components["schemas"]["ArtifactVersion"][];
+      /** Captured At */
+      captured_at: string | null;
+      /** Failure Code */
+      failure_code:
+        | (
+            | "capture_failed"
+            | "capture_timeout"
+            | "snapshot_byte_limit"
+            | "snapshot_row_limit"
+            | "projection_unavailable"
+          )
+        | null;
+      /** Id */
+      id: number;
+      /**
+       * Requested At
+       * Format: date-time
+       */
+      requested_at: string;
+      /** Run Id */
+      run_id: number | null;
+      /**
+       * Scope
+       * @enum {string}
+       */
+      scope: "run" | "date_range";
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "pending" | "capturing" | "captured" | "failed";
+      /** Version */
+      version: number;
+    };
+    /** ExportVersionPage */
+    ExportVersionPage: {
+      /** Items */
+      items: components["schemas"]["ExportStatus"][];
+      /** Next Before Version */
+      next_before_version: number | null;
+    };
     /** FieldDefinition */
     FieldDefinition: {
       /** Active */
@@ -1579,6 +1928,44 @@ export interface components {
       /** Rule Version */
       rule_version: string;
     };
+    /** RunDetail */
+    RunDetail: {
+      /** Closing Counts */
+      closing_counts: {
+        [key: string]: number;
+      };
+      /** Closure Failure */
+      closure_failure:
+        ("no_products" | "configuration" | "source_access") | null;
+      /** Counts Recorded */
+      counts_recorded: boolean;
+      /** Coverage Notes */
+      coverage_notes: string[];
+      /** Finished At */
+      finished_at: string | null;
+      /** Id */
+      id: number;
+      /** Requested By */
+      requested_by: string | null;
+      /** Selected Source Ids */
+      selected_source_ids: number[];
+      /** Sources Observed */
+      sources_observed: components["schemas"]["SourceObservation"][];
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "running" | "succeeded" | "failed" | "interrupted";
+      /** Trigger */
+      trigger: string;
+      /** Work Observed */
+      work_observed: components["schemas"]["WorkObservation"][];
+    };
     /** RunInfo */
     RunInfo: {
       /** Counts */
@@ -1600,6 +1987,31 @@ export interface components {
       started_at: string;
       /** Trigger */
       trigger: string;
+    };
+    /** RunRelation */
+    RunRelation: {
+      /**
+       * Evidence
+       * @enum {string}
+       */
+      evidence: "event_run" | "case_created" | "article_origin";
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "execution"
+        | "work_context"
+        | "resource_origin"
+        | "related_resource"
+        | "unknown";
+      /**
+       * Reliability
+       * @enum {string}
+       */
+      reliability: "recorded" | "ambiguous";
+      /** Run Id */
+      run_id: number | null;
     };
     /** ScreeningInfo */
     ScreeningInfo: {
@@ -1680,6 +2092,24 @@ export interface components {
       /** Url */
       url?: string | null;
     };
+    /** SourceObservation */
+    SourceObservation: {
+      /** Consultation Count */
+      consultation_count: number;
+      /** Failed Consultations */
+      failed_consultations: number;
+      /** Last Consultation At */
+      last_consultation_at: string | null;
+      /** Partial Consultations */
+      partial_consultations: number;
+      /** Source Id */
+      source_id: number;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "recorded" | "unrecorded";
+    };
     /** StatusCounts */
     StatusCounts: {
       /** Counts */
@@ -1704,6 +2134,25 @@ export interface components {
       msg: string;
       /** Error Type */
       type: string;
+    };
+    /** WorkObservation */
+    WorkObservation: {
+      /** Active */
+      active: number;
+      /** Ended */
+      ended: number;
+      /**
+       * Family
+       * @enum {string}
+       */
+      family:
+        | "indexing"
+        | "article_dedup"
+        | "case_dedup"
+        | "duplicate_review"
+        | "clinical_review"
+        | "duplicate_obligations"
+        | "clinical_obligations";
     };
     /** WorkStatus */
     WorkStatus: {
@@ -1733,6 +2182,269 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  create_export_activity_exports_post: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExportCommand"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExportStatus"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  export_status_activity_exports__export_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        export_id: number;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExportStatus"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  export_download_activity_exports__export_id__artifacts__format_name___version__download_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        export_id: number;
+        format_name: "word" | "json";
+        version: number;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  export_versions_activity_exports__export_id__versions_get: {
+    parameters: {
+      query?: {
+        before_version?: number | null;
+      };
+      header?: never;
+      path: {
+        export_id: number;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExportVersionPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  activity_activity_log_get: {
+    parameters: {
+      query?: {
+        start?: string | null;
+        end?: string | null;
+        category?: string | null;
+        action?: components["schemas"]["Action"] | null;
+        actor?: ("agent" | "system" | "user") | null;
+        role?: ("user" | "superadmin") | null;
+        resource?: ("case" | "article" | "run" | "source") | null;
+        resource_id?: number | null;
+        run_id?: number | null;
+        result?: string | null;
+        q?: string | null;
+        limit?: number;
+        cursor?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ActivityPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  run_detail_activity_log_runs__run_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: number;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  run_events_activity_log_runs__run_id__events_get: {
+    parameters: {
+      query?: {
+        start?: string | null;
+        end?: string | null;
+        category?: string | null;
+        action?: components["schemas"]["Action"] | null;
+        actor?: ("agent" | "system" | "user") | null;
+        role?: ("user" | "superadmin") | null;
+        resource?: ("case" | "article" | "run" | "source") | null;
+        resource_id?: number | null;
+        run_id?: number | null;
+        result?: string | null;
+        q?: string | null;
+        limit?: number;
+        cursor?: string | null;
+      };
+      header?: never;
+      path: {
+        run_id: number;
+      };
+      cookie?: {
+        lm_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ActivityPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   login_auth_login_post: {
     parameters: {
       query?: never;

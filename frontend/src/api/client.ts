@@ -26,6 +26,11 @@ export type DuplicateDecision = Schemas["DecisionResult"];
 export type NotificationItem = Schemas["NotificationItem"];
 export type NotificationPage = Schemas["NotificationPage"];
 export type NotificationFilter = "all" | "unread";
+export type ActivityPage = Schemas["ActivityPage"];
+export type ActivityRow = Schemas["ActivityRow"];
+export type ActivityRun = Schemas["RunDetail"];
+export type ExportCommand = Schemas["ExportCommand"];
+export type ExportStatus = Schemas["ExportStatus"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -109,6 +114,72 @@ export const api = {
   login: (body: LoginRequest) => send<SessionInfo>("POST", "/auth/login", body),
   logout: async (): Promise<void> =>
     void (await request("/auth/logout", { method: "POST" })),
+
+  activity: async (
+    query: string,
+    signal: AbortSignal,
+    run?: string,
+  ): Promise<ActivityPage> =>
+    (
+      await request(
+        run
+          ? `/activity-log/runs/${run}/events?${query}`
+          : `/activity-log?${query}`,
+        { signal },
+      )
+    ).json(),
+  activityRun: async (id: string, signal: AbortSignal): Promise<ActivityRun> =>
+    (await request(`/activity-log/runs/${id}`, { signal })).json(),
+  requestExport: async (
+    body: ExportCommand,
+    key: string,
+    signal: AbortSignal,
+  ): Promise<ExportStatus> =>
+    (
+      await request("/activity-exports", {
+        ...withBody("POST", body),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+        signal,
+      })
+    ).json(),
+  activityExport: async (
+    id: number,
+    signal: AbortSignal,
+  ): Promise<ExportStatus> =>
+    (await request(`/activity-exports/${id}`, { signal })).json(),
+  exportVersions: async (
+    id: number,
+    signal: AbortSignal,
+    before?: number,
+  ): Promise<Schemas["ExportVersionPage"]> =>
+    (
+      await request(
+        `/activity-exports/${id}/versions${before ? `?before_version=${before}` : ""}`,
+        { signal },
+      )
+    ).json(),
+  downloadActivity: async (
+    id: number,
+    format: "word" | "json",
+    version: number,
+    signal: AbortSignal,
+  ) => {
+    const response = await request(
+      `/activity-exports/${id}/artifacts/${format}/${version}/download`,
+      { signal },
+    );
+    const bytes = await response.blob();
+    if (signal.aborted) return;
+    const blob = URL.createObjectURL(bytes);
+    const anchor = document.createElement("a");
+    anchor.href = blob;
+    anchor.download =
+      /filename="([^"]+)"/.exec(
+        response.headers.get("Content-Disposition") ?? "",
+      )?.[1] ?? `activity.${format === "word" ? "docx" : "json"}`;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(blob), 1000);
+  },
 
   notifications: (
     role: SessionInfo["role"],

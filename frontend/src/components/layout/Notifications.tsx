@@ -160,9 +160,15 @@ function NotificationPanel({ role }: { role: SessionInfo["role"] }) {
           </button>
         )}
         <footer className={styles.footer}>
-          <button type="button" className={styles.action} disabled>
+          <Link
+            to="/activity-log"
+            className={styles.action}
+            onClick={(event) =>
+              event.currentTarget.closest("details")?.removeAttribute("open")
+            }
+          >
             View all in activity log
-          </button>
+          </Link>
         </footer>
       </Dropdown>
       {feed.readError && (
