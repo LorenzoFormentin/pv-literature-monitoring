@@ -46,6 +46,17 @@ jobs:
       - name: Bootstrap PostgreSQL roles
         if: matrix.service == 'backend'
         run: docker exec -i ${{ job.services.postgres.id }} bash -s < ../infra/postgres/init/01-roles.sh
+      - name: Start isolated Mailpit
+        if: matrix.service == 'backend'
+        run: |
+          docker network create --internal --subnet 172.30.27.0/28 ci-support-mail
+          docker run -d --name ci-mailpit --network ci-support-mail --ip 172.30.27.2 \
+            -e MP_MAX_MESSAGES=0 axllent/mailpit:v1.34.1 --disable-version-check
+          for attempt in $(seq 1 20); do
+            if docker exec ci-mailpit /mailpit readyz; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - run: uv run pytest
         if: matrix.service == 'scraper'
       - run: uv run pytest
@@ -56,6 +67,7 @@ jobs:
           DB_NAME: literature_monitoring
           DB_USER: lm_app
           DB_PASSWORD: ci-app-password
+          TEST_SUPPORT_MAILPIT: "1"
           TEST_DB_OWNER_USER: lm_owner
           TEST_DB_OWNER_PASSWORD: ci-owner-password
 

@@ -509,3 +509,99 @@ Download authorization is evaluated at the second database view after the bytes 
 buffered and verified. Later visibility changes affect subsequent requests. Request a new
 capture when the current projection cannot attest an earlier snapshot. Operational recovery
 checks the renderer and schema version before queuing a physical replacement.
+
+## Help and technical support (T27)
+
+Use a disposable, isolated DEV project with the example environment and
+synthetic data only. Real data and activation outside the authorized DEV scope
+are excluded. Support is disabled by default. Start Mailpit with the
+support-mail profile while SUPPORT_ENABLED=false. After the network and peer
+checks below pass, set SUPPORT_ENABLED=true, SUPPORT_SMTP_HOST=mailpit,
+SUPPORT_SMTP_SENDER=literature-monitoring@example.invalid and
+SUPPORT_SMTP_RECIPIENT=support@example.invalid. Run migration 0018 as owner.
+Mailpit is pinned and attached only to the internal support-mail network. Its capture database is on the project mailpit-data volume with automatic message pruning disabled.
+The SMTP port stays inside Docker. The inspection UI is configured for loopback at
+MAILPIT_WEB_PORT. The worker also keeps the default network for its other services.
+The subnet 172.30.27.0/28 is reserved for this DEV transport. Before enabling
+support, check Docker IPAM and local/VM/VPN routes for overlaps. Docker rejects
+an overlapping Docker network, while a host or VPN route needs a separate
+check. Verify the worker's connected route to 172.30.27.2 and its membership
+on the project's internal support-mail network. Check the operational identity
+of the peer with Docker inspection: the expected Compose project and mailpit
+service, pinned image, address 172.30.27.2 on the internal network as its only
+network, and local readiness. Keep support disabled if the subnet, routes,
+worker membership or Mailpit identity cannot be verified. Do not start a
+sending worker outside this Compose topology.
+
+The Linux container normally has a connected route for the /28, so packets to
+the fixed IP use that interface even when the worker also has a default route.
+With Mailpit stopped and the internal network intact, the attempt has no peer.
+A numeric IP and synthetic envelope addresses do not authenticate the SMTP peer.
+If the worker is detached from the internal network or put on another network,
+the same IP can identify a different reachable service. The network layout,
+not the transport process, supplies that isolation.
+Keep credentials, forwarding, relay, external SMTP and real recipients out of this profile.
+
+The support-mail profile enables the Mailpit service and does not enable ticket
+intake or the poller by itself. With the example environment, support stays
+disabled. The API can still accept tickets if support is explicitly enabled and
+configured while Mailpit is missing, including when its profile was omitted.
+In that case, the worker applies the existing bounded failure/retry behavior
+while the configured internal network is intact. Enable support only after
+confirming the service and network are present.
+
+The API records a ticket before a worker can send it. Redis or Mailpit downtime
+can delay processing while capacity remains available. A receipt is evidence of
+acquisition. smtp_accepted is evidence of acceptance by Mailpit.
+The five-second budget starts before process creation. The transport reserves
+150 ms for termination and reaping. The child has an independent watchdog
+against the same monotonic deadline. These bounds depend on OS scheduling. See T27_VERIFICATION.md for verification results.
+
+### Recovery
+
+Inspect the state and diagnostic without printing the stored description.
+Stop every worker that can poll this database. In the relevant Compose project run:
+
+    docker compose --profile support-mail stop worker
+    docker compose --profile support-mail ps --status running worker
+
+The second command must show no running worker. Confirm there are no other
+workers or one-off senders connected to the database. A stopped container leaves
+no SMTP processes from its process namespace. A lease expiry alone does not
+establish that a send has stopped. Leave Mailpit available for reconciliation.
+Run a one-off worker-environment command, with the same database configuration
+and network, after the above checks:
+
+    docker compose --profile support-mail run --rm --no-deps worker python -m app.recover_support_ticket UUID --worker-stopped --capture MAILPIT_CAPTURE_ID
+
+Use the stored Message-ID to locate the capture. The command checks the raw
+Message-ID against the stored stable identifier.
+If evidence is insufficient, keep the ticket uncertain unless an authorized
+operator explicitly accepts a possible duplicate. The resend command is:
+
+    docker compose --profile support-mail run --rm --no-deps worker python -m app.recover_support_ticket UUID --worker-stopped --resend-accept-duplicate-risk
+
+The command refuses active leases and already accepted tickets, checks the
+global queue budget and preserves the original message content and previous
+audit events. Restart the authorized worker after recovery. Missing capture
+evidence does not establish failure to accept.
+
+Only authorized DEV operators should access captures, the database or backups.
+If restricted content is entered accidentally, restrict access and stop sending
+from the affected environment. Notify the authorized PV/privacy owners through
+the existing internal procedure and follow their instructions for handling the
+ticket, its capture and backups. Keep content out of audit, issue reports and
+logs. Retention and disposition of committed tickets and captures require
+ratification. The prototype schedules no automatic ticket deletion.
+
+Docker Desktop may suppress the loopback publication on this internal network.
+Keep the network isolated. After stopping the worker, use a one-off command in
+its environment to look up the exact Message-ID (omit angle brackets):
+
+    docker compose --profile support-mail run --rm --no-deps worker python -c "import json,sys,urllib.parse,urllib.request; key=sys.argv[1]; query=urllib.parse.urlencode({'query':'message-id:'+key}); response=urllib.request.urlopen('http://172.30.27.2:8025/api/v1/search?'+query,timeout=3); print([(m['ID'],m['MessageID']) for m in json.load(response)['messages'] if m['MessageID'].strip('<>')==key])" MESSAGE_ID
+
+This lists capture IDs and matching Message-IDs without printing message bodies.
+The internal endpoint /api/v1/message/CAPTURE_ID/raw is available for inspection
+by authorized operators. Use the capture ID with the reconciliation command
+above. The internal API is sufficient for recovery on Windows without a browser
+UI, HTTP proxy or additional port.

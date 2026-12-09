@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_IMAGES="$(sed -n -e 's/^FROM \([^ ]*\).*/\1/p' -e 's/^COPY --from=\([^ ]*\).*/\1/p' \
   "$ROOT/../backend/Dockerfile" "$ROOT/../scraper/Dockerfile" "$ROOT/../frontend/Dockerfile")"
 
-compose_images="$(docker compose --env-file "$ROOT/.env.example" -f "$ROOT/docker-compose.yml" config --images)"
+compose_images="$(docker compose --env-file "$ROOT/.env.example" -f "$ROOT/docker-compose.yml" --profile support-mail config --images)"
 
 failed=0
 for image in $compose_images $BUILD_IMAGES "$@"; do

@@ -318,7 +318,7 @@ segnaposto marcato `TODO(info-mancante)`.
 | notifications        | Notifiche in-app per ruolo, lette/non lette                                                          |
 | audit_events         | Audit trail append-only di agente e operatori                                                        |
 | app_settings         | Parametri globali: frequenza ricerca, finestra temporale, parametri dei modelli AI, versione dei criteri |
-| support_tickets      | Ticket inviati via email (bassa priorità)                                                            |
+| support_tickets      | Ticket di assistenza e coda durevole SMTP DEV (T27, migrazione 0018)                                                            |
 
 **Tipo e stato del caso (allineati al Figma):**
 
@@ -473,7 +473,7 @@ I nomi delle sezioni sono quelli dell'interfaccia (in inglese).
 | Duplicates                     | Entrambi                                 | Elenco con punteggio, dettaglio per parametro e spiegazione dell'LLM; confronto affiancato; conferma o scarto con giustificazione; ripresa del grafo |
 | Activity log                   | Entrambi                                 | Consultazione dell'audit trail per utente; ogni esecuzione della ricerca è una riga con export Word e JSON; export Word del log per intervallo di date |
 | Settings                       | Super admin (user: solo proprio account) | Account; criteri del modello (versioni, prodotti monitorati, frequenza); fonti con link di accesso; avvio manuale della ricerca |
-| Help                           | Entrambi                                 | Guide rapide statiche; ticket inviati via email (SMTP, Mailpit in locale) – bassa priorità             |
+| Help                           | Entrambi                                 | Cinque guide rapide statiche secondo export 14. Ricevuta di acquisizione e invio durevole via SMTP a Mailpit DEV, disabilitato di default. ADR 0026. |
 
 ## 9.2 Frontend
 

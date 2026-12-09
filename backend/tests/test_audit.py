@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from app.audit import RULES, Action, Event
+from app.audit import RULES, Action, Event, SupportAction
 
 REJECT: dict[str, Any] = {
     "actor_type": "user",
@@ -18,7 +18,7 @@ REJECT: dict[str, Any] = {
 
 
 def test_every_action_has_a_rule() -> None:
-    assert set(RULES) == set(Action)
+    assert set(RULES) == set(Action) | set(SupportAction)
 
 
 def test_valid_rejection() -> None:

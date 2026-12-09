@@ -17,15 +17,24 @@ type Props = {
     onChange: (value: string) => void;
   };
   filters?: FilterSpec[];
+  fullWidthSearch?: boolean;
   /** More controls, after the filters (e.g. a date range). */
   extra?: ReactNode;
   onReset?: () => void;
 };
 
-export function Toolbar({ search, filters = [], extra, onReset }: Props) {
+export function Toolbar({
+  search,
+  filters = [],
+  extra,
+  onReset,
+  fullWidthSearch,
+}: Props) {
   return (
     <div className={styles.toolbar}>
-      <label className={styles.search}>
+      <label
+        className={fullWidthSearch ? styles.fullWidthSearch : styles.search}
+      >
         <Icon name="search" />
         <input
           type="search"

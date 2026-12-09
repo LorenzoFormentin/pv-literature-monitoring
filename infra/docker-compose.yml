@@ -49,6 +49,14 @@ services:
       INDEXING_ENABLED: ${INDEXING_ENABLED:-false}
       SCREENING_ENABLED: ${SCREENING_ENABLED:-false}
       EXTRACTION_ENABLED: ${EXTRACTION_ENABLED:-false}
+      SUPPORT_ENABLED: ${SUPPORT_ENABLED:-false}
+      SUPPORT_SMTP_HOST: ${SUPPORT_SMTP_HOST:-}
+      SUPPORT_SMTP_SENDER: ${SUPPORT_SMTP_SENDER:-}
+      SUPPORT_SMTP_RECIPIENT: ${SUPPORT_SMTP_RECIPIENT:-}
+      SUPPORT_BODY_LIMIT: ${SUPPORT_BODY_LIMIT:-16384}
+      SUPPORT_RATE_PER_ROLE: ${SUPPORT_RATE_PER_ROLE:-5}
+      SUPPORT_RATE_WINDOW_SECONDS: ${SUPPORT_RATE_WINDOW_SECONDS:-600}
+      SUPPORT_QUEUE_LIMIT: ${SUPPORT_QUEUE_LIMIT:-20}
       DB_HOST: postgres
       DB_NAME: ${POSTGRES_DB}
       DB_USER: ${POSTGRES_APP_USER}
@@ -108,6 +116,14 @@ services:
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--beat", "--concurrency", "1",
               "--loglevel", "info", "--schedule", "/tmp/celerybeat-schedule"]
     environment:
+      SUPPORT_ENABLED: ${SUPPORT_ENABLED:-false}
+      SUPPORT_SMTP_HOST: ${SUPPORT_SMTP_HOST:-}
+      SUPPORT_SMTP_SENDER: ${SUPPORT_SMTP_SENDER:-}
+      SUPPORT_SMTP_RECIPIENT: ${SUPPORT_SMTP_RECIPIENT:-}
+      SUPPORT_BODY_LIMIT: ${SUPPORT_BODY_LIMIT:-16384}
+      SUPPORT_RATE_PER_ROLE: ${SUPPORT_RATE_PER_ROLE:-5}
+      SUPPORT_RATE_WINDOW_SECONDS: ${SUPPORT_RATE_WINDOW_SECONDS:-600}
+      SUPPORT_QUEUE_LIMIT: ${SUPPORT_QUEUE_LIMIT:-20}
       DB_HOST: postgres
       DB_NAME: ${POSTGRES_DB}
       DB_USER: ${POSTGRES_APP_USER}
@@ -149,6 +165,32 @@ services:
       retries: 3
       start_period: 30s
       start_interval: 3s
+
+    networks:
+      default:
+      support-mail:
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    profiles: ["support-mail"]
+    command: ["--disable-version-check"]
+    environment:
+      MP_MAX_MESSAGES: "0"
+      MP_DATABASE: /data/mailpit.db
+      MP_SMTP_ALLOWED_RECIPIENTS: '^support@example[.]invalid$$'
+      MP_SMTP_DISABLE_RDNS: "true"
+    volumes:
+      - mailpit-data:/data
+    networks:
+      support-mail:
+        ipv4_address: 172.30.27.2
+    ports:
+      - "127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   scraper:
     build: ../scraper
@@ -227,7 +269,15 @@ services:
     restart: unless-stopped
     mem_limit: ${OCR_MEM_LIMIT:-3g}
 
+networks:
+  support-mail:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.27.0/28
+
 volumes:
   postgres-data:
   qdrant-data:
   redis-data:
+  mailpit-data:

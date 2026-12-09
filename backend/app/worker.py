@@ -6,6 +6,7 @@ import logging
 from celery import Celery
 from celery.signals import worker_init, worker_ready
 from sqlalchemy import NullPool, create_engine, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from agent.article_dedup import fingerprint, load_policy
@@ -37,6 +38,7 @@ from app.search_runs import (
     open_run,
     scheduled_run_due,
 )
+from app.support_work import poll as poll_support_work
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +66,17 @@ celery_app.conf.update(
     task_time_limit=3600,
     timezone="UTC",
     beat_schedule={
+        **(
+            {
+                "poll-support-tickets": {
+                    "task": "support_tickets.poll",
+                    "schedule": 15,
+                    "options": {"expires": 15},
+                },
+            }
+            if BrokerSettings().support_enabled
+            else {}
+        ),
         "check-search-schedule": {
             "task": "search.check_schedule",
             "schedule": SCHEDULE_CHECK_SECONDS,
@@ -115,6 +128,15 @@ celery_app.conf.update(
         },
     },
 )
+
+
+@celery_app.task(name="support_tickets.poll", time_limit=15)
+def poll_support_tickets() -> None:
+    try:
+        poll_support_work(Settings())
+    except SQLAlchemyError:
+        # Database exceptions can include a failing row, even with hidden bind parameters.
+        logger.error("Support poll could not complete its database transaction")
 
 
 @celery_app.task(name="case_reports.poll", soft_time_limit=60, time_limit=90)

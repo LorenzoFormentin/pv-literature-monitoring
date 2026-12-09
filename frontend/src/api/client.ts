@@ -309,3 +309,18 @@ export const api = {
   caseStatusCounts: (query: string) =>
     get<StatusCounts>(`/cases/status-counts?${query}`),
 };
+
+export async function createSupportTicket(
+  draft: import("../lib/supportTicket").SupportDraft,
+  key: string,
+  signal: AbortSignal,
+  role: SessionInfo["role"],
+): Promise<Schemas["SupportReceipt"]> {
+  const init = withBody("POST", draft);
+  const headers = new Headers(init.headers);
+  headers.set("Idempotency-Key", key);
+  headers.set("X-Support-Role", role);
+  return (
+    await request("/support-tickets", { ...init, headers, signal })
+  ).json();
+}

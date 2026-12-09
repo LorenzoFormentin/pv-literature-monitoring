@@ -47,3 +47,5 @@
 - T26 uses API-backed activity rows and filters in the URL. Poll only an active export and abort
   requests when its view closes or the authenticated role changes. Download the chosen format
   and artifact version through the API. Clinical report links use the existing T24 view.
+
+- T27 Help follows design export 14. Maintain the five typed guide entries against the current routes, role checks and flags. The support form keeps its draft and replay key in memory. See ADR 0026.

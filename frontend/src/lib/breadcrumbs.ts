@@ -18,6 +18,7 @@ const REAL_PAGES = [
   "/settings/sources",
   "/settings/criteria",
   "/adverse-events",
+  "/help",
 ];
 
 /** Whether the whole page must be flagged as sample data (ADR 0009). */

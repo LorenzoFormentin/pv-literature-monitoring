@@ -4023,6 +4023,29 @@
         "title": "StatusCounts",
         "type": "object"
       },
+      "SupportReceipt": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "state": {
+            "const": "recorded",
+            "default": "recorded",
+            "title": "State",
+            "type": "string"
+          },
+          "ticket_id": {
+            "format": "uuid",
+            "title": "Ticket Id",
+            "type": "string"
+          }
+        },
+        "required": ["ticket_id", "created_at"],
+        "title": "SupportReceipt",
+        "type": "object"
+      },
       "TechnicalRelease": {
         "properties": {
           "release": {
@@ -8402,6 +8425,134 @@
         },
         "summary": "Update Source",
         "tags": ["sources"]
+      }
+    },
+    "/support-tickets": {
+      "post": {
+        "operationId": "create_ticket_support_tickets_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-support-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Support-Role"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "lm_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lm Session"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "description": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "title": "Description",
+                    "type": "string"
+                  },
+                  "page": {
+                    "enum": [
+                      "Dashboard",
+                      "Adverse events",
+                      "Duplicates",
+                      "Activity log",
+                      "Notifications",
+                      "Account",
+                      "Help",
+                      "Other",
+                      "Settings"
+                    ],
+                    "title": "Page",
+                    "type": "string"
+                  },
+                  "subject": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "title": "Subject",
+                    "type": "string"
+                  }
+                },
+                "required": ["subject", "page", "description"],
+                "title": "SupportRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Origin rejected"
+          },
+          "409": {
+            "description": "Idempotency conflict"
+          },
+          "413": {
+            "description": "Body too large"
+          },
+          "415": {
+            "description": "JSON required"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Support limit reached"
+          },
+          "503": {
+            "description": "Support unavailable"
+          }
+        },
+        "summary": "Create Ticket",
+        "tags": ["support tickets"]
       }
     }
   }
