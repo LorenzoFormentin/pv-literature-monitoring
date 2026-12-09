@@ -13,7 +13,7 @@ export const guides: readonly Guide[] = [
     steps: [
       "Open Adverse events and choose the journal, article or event view. Use search and the available filters to locate the record, then open its case detail.",
       "Read the article citation and source link, the available case fields and the cited passages. Compare the field values with the passage references. Missing values are shown as not reported.",
-      "To be reviewed indicates an open case. In progress indicates review has begun. Approved records a clinical decision, and the Word file may still be generating. Excluded cases remain in the records with their exclusion status.",
+      "To be reviewed indicates an open case. In progress indicates review has begun. Approved records a clinical decision, and the Word file may still be generating. The system retains excluded cases internally. They are hidden from operational lists and case detail. Authorized history may show a minimized record of the exclusion.",
       "An unresolved duplicate review can block clinical actions. An excluded case cannot be approved through the clinical review flow.",
     ],
   },
@@ -33,7 +33,7 @@ export const guides: readonly Guide[] = [
     title: "Approving a report",
     summary: "Draft report, justification and Word report download",
     steps: [
-      "Open an eligible case and use its draft report to inspect the available fields and supporting evidence. Edit the fields offered by the form and save a draft before making your decision.",
+      "Open an eligible case and use its draft report to inspect the available fields and supporting evidence. Edit the fields offered by the form. You can save the draft to continue later or proceed directly to confirmation with your current edits.",
       "Resolve blocking duplicate reviews. Check any coverage disclosure and acknowledge it where required. Provide the required justification and complete the confirmation and attestation steps shown by the form.",
       "Approval is available only through the enabled synthetic clinical approval path and its case and environment checks. Neither demo role can override them.",
       "Use the case rejection action with a justification when appropriate. For an approved case, download the Word report when it becomes available. The file is generated separately from the approval.",

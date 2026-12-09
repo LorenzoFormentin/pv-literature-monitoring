@@ -143,3 +143,12 @@ coverage and distinguishes retryable Word attempt failures from terminal ones.
   unverified case profiles in a controlled operation. T23 owns late review behavior and T24
   owns refresh after clinical edits. Confirm access, retention, Azure and data handling before
   operational use.
+
+## Technical backlog
+
+- **T27 Mailpit peer verification.** The fixed numeric IP and synthetic
+  envelope recipient do not authenticate the server. With a wrong route or
+  network attachment, an alternate peer can answer. Track enforcement of
+  network/peer checks as a separate review item before any broader rollout.
+  The current approval is limited to isolated DEV, synthetic data and the
+  runbook preconditions.

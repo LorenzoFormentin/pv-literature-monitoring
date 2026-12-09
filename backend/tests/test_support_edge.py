@@ -91,8 +91,8 @@ class Browser:
         )
 
 
-@pytest.mark.parametrize(("from_role", "to_role"), [("user", "superadmin"), ("superadmin", "user")])
-def test_role_switch_discards_committed_response(tmp_path, from_role, to_role):
+@pytest.fixture
+def support_browser(tmp_path):
     profile = tmp_path / "edge"
     with subprocess.Popen(
         [
@@ -113,98 +113,187 @@ def test_role_switch_discards_committed_response(tmp_path, from_role, to_role):
                 browser.viewport(1429, 893)
                 browser.cdp("Page.navigate", url=f"{BASE}/sign-in")
                 until(lambda: browser.js("!!document.querySelector('input[type=password]')"))
-                browser.sign_in(from_role)
-                assert (
-                    browser.js(
-                        "document.querySelectorAll('button[aria-controls^=help-guide-]').length"
-                    )
-                    == 5
-                )
-                if from_role == "user" and os.getenv("TEST_SUPPORT_SCREENSHOTS"):
-                    browser.screenshot("t27-help-desktop.png")
-                    browser.viewport(705, 1350)
-                    assert browser.js(
-                        "document.querySelector('form').getBoundingClientRect().top > "
-                        "document.querySelectorAll('button[aria-controls^=help-guide-]')[4]"
-                        ".getBoundingClientRect().bottom"
-                    )
-                    browser.screenshot("t27-help-narrow.png")
-                    browser.viewport(1429, 893)
-                browser.js(
-                    """(() => {
-                     const real = window.fetch;
-                     window.submissions = [];
-                     window.fetch = async (url, init) => {
-                      if (!String(url).endsWith('/support-tickets')) return real(url, init);
-                      submissions.push({key: new Headers(init.headers).get('Idempotency-Key'),
-                                        signal: init.signal});
-                      const response = await real(url, init);
-                      window.responseStatus = response.status;
-                      window.responseId = (await response.clone().json()).ticket_id;
-                      await new Promise(resolve => { window.releaseSupport = resolve; });
-                      window.supportReleased = true;
-                      return response;
-                     };
-                     window.populateSupport = () => {
-                       for (const [id, label] of [['subject','Synthetic review title'],
-                                                ['description','Synthetic review detail']]) {
-                      const input = document.querySelector('#support-' + id);
-                      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')
-                        .set.call(input, label);
-                      input.dispatchEvent(new Event('input', {bubbles:true}));
-                       }
-                     };
-                     populateSupport();
-                     document.querySelector('form button[type=submit]').click();
-                    })()"""
-                )
-                until(lambda: browser.js("typeof releaseSupport === 'function'"))
-                assert browser.js("responseStatus") == 202
-                assert browser.js("!!responseId && !!submissions[0].key")
-                browser.js("document.querySelector('[aria-label=\"Account menu\"]').click()")
-                browser.js(
-                    "[...document.querySelectorAll('button')]"
-                    ".find(b=>b.textContent==='Sign out').click()"
-                )
-                until(lambda: browser.js("!!document.querySelector('input[type=password]')"))
-                browser.sign_in(to_role)
-                assert browser.js("submissions[0].signal.aborted")
-                browser.js("releaseSupport()")
-                until(lambda: browser.js("window.supportReleased"))
-                browser.js("new Promise(resolve=>requestAnimationFrame(()=>resolve(true)))")
-                assert browser.js("submissions.length") == 1
-                assert browser.js(
-                    """document.querySelector('#support-subject').value === '' &&
-                       document.querySelector('#support-description').value === '' &&
-                       document.querySelector('form select').value === 'Adverse events' &&
-                       !document.querySelector('main [role=alert]') &&
-                       !document.body.innerText.includes(responseId) &&
-                       !document.body.innerText.includes('Support request recorded') &&
-                       !document.body.innerText.includes('Retry previous request') &&
-                       !location.href.includes(submissions[0].key) &&
-                       !JSON.stringify(localStorage).includes(submissions[0].key) &&
-                       !JSON.stringify(sessionStorage).includes(submissions[0].key)"""
-                )
-                browser.js("""
-                    (() => {
-                      const fetchWithGate = window.fetch;
-                      window.fetch = async (url, init) => {
-                        if (!String(url).endsWith('/support-tickets')) {
-                          return fetchWithGate(url, init);
-                        }
-                        const headers = new Headers(init.headers);
-                        window.newRoleKey = headers.get('Idempotency-Key');
-                        window.newRoleHeader = headers.get('X-Support-Role');
-                        throw new TypeError('Synthetic probe, blocked before network');
-                      };
-                      populateSupport();
-                      document.querySelector('form button[type=submit]').click();
-                    })()
-                """)
-                until(lambda: browser.js("!!window.newRoleKey"))
-                assert browser.js("newRoleKey !== submissions[0].key")
-                assert browser.js("newRoleHeader") == to_role
-                print(f"{from_role} -> {to_role}: one committed receipt, fresh key on next click")
+                yield browser
         finally:
             process.terminate()
             process.wait(timeout=10)
+
+
+@pytest.mark.parametrize(("from_role", "to_role"), [("user", "superadmin"), ("superadmin", "user")])
+def test_role_switch_discards_committed_response(support_browser, from_role, to_role):
+    browser = support_browser
+    browser.sign_in(from_role)
+    assert browser.js("document.querySelectorAll('button[aria-controls^=help-guide-]').length") == 5
+    if from_role == "user" and os.getenv("TEST_SUPPORT_SCREENSHOTS"):
+        browser.screenshot("t27-help-desktop.png")
+        browser.viewport(705, 1350)
+        assert browser.js(
+            "document.querySelector('form').getBoundingClientRect().top > "
+            "document.querySelectorAll('button[aria-controls^=help-guide-]')[4]"
+            ".getBoundingClientRect().bottom"
+        )
+        browser.screenshot("t27-help-narrow.png")
+        browser.viewport(1429, 893)
+    browser.js(
+        """(() => {
+         const real = window.fetch;
+         window.submissions = [];
+         window.fetch = async (url, init) => {
+          if (!String(url).endsWith('/support-tickets')) return real(url, init);
+          submissions.push({key: new Headers(init.headers).get('Idempotency-Key'),
+                            signal: init.signal});
+          const response = await real(url, init);
+          window.responseStatus = response.status;
+          window.responseId = (await response.clone().json()).ticket_id;
+          await new Promise(resolve => { window.releaseSupport = resolve; });
+          window.supportReleased = true;
+          return response;
+         };
+         window.populateSupport = () => {
+           for (const [id, label] of [['subject','Synthetic review title'],
+                                    ['description','Synthetic review detail']]) {
+          const input = document.querySelector('#support-' + id);
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')
+            .set.call(input, label);
+          input.dispatchEvent(new Event('input', {bubbles:true}));
+           }
+         };
+         populateSupport();
+         document.querySelector('form button[type=submit]').click();
+        })()"""
+    )
+    until(lambda: browser.js("typeof releaseSupport === 'function'"))
+    assert browser.js("responseStatus") == 202
+    assert browser.js("!!responseId && !!submissions[0].key")
+    browser.js("document.querySelector('[aria-label=\"Account menu\"]').click()")
+    browser.js(
+        "[...document.querySelectorAll('button')].find(b=>b.textContent==='Sign out').click()"
+    )
+    until(lambda: browser.js("!!document.querySelector('input[type=password]')"))
+    browser.sign_in(to_role)
+    assert browser.js("submissions[0].signal.aborted")
+    browser.js("releaseSupport()")
+    until(lambda: browser.js("window.supportReleased"))
+    browser.js("new Promise(resolve=>requestAnimationFrame(()=>resolve(true)))")
+    assert browser.js("submissions.length") == 1
+    assert browser.js(
+        """document.querySelector('#support-subject').value === '' &&
+           document.querySelector('#support-description').value === '' &&
+           document.querySelector('form select').value === 'Adverse events' &&
+           !document.querySelector('main [role=alert]') &&
+           !document.body.innerText.includes(responseId) &&
+           !document.body.innerText.includes('Support request recorded') &&
+           !document.body.innerText.includes('Retry previous request') &&
+           !location.href.includes(submissions[0].key) &&
+           !JSON.stringify(localStorage).includes(submissions[0].key) &&
+           !JSON.stringify(sessionStorage).includes(submissions[0].key)"""
+    )
+    browser.js("""
+        (() => {
+          const fetchWithGate = window.fetch;
+          window.fetch = async (url, init) => {
+            if (!String(url).endsWith('/support-tickets')) {
+              return fetchWithGate(url, init);
+            }
+            const headers = new Headers(init.headers);
+            window.newRoleKey = headers.get('Idempotency-Key');
+            window.newRoleHeader = headers.get('X-Support-Role');
+            throw new TypeError('Synthetic probe, blocked before network');
+          };
+          populateSupport();
+          document.querySelector('form button[type=submit]').click();
+        })()
+    """)
+    until(lambda: browser.js("!!window.newRoleKey"))
+    assert browser.js("newRoleKey !== submissions[0].key")
+    assert browser.js("newRoleHeader") == to_role
+    print(f"{from_role} -> {to_role}: one committed receipt, fresh key on next click")
+
+
+@pytest.mark.parametrize("resolution", ["receipt", "new-request"])
+def test_uncertain_retry_preserves_original_until_resolved(support_browser, resolution):
+    browser = support_browser
+    browser.sign_in("user")
+    browser.js("""
+      window.editSupport = (subject) => {
+        for (const [id,label] of [['subject',subject],['description','Synthetic review detail']]) {
+          const field = document.querySelector('#support-' + id);
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')
+            .set.call(field, label);
+          field.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+      };
+      const real = window.fetch;
+      window.attempts = [];
+      window.nextSupportResult = 'drop-committed-response';
+      window.fetch = async (url, init) => {
+        if (!String(url).endsWith('/support-tickets')) return real(url, init);
+        attempts.push({
+          key: new Headers(init.headers).get('Idempotency-Key'),
+          body: JSON.parse(init.body),
+        });
+        if (nextSupportResult === 'drop-committed-response') {
+          const response = await real(url, init);
+          window.originalStatus = response.status;
+          window.originalId = (await response.json()).ticket_id;
+          throw new TypeError('Synthetic lost HTTP response');
+        }
+        if (nextSupportResult === 'real') return real(url, init);
+        if (nextSupportResult === 'network') throw new TypeError('Synthetic network error');
+        const result = nextSupportResult;
+        if (result === 'limited') {
+          await new Promise(resolve => { window.releaseLimit = resolve; });
+        }
+        const status = result === 'limited' ? 429 : 503;
+        const code = result === 'disabled' ? 'support_disabled' : 'support_unavailable';
+        return new Response(JSON.stringify({detail:{code}}), {
+          status, headers:{'Content-Type':'application/json'},
+        });
+      };
+      editSupport('Synthetic original request');
+      document.querySelector('form').requestSubmit();
+    """)
+    warning = "document.body.innerText.includes('previous request may already be recorded')"
+    retry = (
+        "[...document.querySelectorAll('button')].find(b=>b.textContent==='Retry previous request')"
+    )
+    ready = "document.querySelector('form')?.getAttribute('aria-busy') === 'false'"
+    until(lambda: browser.js(warning))
+    assert browser.js("window.originalStatus") == 202
+    for result in ("limited", "disabled", "unavailable", "network"):
+        browser.js(f"nextSupportResult='{result}'; {retry}.click()")
+        if result == "limited":
+            until(lambda: browser.js("typeof releaseLimit === 'function'"))
+            assert browser.js(warning)
+            assert browser.js(f"{retry}.disabled")
+            browser.js("releaseLimit()")
+        until(lambda: browser.js(ready))
+        assert browser.js(warning)
+        assert browser.js("attempts.at(-1).key === attempts[0].key")
+        assert browser.js("attempts.at(-1).body.subject === attempts[0].body.subject")
+        browser.js(
+            "editSupport('Synthetic edited request'); "
+            "document.querySelector('form').requestSubmit()"
+        )
+    assert browser.js("attempts.length") == 5
+    assert (
+        browser.js("document.querySelector('#support-subject').value") == "Synthetic edited request"
+    )
+    if resolution == "receipt":
+        browser.js(f"nextSupportResult='real'; {retry}.click()")
+    else:
+        browser.js("""
+          nextSupportResult='real';
+          [...document.querySelectorAll('button')]
+            .find(b=>b.textContent==='Send as new request').click();
+        """)
+    until(lambda: browser.js("document.body.innerText.includes('Support request recorded')"))
+    assert not browser.js(warning)
+    assert browser.js("attempts.length") == 6
+    if resolution == "receipt":
+        assert browser.js("attempts.at(-1).key === attempts[0].key")
+        assert browser.js("document.body.innerText.includes(originalId)")
+    else:
+        assert browser.js("attempts.at(-1).key !== attempts[0].key")
+        assert browser.js("attempts.at(-1).body.subject") == "Synthetic edited request"
+        assert not browser.js("document.body.innerText.includes(originalId)")

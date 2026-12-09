@@ -512,15 +512,43 @@ checks the renderer and schema version before queuing a physical replacement.
 
 ## Help and technical support (T27)
 
-Use a disposable DEV project with the example environment and synthetic data.
-Start with the support-mail profile and set SUPPORT_ENABLED=true,
-SUPPORT_SMTP_HOST=mailpit, SUPPORT_SMTP_SENDER=literature-monitoring@example.invalid
-and SUPPORT_SMTP_RECIPIENT=support@example.invalid. Run migration 0018 as owner.
+Use a disposable, isolated DEV project with the example environment and
+synthetic data only. Real data and activation outside the authorized DEV scope
+are excluded. Support is disabled by default. Start Mailpit with the
+support-mail profile while SUPPORT_ENABLED=false. After the network and peer
+checks below pass, set SUPPORT_ENABLED=true, SUPPORT_SMTP_HOST=mailpit,
+SUPPORT_SMTP_SENDER=literature-monitoring@example.invalid and
+SUPPORT_SMTP_RECIPIENT=support@example.invalid. Run migration 0018 as owner.
 Mailpit is pinned and attached only to the internal support-mail network. Its capture database is on the project mailpit-data volume with automatic message pruning disabled.
 The SMTP port stays inside Docker. The inspection UI is configured for loopback at
 MAILPIT_WEB_PORT. The worker also keeps the default network for its other services.
-The subnet 172.30.27.0/28 is reserved for this DEV transport and must be free.
+The subnet 172.30.27.0/28 is reserved for this DEV transport. Before enabling
+support, check Docker IPAM and local/VM/VPN routes for overlaps. Docker rejects
+an overlapping Docker network, while a host or VPN route needs a separate
+check. Verify the worker's connected route to 172.30.27.2 and its membership
+on the project's internal support-mail network. Check the operational identity
+of the peer with Docker inspection: the expected Compose project and mailpit
+service, pinned image, address 172.30.27.2 on the internal network as its only
+network, and local readiness. Keep support disabled if the subnet, routes,
+worker membership or Mailpit identity cannot be verified. Do not start a
+sending worker outside this Compose topology.
+
+The Linux container normally has a connected route for the /28, so packets to
+the fixed IP use that interface even when the worker also has a default route.
+With Mailpit stopped and the internal network intact, the attempt has no peer.
+A numeric IP and synthetic envelope addresses do not authenticate the SMTP peer.
+If the worker is detached from the internal network or put on another network,
+the same IP can identify a different reachable service. The network layout,
+not the transport process, supplies that isolation.
 Keep credentials, forwarding, relay, external SMTP and real recipients out of this profile.
+
+The support-mail profile enables the Mailpit service and does not enable ticket
+intake or the poller by itself. With the example environment, support stays
+disabled. The API can still accept tickets if support is explicitly enabled and
+configured while Mailpit is missing, including when its profile was omitted.
+In that case, the worker applies the existing bounded failure/retry behavior
+while the configured internal network is intact. Enable support only after
+confirming the service and network are present.
 
 The API records a ticket before a worker can send it. Redis or Mailpit downtime
 can delay processing while capacity remains available. A receipt is evidence of

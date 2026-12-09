@@ -25,19 +25,19 @@ export function ReportProblem({ superadmin }: { superadmin: boolean }) {
     useSupportRequest(superadmin ? "superadmin" : "user");
   const pages = superadmin ? [...supportPages, "Settings"] : supportPages;
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function submit(form: HTMLFormElement, newTicket = false) {
+    if (busy || (uncertain && !newTicket)) return;
     const next = validateSupport(draft);
     setErrors(next);
     if (next.subject || next.description) {
-      event.currentTarget
+      form
         .querySelector<HTMLElement>(
           next.subject ? "#support-subject" : "#support-description",
         )
         ?.focus();
       return;
     }
-    void send(draft, Boolean(uncertain));
+    void send(draft, newTicket);
   }
 
   return (
@@ -65,7 +65,10 @@ export function ReportProblem({ superadmin }: { superadmin: boolean }) {
       ) : (
         <form
           className={styles.form}
-          onSubmit={submit}
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            submit(event.currentTarget);
+          }}
           autoComplete="off"
           noValidate
           aria-busy={busy}
@@ -150,17 +153,29 @@ export function ReportProblem({ superadmin }: { superadmin: boolean }) {
           )}
           <div className={layout.actions}>
             {uncertain && (
-              <Button onClick={() => void send(uncertain.draft)}>
+              <Button
+                disabled={busy}
+                onClick={() => void send(uncertain.draft)}
+              >
                 Retry previous request
               </Button>
             )}
-            <Button type="submit" variant="primary" disabled={busy}>
-              {busy
-                ? "Sending…"
-                : uncertain
-                  ? "Send as new request"
-                  : "Send report"}
-            </Button>
+            {uncertain ? (
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={(event) => {
+                  const form = event.currentTarget.form;
+                  if (form) submit(form, true);
+                }}
+              >
+                Send as new request
+              </Button>
+            ) : (
+              <Button type="submit" variant="primary" disabled={busy}>
+                {busy ? "Sending…" : "Send report"}
+              </Button>
+            )}
           </div>
         </form>
       )}

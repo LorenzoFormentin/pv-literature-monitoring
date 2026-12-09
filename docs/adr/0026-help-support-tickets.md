@@ -21,7 +21,19 @@ Pending and sending occupy queue slots. The worker commits the attempt before SM
 
 The bounded child process uses the numeric Mailpit endpoint on the isolated Compose network, fixed envelope addresses and standard-library SMTP. It receives the message over standard input, with fixed diagnostic codes as output. A monotonic five-second budget starts before subprocess creation and reserves 150 ms for termination and reaping. A watchdog inside the child enforces the same deadline if the parent exits. Timing is subject to OS scheduling. The transport uses no DNS lookup for the destination and Celery independently limits task duration.
 
+The numeric IP and synthetic envelope recipient do not authenticate the SMTP
+server. A different peer can answer at that address if the worker runs with
+the wrong network or route. Before enabling support, check the reserved
+172.30.27.0/28 subnet for Docker and VPN overlaps, verify the connected route
+to 172.30.27.2 and confirm worker membership on the project's internal
+support-mail network. Confirm the peer's operational identity through Docker
+inspection of the expected project, Mailpit service, pinned image, address
+and internal-only network membership, then check local readiness. Support is
+disabled by default. The fixed subnet is accepted provisionally only for
+isolated DEV with synthetic data. Real data and activation outside that
+authorized DEV scope are excluded. Keep support disabled if any check fails.
+The alternate-peer risk is tracked under Technical backlog in PROGRESS.md.
+
 ## Guide maintenance
 
 Review the TypeScript catalog alongside changes to case details, duplicate review, clinical review and versioned Activity exports. The criteria row retains its design title and states that the workflow is unavailable. These guides describe a prototype. Settings visibility is applied to the support form separately from clinical eligibility. Keep the two panes, responsive stacking and existing Help navigation. Additional visual states are reserved for guide disclosure and form feedback.
-

@@ -30,18 +30,21 @@ export function useSupportRequest(role: SessionInfo["role"]) {
     if (request.current) return;
     if (uncertain && !newTicket && !sameSupportDraft(draft, uncertain.draft))
       return;
-    const attempt =
-      !newTicket &&
-      retry.current &&
-      sameSupportDraft(retry.current.draft, draft)
+    const reusable =
+      uncertain ??
+      (retry.current && sameSupportDraft(retry.current.draft, draft)
         ? retry.current
-        : { key: crypto.randomUUID(), draft };
+        : null);
+    const attempt = (!newTicket && reusable) || {
+      key: crypto.randomUUID(),
+      draft,
+    };
     retry.current = attempt;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setError(undefined);
-    setUncertain(undefined);
+    if (newTicket) setUncertain(undefined);
     const deadline = window.setTimeout(() => controller.abort(), 15_000);
     try {
       const result = await createSupportTicket(
@@ -52,6 +55,7 @@ export function useSupportRequest(role: SessionInfo["role"]) {
       );
       if (request.current === controller) {
         setReceipt(result);
+        setUncertain(undefined);
         retry.current = null;
       }
     } catch (failure) {

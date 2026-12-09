@@ -256,3 +256,77 @@ The table hashes raw file bytes. The verification report excludes its own digest
 - Publication still requires user approval. The review does not certify Figma
   live, the Mailpit browser UI on Windows, production timing, or broader PV
   ratification.
+
+## PR #28 local follow-up
+
+Scope starts at 90758222e08d8ead9d7c3fa8f4474c92ee728528. Publication
+fingerprints above describe that commit and its pre-publication material.
+
+| Review topic | Classification | Evidence and correction |
+|---|---|---|
+| Uncertain HTTP result | Confirmed UI defect | The previous hook cleared the uncertain attempt before a retry response. A 429 or explicit support-disabled 503 left the warning cleared. A generic 503 or repeated network failure could restore it. The hook now retains the original attempt and warning through the retry and clears them after a receipt or explicit new-request action. In this state, ordinary form submission cannot authorize another request. The two buttons distinguish retrying the original unedited payload from sending the edited form as a new request. |
+| Fixed Mailpit IP | Confirmed topology assumption and potential misrouting risk | Docker rejected allocating the /28 while a separate synthetic network reserved it. With only that alternative network attached, a probe to the fixed IP reached its synthetic peer. Only the greeting was read. The approved dual-homed topology reached Mailpit from the connected support-mail subnet. The isolated endpoint went away when Mailpit stopped. No transport change was made. |
+| Guide wording | Confirmed precision defects | Case lists and the operative detail lookup use clinical_visible or an equivalent exclusion rule. Excluded records persist internally, and authorized historical views can expose minimized facts. The T24 confirmation takes the current edit payload and saves it within the approval transaction. A separate Save draft action is optional. Only the expanded guide text changed. |
+| ADR whitespace | Confirmed formatting defect | Removed the extra empty line at EOF. |
+
+Docker Compose for the example environment excludes Mailpit from the service
+list unless the support-mail profile is selected. The worker declares both
+default and support-mail networks in either mode, and its support flag defaults
+to false. Starting only PostgreSQL did not create Mailpit or the internal
+network. If support is manually enabled and configured without Mailpit, the
+backend can still record requests and the worker handles bounded connection
+failures. A probe on the internal network had no SMTP peer after Mailpit stopped.
+The active Mailpit container was attached only to the internal /28 and published
+no SMTP port. It accepted the configured synthetic recipient and rejected
+another synthetic recipient with SMTP 550. No DATA was issued. The Windows
+route inspection showed no overlapping non-default IPv4 prefix at the time of
+the test. This is a point-in-time check and does not cover future VPN routes or
+Docker Desktop VM changes.
+
+The numeric address and fixed envelope constrain destination selection but are
+not peer authentication. The current solution is suitable for the approved DEV
+topology when its network and IPAM preconditions are enforced. For broader
+operation, options for separate approval include an enforced worker route and
+interface check or authenticated TLS peer verification within the same SMTP
+deadline. DNS substitution or broader bindings were not introduced. The
+Docker Desktop loopback UI limitation remains.
+
+Validated on a built frontend in Edge against the isolated PostgreSQL-backed
+API. Two retry cases commit the original request, simulate a lost response,
+then inject a delayed 429, support-disabled and generic 503 responses, and a
+network failure. Each retry retains the same key and payload despite edits.
+Implicit form submits create no additional request. The final actions prove a
+replayed receipt and a deliberate new key and edited payload, respectively.
+The two existing late-response/change-role cases passed in both directions.
+The database held five tickets across these four cases, exactly the intended
+commits. The approved screenshots, initial content and collapsed guide
+structure, titles, summaries and order remain unchanged.
+
+Checks passed: 4 Edge regressions, 67 Vitest, ESLint, Prettier, typecheck,
+production build and byte-identical generated contracts. Ruff and Ruff format
+passed. Four focused backend checks covered direct clinical approval, excluded
+case detail, duplicate history, and OpenAPI. No backend runtime code or API
+contract changed, so the complete backend suite was not repeated.
+
+### Follow-up approval and CI evidence
+
+Support is disabled by default. The fixed subnet 172.30.27.0/28 has provisional
+approval for isolated DEV with synthetic data only. Real data and activation
+outside the authorized DEV scope are excluded. The fixed IP and synthetic
+recipient do not authenticate the SMTP server. Before enabling support, check
+Docker IPAM and VPN/host/VM routes for subnet overlaps, verify the worker's
+connected route to 172.30.27.2 and its membership on the intended internal
+support-mail network, and confirm the operational identity of the Mailpit
+container. Check the Compose project and service, pinned image, static address,
+internal-only attachment and readiness. Keep support disabled on any mismatch.
+The alternate-peer risk is recorded in the technical backlog in PROGRESS.md.
+
+The initial PR #28 [GitHub Actions CI run 48256280543](https://github.com/LorenzoFormentin/pv-literature-monitoring/actions/runs/48256280543)
+for commit 90758222e08d8ead9d7c3fa8f4474c92ee728528 was independently checked.
+All four jobs succeeded. Backend reported 596 passed, zero failures and 57
+skips. The backend job set TEST_SUPPORT_MAILPIT=1 and reported two passes in
+tests/test_support_mailpit.py. This is separate evidence from the earlier
+local runs and from the CI run triggered by publishing the follow-up. The
+follow-up changes no backend runtime behavior or public contract. Its local
+results remain four Edge regressions with real APIs, 67 Vitest, four focused
+backend checks and passing static checks.
