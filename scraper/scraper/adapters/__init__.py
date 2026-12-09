@@ -1,6 +1,9 @@
+from scraper.adapters.ars_toscana import ArsToscanaAdapter
 from scraper.adapters.base import SourceAdapter
 from scraper.adapters.ojs import OjsAdapter
+from scraper.adapters.zadig import ZadigAdapter
 
-# The first pilot source needs no adapter of its own: it uses "ojs" (ADR 0011). A source gets one
-# only for differences seen on its pages. TODO(info-mancante): the other pilot sources.
-ADAPTERS: dict[str, SourceAdapter] = {adapter.name: adapter for adapter in (OjsAdapter(),)}
+# A source gets an adapter of its own only for differences seen on its pages (ADR 0011, ADR 0028).
+ADAPTERS: dict[str, SourceAdapter] = {
+    adapter.name: adapter for adapter in (OjsAdapter(), ZadigAdapter(), ArsToscanaAdapter())
+}

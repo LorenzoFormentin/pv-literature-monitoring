@@ -30,7 +30,7 @@ and explanations ship inactive. T22 is merged in PR #23. T23 was merged in PR #2
 duplicate review, explicit logical exclusion, and durable graph resume (ADR 0022).
 The local T24 implementation adds clinical revision and reporting for isolated synthetic DEV (ADR 0023).
 **Next:** first real search by 31 December 2026 (terms of use confirmed in writing, products given); `check_azure` with the
-Azure details in `infra/.env`. T20 indexing is implemented and disabled by default (ADR 0019). **Deferred:** T12 (more pilot sources).
+Azure details in `infra/.env`. T20 indexing is implemented and disabled by default (ADR 0019). **T12** adds the Zadig and ARS Toscana adapters and `infra/scripts/seed.sh` (ADR 0028).
 
 | Missing information | Needed before |
 |---|---|

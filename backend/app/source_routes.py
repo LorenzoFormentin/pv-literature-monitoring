@@ -18,7 +18,7 @@ NAME_TAKEN = "A source with this name already exists"
 SCRAPER_DOWN = "The scraper service is not reachable"
 
 # Provisional values, from the Figma sample data (ADR 0010). The database stores free text.
-SourceType = Literal["journal", "congress_proceedings", "bulletin"]
+SourceType = Literal["journal", "bulletin", "press_release", "news", "congress_proceedings"]
 AccessType = Literal["open_access", "subscription"]
 
 

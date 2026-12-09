@@ -2109,7 +2109,12 @@ export interface components {
        * Source Type
        * @enum {string}
        */
-      source_type: "journal" | "congress_proceedings" | "bulletin";
+      source_type:
+        | "journal"
+        | "bulletin"
+        | "press_release"
+        | "news"
+        | "congress_proceedings";
       /** Url */
       url?: string | null;
     };

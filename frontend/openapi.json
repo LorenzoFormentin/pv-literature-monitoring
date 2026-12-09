@@ -3942,7 +3942,13 @@
             "type": "string"
           },
           "source_type": {
-            "enum": ["journal", "congress_proceedings", "bulletin"],
+            "enum": [
+              "journal",
+              "bulletin",
+              "press_release",
+              "news",
+              "congress_proceedings"
+            ],
             "title": "Source Type",
             "type": "string"
           },
