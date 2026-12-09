@@ -8,12 +8,12 @@ from sqlalchemy import case, func, literal, or_, select, union_all
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import Subquery
 
+from app.activity_policy import visible_obligation, visible_pause
 from app.duplicate_rules import clinical_visible
 from app.models import (
     ArticleDedupJob,
     Case,
     CaseDedupJob,
-    CaseDuplicateCandidate,
     DuplicateObligation,
     DuplicatePause,
     IndexingJob,
@@ -81,24 +81,6 @@ def work_observed(db: Session, run_id: int) -> list[WorkObservation]:
     comparison = CaseDedupJob
     pause = DuplicatePause
     obligation = DuplicateObligation
-    pair = CaseDuplicateCandidate
-    visible_case_obligation = (
-        select(Case.id).where(Case.id == obligation.clinical_case_id, clinical_visible()).exists()
-    )
-    hidden_pair_endpoint = (
-        select(Case.id)
-        .where(Case.id.in_((pair.case_low_id, pair.case_high_id)), ~clinical_visible())
-        .correlate(pair)
-        .exists()
-    )
-    visible_case_pair = (
-        select(pair.id)
-        .where(pair.id == obligation.case_candidate_id, ~hidden_pair_endpoint)
-        .exists()
-    )
-    visible_obligation = or_(
-        obligation.article_candidate_id.is_not(None), visible_case_obligation, visible_case_pair
-    )
     jobs = union_all(
         select(index.completed_at, literal("indexing").label("family")).where(
             index.search_run_id == run_id,
@@ -119,9 +101,7 @@ def work_observed(db: Session, run_id: int) -> list[WorkObservation]:
         ).where(
             pause.search_run_id == run_id,
             pause.kind.in_(("duplicate", "clinical")),
-            select(obligation.id)
-            .where(obligation.pause_id == pause.id, visible_obligation)
-            .exists(),
+            visible_pause(),
         ),
         select(
             case((obligation.resolution.is_not(None), pause.created_at)),
@@ -132,7 +112,7 @@ def work_observed(db: Session, run_id: int) -> list[WorkObservation]:
         .where(
             pause.search_run_id == run_id,
             pause.kind.in_(("duplicate", "clinical")),
-            visible_obligation,
+            visible_obligation(),
         ),
     ).subquery()
     rows = db.execute(

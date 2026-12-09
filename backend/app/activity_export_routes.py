@@ -1,9 +1,12 @@
 """Authorized request and status endpoint for T26 exports."""
 
+import hmac
 from datetime import datetime
+from secrets import token_hex
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+import jwt
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -11,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.activity_export_access import can_access
 from app.activity_export_requests import ExportRequestError, ExportScope, submit
 from app.activity_files import verified_bytes
-from app.activity_routes import Reader, RunId
+from app.activity_routes import Reader, RunId, _key
 from app.audit import Action, Event, record_event
 from app.auth import require_same_origin
 from app.config import Settings
@@ -22,6 +25,7 @@ router = APIRouter(prefix="/activity-exports", tags=["activity exports"])
 MAX_REVALIDATION_ROWS = 10_000
 REVALIDATION_TIMEOUT_MS = 5_000
 MAX_VERSIONS_PAGE = 10
+MAX_VERSIONS_SCAN = 20
 _MISSING = "Activity export not found"
 _MIME = {
     "word": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -85,7 +89,34 @@ class ExportStatus(BaseModel):
 
 class ExportVersionPage(BaseModel):
     items: list[ExportStatus]
-    next_before_version: int | None
+    next_cursor: str | None
+
+
+def _version_cursor(anchor: ActivityExport, version: int) -> str:
+    nonce = token_hex(16)
+    mask = int.from_bytes(hmac.digest(_key("version-mask"), bytes.fromhex(nonce), "sha256")[:4])
+    return jwt.encode(
+        {"anchor": anchor.id, "role": anchor.role, "nonce": nonce, "position": version ^ mask},
+        _key("version-cursor"),
+        algorithm="HS256",
+    )
+
+
+def _version_boundary(anchor: ActivityExport, cursor: str) -> int:
+    try:
+        token = jwt.decode(cursor, _key("version-cursor"), algorithms=["HS256"])
+        if token["anchor"] != anchor.id or token["role"] != anchor.role:
+            raise ValueError
+        nonce = bytes.fromhex(token["nonce"])
+        if len(nonce) != 16 or type(token["position"]) is not int:
+            raise ValueError
+        mask = int.from_bytes(hmac.digest(_key("version-mask"), nonce, "sha256")[:4])
+        version = token["position"] ^ mask
+        if not 0 < version <= 2**31 - 1:
+            raise ValueError
+        return version
+    except (jwt.PyJWTError, ValueError, KeyError, TypeError):
+        raise HTTPException(422, "Invalid export version cursor") from None
 
 
 def _status(db: Session, job: ActivityExport) -> ExportStatus:
@@ -186,7 +217,10 @@ def export_status(export_id: RunId, reader: Reader, response: Response) -> Expor
 
 @router.get("/{export_id}/versions")
 def export_versions(
-    export_id: RunId, reader: Reader, response: Response, before_version: RunId | None = None
+    export_id: RunId,
+    reader: Reader,
+    response: Response,
+    cursor: Annotated[str | None, Query(max_length=1024)] = None,
 ) -> ExportVersionPage:
     response.headers["Cache-Control"] = "private, no-store"
     with get_session() as db:
@@ -195,20 +229,27 @@ def export_versions(
         query = select(ActivityExport).where(
             ActivityExport.role == reader.role, ActivityExport.scope_digest == anchor.scope_digest
         )
-        if before_version is not None:
-            query = query.where(ActivityExport.version < before_version)
+        if cursor is not None:
+            query = query.where(ActivityExport.version < _version_boundary(anchor, cursor))
         candidates = db.scalars(
-            query.order_by(ActivityExport.version.desc()).limit(MAX_VERSIONS_PAGE)
+            query.order_by(ActivityExport.version.desc()).limit(MAX_VERSIONS_SCAN + 1)
         ).all()
-        items = [
-            _status(db, row)
-            for row in candidates
-            if row.id == anchor.id
-            or can_access(db, row, reader.role, max_scan=MAX_REVALIDATION_ROWS)
-        ]
-        # A continuation carries only an authorized version. It may return an empty page.
-        boundary = items[-1].version if items and items[-1].version > 1 else None
-        return ExportVersionPage(items=items, next_before_version=boundary)
+        items = []
+        scanned = 0
+        for row in candidates[:MAX_VERSIONS_SCAN]:
+            scanned += 1
+            if row.id == anchor.id or can_access(
+                db, row, reader.role, max_scan=MAX_REVALIDATION_ROWS
+            ):
+                items.append(_status(db, row))
+                if len(items) == MAX_VERSIONS_PAGE:
+                    break
+        continuation = (
+            _version_cursor(anchor, candidates[scanned - 1].version)
+            if scanned and scanned < len(candidates)
+            else None
+        )
+        return ExportVersionPage(items=items, next_cursor=continuation)
 
 
 @router.get("/{export_id}/artifacts/{format_name}/{version}/download", response_class=Response)
@@ -247,6 +288,8 @@ def export_download(
         if (
             current is None
             or current.state != "available"
+            or (current.snapshot_id, current.format, current.version)
+            != (export_id, format_name, version)
             or (current.id, current.storage_key, current.size, current.sha256) != prepared
         ):
             raise HTTPException(409, "Activity artifact unavailable")

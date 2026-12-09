@@ -66,7 +66,7 @@ def capture(
         else None
     )
     payload = {
-        "schema_version": 1,
+        "schema_version": 2,
         "projection_version": PROJECTION_VERSION,
         "snapshot_id": export_id,
         "captured_at": captured_at.isoformat(),
@@ -118,8 +118,8 @@ def capture(
                 snapshot_id=export_id,
                 format=format_name,
                 version=1,
-                renderer_version=1,
-                schema_version=1,
+                renderer_version=2,
+                schema_version=2,
             )
         )
     db.flush()

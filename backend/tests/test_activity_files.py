@@ -14,7 +14,7 @@ def test_empty_interval_word_and_safe_filter_text() -> None:
     start = datetime(2026, 1, 1, tzinfo=UTC)
     sample = SnapshotDocument.model_validate(
         {
-            "schema_version": 1,
+            "schema_version": 2,
             "projection_version": 1,
             "snapshot_id": 1,
             "captured_at": start,
@@ -25,7 +25,7 @@ def test_empty_interval_word_and_safe_filter_text() -> None:
                 "requested_at": start,
                 "start": start,
                 "end": start + timedelta(days=1),
-                "filters": {"q": "\x01"},
+                "filters": {"category": True, "q": "\x01"},
             },
             "coverage": {"channel": "export", "event_time": "insertion", "time_zone": "UTC"},
             "events": [],
@@ -35,7 +35,8 @@ def test_empty_interval_word_and_safe_filter_text() -> None:
     word = Document(BytesIO(document_bytes(sample, "word")))
     paragraphs = [line.text for line in word.paragraphs]
     assert "Authorized events (0)" in paragraphs
-    assert "q: \ufffd" in paragraphs
+    assert "Q filter: \ufffd" in paragraphs
+    assert "Category filter applied (value intentionally omitted)." in paragraphs
     with pytest.raises(ValueError, match="Unsupported"):
         document_bytes(sample, "json")
 

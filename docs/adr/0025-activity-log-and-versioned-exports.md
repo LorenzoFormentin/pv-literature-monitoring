@@ -45,6 +45,20 @@ After buffering, a fresh database view revalidates the projection and exact arti
 The audit commits before buffered bytes are served. Transfer completion remains unknown. T24 report
 links use the existing report route. The T25 footer navigates without a read action.
 
+The second REPEATABLE READ database view is the authorization point for an individual download.
+A change committed before that view can invalidate the download. A change committed after that
+view affects subsequent requests. Locking a single case or report would leave other dependencies
+unfenced, including related obligations, pairs and run aggregates.
+
+Search provenance for a pause requires a visible obligation under the same predicate as the work
+summary. A minimized historical pause fact can remain visible without a search relation.
+Version browsing uses a signed, masked cursor bound to the anchor and recipient role. Each page
+scans at most 20 candidates and returns at most 10 authorized versions.
+
+Projection, schema and renderer version 2 retain controlled historical release labels from the
+recorded event. Internal fingerprints remain omitted. Previous snapshots remain stored. A new
+capture is required when the current policy cannot attest an older snapshot.
+
 Initial configurable DEV budgets are 31 civil days, 2,000 rows, 2,000,000 snapshot bytes, 10 seconds
 per capture and 8 pending exports per role across capture and rendering. Physical artifacts
 have a 16 MiB ceiling. Capture

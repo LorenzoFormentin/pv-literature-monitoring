@@ -48,6 +48,11 @@ class Filters(BaseModel):
     cursor: Annotated[str, Field(max_length=1024)] | None = None
 
 
+class TechnicalRelease(BaseModel):
+    state: Literal["recorded", "unavailable", "fingerprint_omitted"]
+    release: str | None = None
+
+
 class ActivityRow(BaseModel):
     kind: Literal["run", "event"]
     reference: str
@@ -66,6 +71,37 @@ class ActivityRow(BaseModel):
     result: str | None
     motivation_recorded: bool
     relations: list[RunRelation] = Field(default_factory=list)
+    technical_releases: dict[
+        Literal["screening_criteria", "prompt", "comparison_policy", "clinical_schema"],
+        TechnicalRelease,
+    ] = Field(default_factory=dict)
+
+
+def _technical_releases(row) -> dict:
+    action = row["action"]
+    values = {}
+    if action in (Action.ARTICLE_SCREENED, Action.ARTICLE_SCREENING_FAILED):
+        values["screening_criteria"] = row["criteria_release"]
+    if action in (
+        Action.ARTICLE_SCREENED,
+        Action.ARTICLE_SCREENING_FAILED,
+        Action.ARTICLE_EXTRACTED,
+        Action.ARTICLE_EXTRACTION_FAILED,
+        Action.CASE_CREATED,
+        Action.CASE_DUPLICATE_EXPLAINED,
+    ):
+        values["prompt"] = row["prompt_release"]
+    if action in (Action.ARTICLE_DEDUP_CHECKED, Action.CASE_DEDUP_CHECKED):
+        values["comparison_policy"] = row["comparison_release"]
+    if action in (Action.ARTICLE_EXTRACTED, Action.ARTICLE_EXTRACTION_FAILED, Action.CASE_CREATED):
+        values["clinical_schema"] = None
+    result = {
+        key: TechnicalRelease(state="recorded" if value else "unavailable", release=value)
+        for key, value in values.items()
+    }
+    if row["schema_fingerprint_recorded"]:
+        result["clinical_schema"] = TechnicalRelease(state="fingerprint_omitted")
+    return result
 
 
 class ActivityPage(BaseModel):
@@ -203,6 +239,10 @@ def activity_page(
         e.result,
         e.motivation_recorded,
         relations.label("relations"),
+        e.criteria_release,
+        e.prompt_release,
+        e.comparison_release,
+        e.schema_fingerprint_recorded,
     )
     selected_run = run_id if run_id is not None else filters.run_id
     if selected_run is not None:
@@ -237,6 +277,10 @@ def activity_page(
             func.coalesce(run.outcome, "running"),
             literal(False),
             literal(None),
+            literal(None),
+            literal(None),
+            literal(None),
+            literal(False),
         )
         if selected_run is not None:
             run_rows = run_rows.where(run.id == selected_run)
@@ -304,7 +348,13 @@ def activity_page(
             .all()
         )
     items = [
-        ActivityRow.model_validate(dict(row) | {"relations": row["relations"] or []})
+        ActivityRow.model_validate(
+            dict(row)
+            | {
+                "relations": row["relations"] or [],
+                "technical_releases": _technical_releases(row),
+            }
+        )
         for row in matches[: filters.limit]
     ]
     cursor = None

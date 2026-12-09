@@ -819,6 +819,10 @@ export interface components {
       run_id: number | null;
       /** Source Id */
       source_id: number | null;
+      /** Technical Releases */
+      technical_releases?: {
+        [key: string]: components["schemas"]["TechnicalRelease"];
+      };
     };
     /** Approval */
     Approval: {
@@ -1504,8 +1508,8 @@ export interface components {
     ExportVersionPage: {
       /** Items */
       items: components["schemas"]["ExportStatus"][];
-      /** Next Before Version */
-      next_before_version: number | null;
+      /** Next Cursor */
+      next_cursor: string | null;
     };
     /** FieldDefinition */
     FieldDefinition: {
@@ -2117,6 +2121,16 @@ export interface components {
         [key: string]: number;
       };
     };
+    /** TechnicalRelease */
+    TechnicalRelease: {
+      /** Release */
+      release?: string | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "recorded" | "unavailable" | "fingerprint_omitted";
+    };
     /** UnreadCount */
     UnreadCount: {
       /** Count */
@@ -2288,7 +2302,7 @@ export interface operations {
   export_versions_activity_exports__export_id__versions_get: {
     parameters: {
       query?: {
-        before_version?: number | null;
+        cursor?: string | null;
       };
       header?: never;
       path: {

@@ -23,6 +23,8 @@ from app.models import (
     ActivityExportSnapshot,
     AuditEvent,
     Case,
+    DuplicateObligation,
+    DuplicatePause,
     SearchRun,
 )
 from app.requeue_activity_export import requeue
@@ -53,6 +55,27 @@ def test_independent_publication_exact_download_and_recovery(
         db.add(run)
         case = new_case(db)
         case_id = case.id
+        related_case = new_case(db)
+        related_id = related_case.id
+        pause = DuplicatePause(
+            article_id=related_case.article_id,
+            search_run_id=run.id,
+            kind="clinical",
+            state="waiting",
+        )
+        db.add(pause)
+        db.flush()
+        db.add(DuplicateObligation(pause_id=pause.id, clinical_case_id=related_id, cycle=1))
+        record_event(
+            db,
+            Event(
+                actor_type="system",
+                action="duplicate.pause_updated",
+                entity_id=str(pause.id),
+                search_run_id=run.id,
+                new_value={"outcome": "waiting"},
+            ),
+        )
         record_event(
             db,
             Event(
@@ -239,6 +262,60 @@ def test_independent_publication_exact_download_and_recovery(
                 )
                 == 2
             )
+        with sessions() as db:
+            db.get_one(Case, case_id).status = "to_be_reviewed"
+            db.commit()
+
+        def change_metadata_during_read(*args):
+            buffered = read(*args)
+            with sessions() as db:
+                row = db.get_one(ActivityExportArtifact, delta_id)
+                row.size += 1
+                db.commit()
+            return buffered
+
+        with monkeypatch.context() as fault:
+            fault.setattr(activity_export_routes, "verified_bytes", change_metadata_during_read)
+            response = client.get(url)
+            assert response.status_code == 409 and "content-disposition" not in response.headers
+        with sessions() as db:
+            db.get_one(ActivityExportArtifact, delta_id).size = len(original)
+            db.commit()
+
+        def revoke_indirect_during_read(*args):
+            buffered = read(*args)
+            with sessions() as db:
+                db.get_one(Case, related_id).status = "excluded_duplicate"
+                db.commit()
+            return buffered
+
+        with monkeypatch.context() as fault:
+            fault.setattr(activity_export_routes, "verified_bytes", revoke_indirect_during_read)
+            response = client.get(url)
+            assert response.status_code == 404 and "content-disposition" not in response.headers
+        with sessions() as db:
+            db.get_one(Case, related_id).status = "to_be_reviewed"
+            db.commit()
+
+        authorized = activity_export_routes._authorized
+        authorizations = 0
+
+        def revoke_after_final_view(*args):
+            nonlocal authorizations
+            result = authorized(*args)
+            authorizations += 1
+            if authorizations == 2:
+                with sessions() as db:
+                    db.get_one(Case, case_id).status = "excluded_duplicate"
+                    db.commit()
+            return result
+
+        with monkeypatch.context() as fault:
+            fault.setattr(activity_export_routes, "_authorized", revoke_after_final_view)
+            allowed = client.get(url)
+            assert allowed.status_code == 200 and allowed.content == original
+        assert authorizations == 2
+        assert client.get(url).status_code == 404
 
 
 def test_capture_limit_is_visible_and_recovery_keeps_version(

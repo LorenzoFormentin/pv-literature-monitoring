@@ -235,6 +235,21 @@
               }
             ],
             "title": "Source Id"
+          },
+          "technical_releases": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TechnicalRelease"
+            },
+            "propertyNames": {
+              "enum": [
+                "screening_criteria",
+                "prompt",
+                "comparison_policy",
+                "clinical_schema"
+              ]
+            },
+            "title": "Technical Releases",
+            "type": "object"
           }
         },
         "required": [
@@ -2274,19 +2289,19 @@
             "title": "Items",
             "type": "array"
           },
-          "next_before_version": {
+          "next_cursor": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Next Before Version"
+            "title": "Next Cursor"
           }
         },
-        "required": ["items", "next_before_version"],
+        "required": ["items", "next_cursor"],
         "title": "ExportVersionPage",
         "type": "object"
       },
@@ -4008,6 +4023,29 @@
         "title": "StatusCounts",
         "type": "object"
       },
+      "TechnicalRelease": {
+        "properties": {
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "state": {
+            "enum": ["recorded", "unavailable", "fingerprint_omitted"],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": ["state"],
+        "title": "TechnicalRelease",
+        "type": "object"
+      },
       "UnreadCount": {
         "properties": {
           "count": {
@@ -4341,20 +4379,19 @@
           },
           {
             "in": "query",
-            "name": "before_version",
+            "name": "cursor",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "exclusiveMinimum": 0,
-                  "maximum": 9223372036854775807,
-                  "type": "integer"
+                  "maxLength": 1024,
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Before Version"
+              "title": "Cursor"
             }
           },
           {

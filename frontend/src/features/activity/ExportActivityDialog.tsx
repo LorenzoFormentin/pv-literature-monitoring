@@ -37,7 +37,7 @@ export function ExportActivityDialog({
   const [end, setEnd] = useState(through ?? "");
   const [current, setCurrent] = useState<ExportStatus>();
   const [versions, setVersions] = useState<ExportStatus[]>([]);
-  const [nextVersion, setNextVersion] = useState<number | null>(null);
+  const [nextVersion, setNextVersion] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pollAttempt, setPollAttempt] = useState(0);
@@ -149,7 +149,7 @@ export function ExportActivityDialog({
     );
   }
 
-  function loadVersions(before?: number) {
+  function loadVersions(before?: string) {
     if (!current) return;
     void perform(
       (signal) => api.exportVersions(current.id, signal, before),
@@ -157,8 +157,16 @@ export function ExportActivityDialog({
         const others = page.items.filter((item) => item.id !== current.id);
         const selected = page.items.find((item) => item.id === current.id);
         if (selected) setCurrent(selected);
-        setVersions((rows) => (before ? [...rows, ...others] : others));
-        setNextVersion(page.next_before_version);
+        setVersions((rows) =>
+          before
+            ? [
+                ...new Map(
+                  [...rows, ...others].map((item) => [item.id, item]),
+                ).values(),
+              ]
+            : others,
+        );
+        setNextVersion(page.next_cursor);
       },
     );
   }
@@ -214,6 +222,9 @@ export function ExportActivityDialog({
       {[...(current ? [current] : []), ...versions].map((item) => (
         <section key={item.id}>
           <h3>Export version {item.version}</h3>
+          {item.id !== current?.id && (
+            <p className="caption">Status at last load.</p>
+          )}
           <p role="status">
             {item.state}
             {item.captured_at && ` · ${item.captured_at}`}
@@ -266,12 +277,10 @@ export function ExportActivityDialog({
           <Button
             disabled={busy}
             onClick={() => {
-              if (watching) setPollAttempt((count) => count + 1);
-              else
-                void perform(
-                  (signal) => api.activityExport(current.id, signal),
-                  setCurrent,
-                );
+              void perform(
+                (signal) => api.activityExport(current.id, signal),
+                setCurrent,
+              );
             }}
           >
             Refresh status

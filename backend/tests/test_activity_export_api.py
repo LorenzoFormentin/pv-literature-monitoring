@@ -178,7 +178,6 @@ def test_export_status_revalidates_current_visibility(
         latest = f"/activity-exports/{new.json()['id']}"
         versions = user.get(f"{latest}/versions").json()
         assert [row["version"] for row in versions["items"]] == [2]
-        assert user.get(f"{latest}/versions", params={"before_version": 2}).json()["items"] == []
         with session() as db:
             assert db.get_one(ActivityExportSnapshot, export_id).payload == old
             rows = db.scalars(

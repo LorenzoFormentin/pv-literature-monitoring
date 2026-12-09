@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from app.activity_routes import ActivityRow, RunDetail
 from app.case_reports import _xml_safe
 
-RENDERER_VERSION = 1
-SCHEMA_VERSION = 1
+RENDERER_VERSION = 2
+SCHEMA_VERSION = 2
 
 
 class SnapshotEvent(ActivityRow):
@@ -43,7 +43,7 @@ class SnapshotCoverage(BaseModel):
 class SnapshotDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: Literal[1]
+    schema_version: Literal[2]
     projection_version: int
     snapshot_id: int
     captured_at: datetime
@@ -67,6 +67,8 @@ def _event_section(event: SnapshotEvent, run: RunDetail | None) -> str:
     if event.category in {"indexing", "duplicate"}:
         return "Indexing, deduplication and review"
     if any(link.kind == "execution" and link.run_id == run.id for link in event.relations):
+        if run.finished_at is not None and event.occurred_at > run.finished_at:
+            return "Execution events recorded after closure"
         return "Observed search pipeline"
     return "Related operational activity"
 
@@ -122,7 +124,14 @@ def document_bytes(snapshot: SnapshotDocument, format_name: str) -> bytes:
             f"Event time in UTC, inclusive from {scope.start}, exclusive to {scope.end}."
         )
         for key, value in sorted(scope.filters.items()):
-            doc.add_paragraph(_xml_safe(f"{key}: {value}"))
+            label = key.replace("_", " ").capitalize()
+            doc.add_paragraph(
+                _xml_safe(
+                    f"{label} filter applied (value intentionally omitted)."
+                    if value is True
+                    else f"{label} filter: {value}"
+                )
+            )
     doc.add_heading(f"Authorized events ({len(snapshot.events)})", 1)
     sections: dict[str, list[SnapshotEvent]] = {}
     for event in snapshot.events:
@@ -150,6 +159,18 @@ def document_bytes(snapshot: SnapshotDocument, format_name: str) -> bytes:
             )
             if event.current_report_state:
                 doc.add_paragraph(f"Clinical report state observed: {event.current_report_state}.")
+            if event.motivation_recorded:
+                doc.add_paragraph("Motivation recorded; text omitted.")
+            if any(link.kind == "unknown" for link in event.relations):
+                doc.add_paragraph("Ambiguous origin; no search attribution for that relation.")
+            for name, release in event.technical_releases.items():
+                label = name.replace("_", " ").capitalize()
+                state = (
+                    "Recorded fingerprint omitted"
+                    if release.state == "fingerprint_omitted"
+                    else "Unavailable"
+                )
+                doc.add_paragraph(f"{label}: {release.release or state}.")
     output = BytesIO()
     doc.save(output)
     return output.getvalue()

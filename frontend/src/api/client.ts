@@ -150,11 +150,11 @@ export const api = {
   exportVersions: async (
     id: number,
     signal: AbortSignal,
-    before?: number,
+    cursor?: string,
   ): Promise<Schemas["ExportVersionPage"]> =>
     (
       await request(
-        `/activity-exports/${id}/versions${before ? `?before_version=${before}` : ""}`,
+        `/activity-exports/${id}/versions${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
         { signal },
       )
     ).json(),

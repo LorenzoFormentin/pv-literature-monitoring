@@ -504,3 +504,8 @@ After an interruption between rename and commit, inspect files that have no matc
 in `activity_export_artifacts`. Check generating leases and stop export processing while carrying
 out manual storage maintenance. Also inspect temporary files left by interrupted writes.
 The prototype has no automatic orphan cleanup or retention. Review retention and permissions with PV.
+
+Download authorization is evaluated at the second database view after the bytes have been
+buffered and verified. Later visibility changes affect subsequent requests. Request a new
+capture when the current projection cannot attest an earlier snapshot. Operational recovery
+checks the renderer and schema version before queuing a physical replacement.

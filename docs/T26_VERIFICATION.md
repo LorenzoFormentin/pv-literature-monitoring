@@ -166,3 +166,27 @@ The DEV design is provisional pending PV-team ratification.
 - Local DEV verification is complete. PV ratification of visibility, retention and operational
   limits remains open. Figma live fidelity has not been independently verified. No production
   performance target or clinical validation is claimed.
+
+## PR #27 independent review follow-up
+
+| Finding | Evidence and correction |
+| --- | --- |
+| Pause provenance | Confirmed. An entirely hidden obligation was discoverable by run filters. The pause relation and run aggregates now share the same visibility predicate. PostgreSQL fixtures cover clinical and case pair obligations with excluded endpoints, mixed visibility, a visible article pair, both roles and projection channels, cross-run filtering and snapshot revocation. |
+| Version pagination | Confirmed. An authorized older version could disappear behind a page of denied candidates. The bounded scan emits an opaque signed continuation even for an empty authorized page. Tests cover a 24-version scope with an entirely denied window, an older anchor, tampering, anchor mismatch and changing visibility between requests. |
+| Download authorization | Independent PostgreSQL transactions exercise case exclusion, indirect obligation revocation and changed artifact metadata during preparation. A commit after the second authorization view permits that response and denies the next request. An injected audit-commit error produces no attachment. The stated guarantee is the second database view. |
+| Document completeness | Recorded criteria and prompt release labels and recognized article comparison releases come from the historical event. Internal fingerprints and arbitrary values remain excluded. Schema, renderer and projection advance to version 2. Word distinguishes post-closure recording, mentions recorded motivation and ambiguous origin, and labels minimized filters. Tests open a real DOCX and verify JSON from the same authorized capture. |
+| Frontend status | Confirmed. Manual refresh sends an immediate abortable request. Older exports display status at last load. Edge with both roles and real API requests covered manual refresh, an empty authorized page with continuation, a delayed response, network error and recovery, a new capture, logout and denied access on role change. |
+
+The CI of reviewed commit `b60361ab2f706486ecb0fbd427825d70bc9fba3e` passed four jobs
+with 569 backend passes, zero failures and 54 skips. The earlier complete local run had
+620 passes and three Windows skips. Follow-up results are reported separately.
+
+- Final follow-up on isolated PostgreSQL 17, Qdrant 1.20.3, Redis and Celery had 623 backend
+  passes, zero failures and three Windows skips. All three passed separately under a
+  nonprivileged Linux UID. The focused run had 8 passes and overlaps the complete suite.
+- Ruff, format, migrations, ORM, OpenAPI, generated TypeScript, 64 Vitest tests, ESLint,
+  Prettier, typecheck, build and Git diff check passed. The Edge harness used synthetic data
+  in separate authenticated profiles. A renderer probe also verified the ambiguity marker,
+  motivation marker and distinct post-closure heading in DOCX and JSON.
+- Review-only database, Redis, Qdrant, volumes, loopback server and browser files were removed.
+  The previously measured performance figures refer to the original T26 checkpoint.

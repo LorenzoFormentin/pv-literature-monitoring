@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from sqlalchemy import String, case, cast, false, literal, select
+from sqlalchemy import String, case, cast, false, func, literal, or_, select
 from sqlalchemy.sql.selectable import Subquery
 
 from app.audit import Action
@@ -13,11 +13,12 @@ from app.models import (
     CaseDuplicateCandidate,
     CaseReport,
     DuplicateCandidate,
+    DuplicateObligation,
     DuplicatePause,
     Source,
 )
 
-PROJECTION_VERSION = 1
+PROJECTION_VERSION = 2
 Channel = Literal["activity", "export"]
 Role = Literal["user", "superadmin"]
 
@@ -129,6 +130,36 @@ _LEGACY_DECISIONS_WITH_AUDIT_REASON = (
 )
 
 
+def visible_obligation():
+    obligation = DuplicateObligation
+    pair = CaseDuplicateCandidate
+    visible_case = (
+        select(Case.id).where(Case.id == obligation.clinical_case_id, clinical_visible()).exists()
+    )
+    hidden_endpoint = (
+        select(Case.id)
+        .where(Case.id.in_((pair.case_low_id, pair.case_high_id)), ~clinical_visible())
+        .correlate(pair)
+        .exists()
+    )
+    visible_pair = (
+        select(pair.id).where(pair.id == obligation.case_candidate_id, ~hidden_endpoint).exists()
+    )
+    return or_(obligation.article_candidate_id.is_not(None), visible_case, visible_pair)
+
+
+def visible_pause():
+    return (
+        select(DuplicateObligation.id)
+        .where(
+            DuplicateObligation.pause_id == DuplicatePause.id,
+            visible_obligation(),
+        )
+        .correlate(DuplicatePause)
+        .exists()
+    )
+
+
 def projected_events(role: Role, channel: Channel) -> Subquery:
     """Build the authorized SQL surface on which consumers apply filters and counts."""
     categories = {
@@ -203,7 +234,7 @@ def projected_events(role: Role, channel: Channel) -> Subquery:
                     audit.action.in_(_WORK_CONTEXT) & (audit.case_id.is_(None) | visible_case),
                     audit.search_run_id,
                 ),
-                (pause.id.is_not(None), pause.search_run_id),
+                (pause.id.is_not(None) & visible_pause(), pause.search_run_id),
                 (
                     pair_event
                     & (
@@ -214,6 +245,53 @@ def projected_events(role: Role, channel: Channel) -> Subquery:
                 ),
             ).label("work_context_run_id"),
             source.id.label("source_id"),
+            case(
+                (
+                    audit.action.in_(_ACTIONS["screening"]),
+                    func.substring(
+                        audit.new_value["criteria_version"].astext,
+                        r"^(v[1-9][0-9]{0,5})#[0-9a-f]{8}$",
+                    ),
+                ),
+            ).label("criteria_release"),
+            case(
+                (
+                    (audit.case_id.is_(None) | visible_case)
+                    & audit.action.in_(
+                        (
+                            Action.ARTICLE_SCREENED,
+                            Action.ARTICLE_SCREENING_FAILED,
+                            Action.ARTICLE_EXTRACTED,
+                            Action.ARTICLE_EXTRACTION_FAILED,
+                            Action.CASE_CREATED,
+                            Action.CASE_DUPLICATE_EXPLAINED,
+                        )
+                    ),
+                    func.substring(
+                        audit.agent_details["prompt_version"].astext,
+                        r"^((?:screening|case_extraction|case_duplicate_explanation)@v[1-9][0-9]{0,5})#[0-9a-f]{8}$",
+                    ),
+                ),
+            ).label("prompt_release"),
+            case(
+                (
+                    audit.action == Action.ARTICLE_DEDUP_CHECKED,
+                    func.substring(
+                        audit.new_value["version"].astext,
+                        r"^(article-(?:keys|dedup)-v[1-9][0-9]{0,5})$",
+                    ),
+                ),
+            ).label("comparison_release"),
+            case(
+                (
+                    (audit.case_id.is_(None) | visible_case)
+                    & audit.action.in_(_ACTIONS["extraction"]),
+                    audit.new_value["schema_version"].astext.regexp_match(
+                        r"^case_schema#[0-9a-f]{8}$"
+                    ),
+                ),
+                else_=False,
+            ).label("schema_fingerprint_recorded"),
             case(
                 (article_pair.id.is_not(None), "article"), (case_pair.id.is_not(None), "case")
             ).label("pair_level"),
