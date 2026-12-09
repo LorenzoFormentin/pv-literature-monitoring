@@ -2049,7 +2049,7 @@ export interface components {
        * Decision
        * @enum {string}
        */
-      decision: "relevant" | "not_relevant" | "excluded";
+      decision: "relevant" | "not_relevant" | "excluded" | "safety_information";
       /** Model */
       model: string;
       /** Prompt Version */

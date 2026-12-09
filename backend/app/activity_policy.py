@@ -356,7 +356,7 @@ def projected_events(role: Role, channel: Channel) -> Subquery:
                 (
                     (audit.action == Action.ARTICLE_SCREENED)
                     & audit.new_value["decision"].astext.in_(
-                        ("relevant", "not_relevant", "excluded")
+                        ("relevant", "not_relevant", "excluded", "safety_information")
                     ),
                     audit.new_value["decision"].astext,
                 ),

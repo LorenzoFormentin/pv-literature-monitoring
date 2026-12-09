@@ -482,7 +482,7 @@ def test_screening_records_the_judgement_with_its_versions(
     assert (run.counts["screened_in"], run.counts["screened_out"]) == (1, 2)
     prompt, input_text = llm.calls[0]
     assert "- no-reviews: Narrative reviews." in prompt.instructions
-    assert "examplamine" in prompt.instructions and prompt.version.startswith("screening@v1#")
+    assert "examplamine" in prompt.instructions and prompt.version.startswith("screening@v2#")
     assert input_text.startswith("Title: Title of a") and "[0] Fictozen in a trial." in input_text
     rows = {r.article_id: r for r in world.db.scalars(select(ScreeningResult))}
     assert rows[a.id].passages == [{"block_index": 0, "locations": []}]  # 99 does not exist
@@ -493,6 +493,36 @@ def test_screening_records_the_judgement_with_its_versions(
     assert event.new_value["screening_result_id"] == rows[c.id].id
     assert {"model", "prompt_version", "duration_ms", "outcome"} <= set(event.agent_details)
     assert event.agent_details["outcome"] == "succeeded"
+
+
+def test_safety_information_without_a_case_is_only_in_the_activity_log(world: World) -> None:
+    """ADR 0029: no case is created; the decision is on the audit event the log shows."""
+    url = world.scraper.add("new", "recall", "Fictozen recalled.")
+    world.enable_screening(
+        {
+            "decision": "safety_information",
+            "reason": "A recall notice.",
+            "excluded_by": [],
+            "passages": [],
+        }
+    )
+
+    run = world.search()
+
+    assert world.article(url).status == "screened_out"
+    [event] = world.events(run, "article.screened")
+    assert event.new_value["decision"] == "safety_information"
+    assert event.reason == "A recall notice."
+
+
+def test_the_next_search_starts_where_the_last_succeeded_one_began(world: World) -> None:
+    from agent.discover import last_search_start
+
+    assert last_search_start(world.db) is None
+    world.scraper.add("new", "first", "Fictozen.")
+    run = world.search()
+    assert run.outcome == "succeeded"
+    assert last_search_start(world.db) == run.started_at.date()
 
 
 @pytest.mark.parametrize(

@@ -13,7 +13,7 @@ from app.case_detail import ArticleInfo, CaseInfo, load_detail
 from app.config import Settings
 from app.duplicate_rules import OPEN_CASE_STATES
 from app.field_values import correction_state, effective_value
-from app.models import Case, CaseField, CaseRevision, CorrectionState
+from app.models import CaseField, CaseRevision, CorrectionState
 
 
 class DraftField(BaseModel):
@@ -73,8 +73,7 @@ def load_draft(db: Session, case_id: int) -> ClinicalDraft | None:
     detail = load_detail(db, case_id, operative=True)
     if detail is None or detail.case.status not in OPEN_CASE_STATES:
         return None
-    fixture = db.scalar(select(Case.synthetic_fixture).where(Case.id == case_id))
-    can_approve = bool(fixture) and synthetic_approval_enabled(Settings())
+    can_approve = synthetic_approval_enabled(Settings())
 
     revision = db.scalar(
         select(CaseRevision)

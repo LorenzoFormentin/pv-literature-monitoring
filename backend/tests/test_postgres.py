@@ -305,18 +305,23 @@ def test_direct_clinical_approval_requires_current_disclosure(session: Session) 
     assert result.sheet.citation.title == "Reviewed citation"
 
 
-def test_synthetic_approval_flag_does_not_authorize_an_unmarked_case(session: Session) -> None:
+def test_approval_is_open_to_real_cases_only_when_the_setting_is_on(session: Session) -> None:
+    """ADR 0029: no fixture marker and no screening or extraction flag is needed any more."""
     case = new_case(session)
-    with pytest.raises(HTTPException) as error, session.begin_nested():
-        approve_case(
-            session,
-            case.id,
-            "user",
-            "approval-key-0002",
-            Approval(expected_version=0, justification="Synthetic review", attested=True),
-            Settings(synthetic_clinical_approval_enabled=True, jwt_secret="x" * 32),
-        )
-    assert error.value.detail["code"] == "synthetic_fixture_required"
+    request = Approval(expected_version=0, justification="Review", attested=True)
+    off = Settings(synthetic_clinical_approval_enabled=False, jwt_secret="x" * 32)
+    with pytest.raises(HTTPException) as closed, session.begin_nested():
+        approve_case(session, case.id, "user", "approval-key-0002", request, off)
+    assert closed.value.detail["code"] == "synthetic_approval_disabled"
+    on = Settings(
+        synthetic_clinical_approval_enabled=True,
+        screening_enabled=True,
+        extraction_enabled=True,
+        jwt_secret="x" * 32,
+    )
+    with pytest.raises(HTTPException) as open_, session.begin_nested():
+        approve_case(session, case.id, "user", "approval-key-0002", request, on)
+    assert open_.value.detail["code"] == "coverage_changed"
     assert case.status == "to_be_reviewed"
 
 

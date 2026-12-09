@@ -56,10 +56,7 @@ consulted sources without a judgement, earlier searches included).
 
 ## Limits
 
-- **Deadline: first real search by 31 December 2026.** From 1 January 2027 a 12-month window excludes articles that
-  carry only the year 2025. The pilot source does this for articles that went online in July 2026 (ADR 0011): they
-  would never be registered. If the date cannot be met, decide before the first search another date for that source or
-  a longer window.
+- ~~Deadline: first real search by 31 December 2026.~~ Dropped: see ADR 0029 (window since the last search).
 - **Discarded articles are not judged again** when products are added. To decide before real use.
 - With no monitored products, scheduled searches stop **without any trace in the application**: only the worker log
   says why (decision 10).

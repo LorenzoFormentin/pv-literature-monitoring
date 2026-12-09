@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from agent import case_extraction, screening
 from agent.deps import Deps
-from agent.discover import discover_source, window_start
+from agent.discover import discover_source, last_search_start, window_start
 from agent.graph import AWAITING_EXTRACTION, AWAITING_SCREENING, FINAL_STATUSES, monitored_products
 from app.models import Article, AuditEvent, DuplicatePause, SearchRun, Source
 from app.scraper_client import SourceRef
@@ -58,7 +58,7 @@ def start_search(deps: Deps, run_id: int) -> list[tuple[int, str | None]] | None
         sources = active_sources(db)
         run.source_ids = [source.id for source in sources]
         trigger = run.trigger
-        start = window_start(db, datetime.now(UTC).date())
+        start = last_search_start(db) or window_start(db, datetime.now(UTC).date())
         db.commit()  # the run stays open, but nothing stays locked while the search works
 
     new: dict[int, str] = {}

@@ -35,6 +35,7 @@ const choices = {
     "relevant",
     "not_relevant",
     "excluded",
+    "safety_information",
     "published",
     "attempt_failed",
     "response_prepared",

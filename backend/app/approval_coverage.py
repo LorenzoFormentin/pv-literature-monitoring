@@ -29,10 +29,9 @@ TOKEN_CONTEXT = b"literature-monitoring/clinical-approval/coverage/v2"
 
 
 def synthetic_approval_enabled(settings: Settings) -> bool:
+    """DEV approval, open to real cases too (ADR 0029): the setting and a usable secret."""
     return (
         settings.synthetic_clinical_approval_enabled
-        and not settings.screening_enabled
-        and not settings.extraction_enabled
         and len(settings.jwt_secret.get_secret_value()) >= MIN_SECRET_LENGTH
     )
 

@@ -517,7 +517,7 @@ class ScreeningResult(Base):
     id: Mapped[int] = pk()
     article_id: Mapped[int] = mapped_column(ForeignKey("articles.id"), index=True)
     search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"), index=True)
-    decision: Mapped[str]  # relevant | not_relevant | excluded
+    decision: Mapped[str]  # relevant | not_relevant | excluded | safety_information
     reason: Mapped[str]
     excluded_by: Mapped[list[str]] = mapped_column(server_default="{}")
     passages: Mapped[Any] = mapped_column(server_default="[]")  # block, page and position

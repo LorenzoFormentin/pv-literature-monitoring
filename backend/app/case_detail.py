@@ -65,7 +65,7 @@ class PassageInfo(BaseModel):
 
 
 class ScreeningInfo(BaseModel):
-    decision: Literal["relevant", "not_relevant", "excluded"]
+    decision: Literal["relevant", "not_relevant", "excluded", "safety_information"]
     reason: str
     criteria_version: str
     prompt_version: str
