@@ -127,3 +127,48 @@ def test_filters_only_see_projected_rows_and_fields(
         assert not {"old_value", "new_value", "reason", "entity_id", "agent_details"} & set(
             events.c.keys()
         )
+
+
+def test_token_counts_do_not_change_the_projection(activity_engines: tuple[Engine, Engine]) -> None:
+    """T28 (ADR 0030): the optional tokens in agent_details are never projected (ADR 0025)."""
+    with Session(activity_engines[1]) as db:
+        run = SearchRun(trigger="manual", outcome="succeeded", finished_at=datetime.now(UTC))
+        db.add(run)
+        db.flush()
+        case = new_case(db)
+
+        def screened(**tokens: int) -> int:
+            return record_event(
+                db,
+                Event(
+                    actor_type="agent",
+                    action="article.screened",
+                    article_id=case.article_id,
+                    search_run_id=run.id,
+                    new_value={"relevant": True, "criteria_version": "v1#00000000"},
+                    reason="synthetic",
+                    agent_details={
+                        "model": "fake-llm",
+                        "prompt_version": "screening@v2#00000000",
+                        "outcome": "succeeded",
+                        **tokens,
+                    },
+                ),
+            ).id
+
+        before = screened()
+        after = screened(input_tokens=987654, output_tokens=4321)
+        for role, channel in (("superadmin", "activity"), ("user", "export")):
+            events = projected_events(role, channel)
+            rows = {
+                row.id: row._asdict()
+                for row in db.execute(select(events).where(events.c.id.in_((before, after))))
+            }
+            assert not any("token" in column for column in events.c.keys())
+            if role == "superadmin":  # the Activity log shows agent events to the super admin
+                assert set(rows) == {before, after}
+            if rows:
+                ignored = {"id", "occurred_at", "created_at"}
+                same = [{k: v for k, v in row.items() if k not in ignored} for row in rows.values()]
+                assert same[0] == same[1]
+                assert "987654" not in repr(rows) and "4321" not in repr(rows)

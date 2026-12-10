@@ -12,37 +12,35 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-07:** T01-T11 and T13-T19 done. T20 was merged in PR #21. T21 was merged in PR #22. T13, T15 and T16
-are **not verified against Azure**. T14 is **not verified on a real source**. T08b done, with the pilot
-source inactive until its terms of use are confirmed.
+**State on 2026-12-10:** T01-T27, T29 and T30 are done and merged (last: T12 in PR #30, T29 in PR #29, T30 in PR #31).
+T13, T15, T16, T29 and T30 are **not verified against Azure**; T14 and the T12 adapters are **not verified on a real
+source**. T28 (in review) adds the golden set format, operator sheets, plan §11 metrics, an end-to-end test on a
+synthetic set and manual calibration tools in `backend/evaluation/` (ADR 0030); the calibration on an annotated golden
+set is T28b.
 Works today: stack, database with append-only audit, demo sign-in, scheduled/manual search running the agent graph
-(discover, fetch, extract text, keyword pre-filter, LLM screening, case extraction; ADR 0013–0015), generic `ojs`
-scraper adapter (used by the first pilot source, ADR 0011), LLM and embedding providers with versioned prompts
-(ADR 0012), Settings for sources, products and search frequency, the Dashboard, the three Adverse events lists and the
-case detail on the API (ADR 0016–0018). The operator verified demo sign-in and opening the
-Dashboard. The other pages show **sample data**, and approval, rejection and duplicates are
-disabled or show a notice for a real case. Screening and
-case extraction exist but are **off** (`SCREENING_ENABLED` and `EXTRACTION_ENABLED` false): until a person confirms the
-data processing agreement and an EU region, no article text goes to a model, and articles wait as `selected` or
-`screened_in`. The screening criteria and the case fields (16 placeholders) are placeholders; seriousness has three levels and the
-priority is computed when a case is read (ADR 0027). T21 adds article duplicate candidates in PostgreSQL (ADR 0020).
-T22 adds case duplicate evidence and asynchronous explanations (ADR 0021). The T22 policy
-and explanations ship inactive. T22 is merged in PR #23. T23 was merged in PR #24 and adds prototype
-duplicate review, explicit logical exclusion, and durable graph resume (ADR 0022).
-The local T24 implementation adds clinical revision and reporting for isolated synthetic DEV (ADR 0023).
-**Next:** first real search (`infra/scripts/seed.sh` registers the sources and example products); `check_azure` with the
-Azure details in `infra/.env`. T20 indexing is implemented and disabled by default (ADR 0019). **T12** adds the Zadig and ARS Toscana adapters and `infra/scripts/seed.sh` (ADR 0028).
+(discover, fetch, extract text, keyword pre-filter, LLM screening, case extraction; ADR 0013–0015), adapters `ojs`
+(AIPO), `zadig` and `ars_toscana` (ADR 0011, 0028) with `infra/scripts/seed.sh`, LLM and embedding providers with
+versioned prompts (ADR 0012), Settings, Dashboard, Adverse events lists and case detail (ADR 0016–0018), Qdrant
+indexing (ADR 0019), article and case duplicate candidates (ADR 0020, 0021), duplicate review and graph resume
+(ADR 0022), clinical review and Word report (ADR 0023), notifications (ADR 0024), Activity log and exports (ADR 0025),
+Help guides and DEV support tickets (ADR 0026), computed priority (ADR 0027), search window since the last search and
+screening `safety_information` (ADR 0029), a "Similarity" column in the Duplicates list (T32, in review, ADR 0032). Screening, extraction, indexing, case explanations and synthetic approval
+ship **off** (`.env.example` flags false); the requester states that the terms of use, the data processing agreement
+and the EU region are confirmed, but nothing was verified by a real run yet. The article dedup thresholds are null and
+the case dedup policy is inactive until T28b. The screening criteria and the 16 case fields are placeholders.
+**Next:** T28 real checks one at a time with the requester's OK (`check_azure`, adapters, a limited first search,
+embeddings and dedup; procedure in `infra/README.md`), then T28b.
 
 | Missing information | Needed before |
 |---|---|
-| Confirmation of the pilot source terms of use (ADR 0011) and monitored products | Activating the source: first real search |
-| Other pilot sources (plan §1 asks for 3–5) | T12 |
-| Azure OpenAI deployment name, region, credentials, then a successful `check_azure` and the context length | Enabling the screening |
-| Data processing agreement and EU region or Data Zone, confirmed by whoever creates the deployment | `SCREENING_ENABLED=true` |
+| Monitored products for real use (DEV uses the active substances from `seed.sh`) | Real use |
+| A successful `check_azure` on the requester's machine and the context length of the deployment | Real screening |
 | Screening exclusion criteria (v1 has none) and PV team decision on non-case safety information and special situations | Real use of the screening |
 | Definitive case fields, priority rules, how to count cases, and day zero (discovery or publication, time zone) with the QPPV | `EXTRACTION_ENABLED=true` |
 | Functional ratification of the prototype `excluded_duplicate` workflow | T23 |
-| Help guide content | T27 |
+| Annotated golden set (annotators, reviewer, size, how it is shared) | T28b calibration |
+| Confirmation that the data processing agreement covers up to 16 case fields sent to the embeddings service (T32, ADR 0032; before: 4 fields, ADR 0019) | `INDEXING_ENABLED=true` with an active case policy |
+| Patient data retention and erasure (plan 12) | Real use |
 
 ## How to work with the team
 

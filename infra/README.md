@@ -203,6 +203,124 @@ reports `awaiting_extraction`. The exclusion criteria are in
 `backend/agent/criteria/` (set 1 has none, `TODO(info-mancante)`); the active number is
 `app_settings.screening_criteria_version`.
 
+## Golden set and real checks (T28)
+
+These checks are **manual and one at a time, each only with the requester's OK** (ADR 0030). They use the
+network, the real sites and Azure. Never commit what they produce. Only counts may go into a report:
+
+- never article text or titles;
+- never field values or patient data;
+- never the endpoint, keys or deployment names.
+
+### A separate local stack
+
+The real search runs only on a stack of its own, with its own database, vectors and storage. The DEV stack stays
+untouched. `infra/.env` still provides the passphrase and the Azure variables. The variables below win over it.
+From the repository root, in a POSIX shell (Git Bash on Windows, Terminal on macOS):
+
+```sh
+export COMPOSE_PROJECT_NAME=lm-t28 STORAGE_PATH=../storage/t28   POSTGRES_PORT=55433 BACKEND_PORT=58001 FRONTEND_PORT=55174 SCRAPER_PORT=58002   QDRANT_PORT=56334 REDIS_PORT=56380 OCR_PORT=55002 MAILPIT_WEB_PORT=58026
+infra/scripts/init-storage.sh          # creates storage/t28 (inside the gitignored storage folder)
+lm() { docker compose -f infra/docker-compose.yml "$@"; }
+lm up -d --wait --build
+infra/scripts/seed.sh                  # sources (active) and the registered active substances
+```
+
+`seed.sh` registers the active substances `amiodarone`, `sotalol` and `prednisone`.
+
+- **Products:** use only those, or the ones already in Settings. Add no brand names, synonyms or other products.
+- **Sources:** turn off in Settings every source not in the current step.
+- **Cases:** **never approve or reject** a case of this stack. Since T30 a real case can be approved.
+
+The tools in `backend/evaluation/` are not in the image. Mount them read-only into a one-off worker. The path is
+relative to the current folder (the repository root), not to `infra/`: a wrong path mounts an empty folder.
+
+
+```sh
+ev() { lm run --rm --no-deps -v ./backend/evaluation:/app/evaluation:ro worker python -m "evaluation.$@"; }
+ev sheets report --runs 1
+```
+
+### A1 – Azure
+
+Run `lm run --rm --no-deps worker python -m agent.check_azure`. Report:
+
+- whether structured output works;
+- the embedding dimensions;
+- the attempts and the time.
+
+Do not report the `model` line. The context length cannot be measured this way: whoever manages the deployment
+must provide it. Until then `MAX_INPUT_CHARACTERS` stays at 200,000.
+
+### A2 – Adapters
+
+For each source (adapters `ojs`, `zadig` and `ars_toscana`), call the scraper on `127.0.0.1:$SCRAPER_PORT`:
+
+1. `POST /toc` on the source address, then on one issue or listing page.
+2. `POST /article` on one article.
+3. `POST /download` of the same PDF twice, with `"source":"t28-check"` and two different `article_id` values
+   (e.g. `900001` and `900002`).
+
+The two `sha256` values must be equal. The same `article_id` twice would only return the saved copy (ADR 0007).
+
+### A3 – First real search, in two phases
+
+1. **Screening and extraction off**, as in `.env.example`.
+   - Set `search_window_months` to 1 in Settings. AIPO declares only the year, so the window does not limit
+     everything.
+   - Run a search with AIPO and one other source.
+   - Report how many articles are `selected`: that is how many would reach the model.
+   - Run `ev sheets report --runs <id>`.
+2. **Only after a new OK**, and only if at most **30** articles are `selected`:
+   - Start the worker with `SCREENING_ENABLED=true EXTRACTION_ENABLED=true` exported in the shell, never in a
+     committed file.
+   - Run the search again: the `selected` articles go to the model.
+   - Over 30, narrow the active substances or the sources first, then repeat phase 1.
+   - The ceiling is **1.5 million input tokens**: the report gives `per_article_input_tokens`. Report tokens, not
+     money.
+
+What to report, from `ev sheets report --runs <ids>`:
+
+- articles by status and model calls by outcome;
+- `too_long` and failures;
+- the run time and the model time per article;
+- input and output tokens per article.
+
+Also report the worker memory peak (`docker stats`; limit 512 MiB, do not raise it).
+
+### A4 – Embeddings and dedup
+
+Start the worker with `INDEXING_ENABLED=true` exported. Report:
+
+- the indexing jobs completed;
+- the deterministic article candidates.
+
+With the shipped `null` thresholds there are **no semantic candidates**, and with case dedup inactive there are
+**no case candidates**: that is expected. Activate nothing and choose no value (T28b).
+
+### Golden set sheets
+
+Run `ev sheets select --runs <ids>`. It writes the annotation sheets to `storage/t28/golden/<date>-runs-…/`. The
+operators annotate them as in `tests/golden/README.md`. Then:
+
+- `ev sheets import /storage/golden/<folder>` writes `golden.json`;
+- `ev sheets check` and `ev sheets measure` run on that file.
+
+`ev calibrate …` and `ev prompt_regression …` only **propose** values. Run `prompt_regression` with
+`--call-model` only with the requester's OK.
+
+### Where the real data is, and how to delete it
+
+- **Database, vectors and queue:** the volumes of the `lm-t28` project.
+- **Originals, extracted text, golden sheets and reports:** `storage/t28/`.
+
+To delete them, with the same `export` as above:
+
+```sh
+infra/scripts/reset.sh                 # asks to type 'reset'; COMPOSE_PROJECT_NAME selects lm-t28
+rm -r storage/t28                      # only this folder; check the path before running it
+```
+
 ## Text extraction
 
 A search does this by itself. By hand, for an article already in the database with its original under `storage/raw/`:
@@ -240,6 +358,10 @@ region or Data Zone. Run the existing Azure check with its synthetic text and se
 `EMBEDDING_DIMENSIONS` to the verified vector size. The default assumes the full 3072-dimensional
 output. Qdrant collections are created on first use. Rebuild and restart the worker and scraper
 when deploying the T20 changes.
+
+With `INDEXING_ENABLED=true` and an active case policy, T32 also sends the values of up to 16 case fields to the
+embeddings service when a case pair is detected (the "Similarity" column, ADR 0032). Confirm that the data
+processing agreement covers them before enabling it for real cases.
 
 Requeue a single existing record from PowerShell after correcting the cause of the failure
 (replace `42` with its PostgreSQL ID and use `cases` for a case):

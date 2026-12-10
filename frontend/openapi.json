@@ -3143,6 +3143,39 @@
             ],
             "title": "Article Semantic Cosine"
           },
+          "case_field_similarity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Field Similarity"
+          },
+          "case_fields_compared": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Fields Compared"
+          },
+          "case_fields_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Fields Total"
+          },
           "case_weighted_score": {
             "anyOf": [
               {
@@ -3256,7 +3289,10 @@
           "day_zero",
           "article_exact_criteria",
           "article_semantic_cosine",
-          "case_weighted_score"
+          "case_weighted_score",
+          "case_field_similarity",
+          "case_fields_compared",
+          "case_fields_total"
         ],
         "title": "PairRow",
         "type": "object"

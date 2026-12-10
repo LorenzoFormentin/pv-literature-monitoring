@@ -1,0 +1,259 @@
+{
+  "format": "golden-set/v1",
+  "synthetic": true,
+  "articles": [
+    {
+      "key": "S01",
+      "title": "Acute liver injury after Fictozen in an older woman",
+      "text": [
+        "A 67-year-old woman started Fictozen 20 mg daily for hypertension.",
+        "Two weeks later she developed acute liver injury and was admitted to hospital.",
+        "She recovered after Fictozen was stopped."
+      ],
+      "relevant": true,
+      "cases": [
+        {
+          "key": "S01-C1",
+          "fields": {
+            "patient_age": "67 years",
+            "patient_sex": "female",
+            "active_substance": "examplamine",
+            "route": null,
+            "dose": "20 mg",
+            "frequency": "daily",
+            "indication": "hypertension",
+            "duration": null,
+            "reported_term": "acute liver injury",
+            "meddra_preferred_term": null,
+            "event_onset": null,
+            "event_outcome": "recovered",
+            "seriousness": "other_serious",
+            "seriousness_criterion": "hospitalisation",
+            "reporter": null,
+            "reporter_country": null
+          }
+        }
+      ],
+      "annotator": "synthetic",
+      "annotated_on": "2026-12-10"
+    },
+    {
+      "key": "S02",
+      "title": "Skin rash in two patients treated with Fictozen",
+      "text": [
+        "We describe two patients who developed a rash while taking Fictozen.",
+        "The first was a 40-year-old man, the second a 52-year-old woman.",
+        "Both rashes resolved without treatment."
+      ],
+      "relevant": true,
+      "cases": [
+        {
+          "key": "S02-C1",
+          "fields": {
+            "patient_age": "40 years",
+            "patient_sex": "male",
+            "active_substance": "examplamine",
+            "route": null,
+            "dose": null,
+            "frequency": null,
+            "indication": null,
+            "duration": null,
+            "reported_term": "rash",
+            "meddra_preferred_term": null,
+            "event_onset": null,
+            "event_outcome": "resolved",
+            "seriousness": "not_serious",
+            "seriousness_criterion": null,
+            "reporter": null,
+            "reporter_country": null
+          }
+        },
+        {
+          "key": "S02-C2",
+          "fields": {
+            "patient_age": "52 years",
+            "patient_sex": "female",
+            "active_substance": "examplamine",
+            "route": null,
+            "dose": null,
+            "frequency": null,
+            "indication": null,
+            "duration": null,
+            "reported_term": "rash",
+            "meddra_preferred_term": null,
+            "event_onset": null,
+            "event_outcome": "resolved",
+            "seriousness": "not_serious",
+            "seriousness_criterion": null,
+            "reporter": null,
+            "reporter_country": null
+          }
+        }
+      ],
+      "annotator": "synthetic",
+      "annotated_on": "2026-12-10"
+    },
+    {
+      "key": "S03",
+      "title": "Syncope in a young man on Fictozen",
+      "text": [
+        "A 30-year-old man taking Fictozen for migraine had a syncope at work.",
+        "He recovered within minutes."
+      ],
+      "relevant": true,
+      "cases": [
+        {
+          "key": "S03-C1",
+          "fields": {
+            "patient_age": "30 years",
+            "patient_sex": "male",
+            "active_substance": "examplamine",
+            "route": null,
+            "dose": null,
+            "frequency": null,
+            "indication": "migraine",
+            "duration": null,
+            "reported_term": "syncope",
+            "meddra_preferred_term": null,
+            "event_onset": null,
+            "event_outcome": "recovered",
+            "seriousness": "not_serious",
+            "seriousness_criterion": null,
+            "reporter": null,
+            "reporter_country": null
+          }
+        }
+      ],
+      "annotator": "synthetic",
+      "annotated_on": "2026-12-10"
+    },
+    {
+      "key": "S04",
+      "title": "Pharmacokinetics of Fictozen in healthy volunteers",
+      "text": [
+        "Twelve healthy volunteers received a single dose of Fictozen.",
+        "Plasma concentrations peaked after two hours. No adverse events were observed."
+      ],
+      "relevant": false,
+      "cases": [],
+      "annotator": "synthetic",
+      "annotated_on": "2026-12-10"
+    },
+    {
+      "key": "S05",
+      "title": "The market for Fictozen in Europe",
+      "text": [
+        "Sales of Fictozen grew in the last year.",
+        "This commentary discusses prices and supply."
+      ],
+      "relevant": false,
+      "cases": [],
+      "annotator": "synthetic",
+      "annotated_on": "2026-12-10"
+    },
+    {
+      "key": "S06",
+      "title": "Sleep hygiene in adolescents",
+      "text": [
+        "Regular sleep schedules improve school performance.",
+        "No medicines were studied."
+      ],
+      "relevant": false,
+      "cases": [],
+      "annotator": "synthetic",
+      "annotated_on": "2026-12-10"
+    },
+    {
+      "key": "S07",
+      "title": "Arrhythmia after a Fictozen overdose",
+      "text": [
+        "A 25-year-old woman took twenty tablets of Fictozen.",
+        "She developed ventricular arrhythmia and was treated in intensive care."
+      ],
+      "relevant": true,
+      "cases": [
+        {
+          "key": "S07-C1",
+          "fields": {
+            "patient_age": "25 years",
+            "patient_sex": "female",
+            "active_substance": "examplamine",
+            "route": null,
+            "dose": null,
+            "frequency": null,
+            "indication": null,
+            "duration": null,
+            "reported_term": "ventricular arrhythmia",
+            "meddra_preferred_term": null,
+            "event_onset": null,
+            "event_outcome": null,
+            "seriousness": "fatal_life_threatening",
+            "seriousness_criterion": null,
+            "reporter": null,
+            "reporter_country": null
+          }
+        }
+      ],
+      "annotator": "synthetic",
+      "annotated_on": "2026-12-10"
+    },
+    {
+      "key": "S08",
+      "title": "Hepatotoxicity with Fictozen: a case report",
+      "text": [
+        "We report a 67-year-old woman with hypertension treated with Fictozen 20 mg daily.",
+        "She was hospitalised for acute liver injury and recovered after withdrawal."
+      ],
+      "relevant": true,
+      "cases": [
+        {
+          "key": "S08-C1",
+          "fields": {
+            "patient_age": "67 years",
+            "patient_sex": "female",
+            "active_substance": "examplamine",
+            "route": null,
+            "dose": "20 mg",
+            "frequency": "daily",
+            "indication": "hypertension",
+            "duration": null,
+            "reported_term": "acute liver injury",
+            "meddra_preferred_term": null,
+            "event_onset": null,
+            "event_outcome": "recovered",
+            "seriousness": "other_serious",
+            "seriousness_criterion": "hospitalisation",
+            "reporter": null,
+            "reporter_country": null
+          }
+        }
+      ],
+      "annotator": "synthetic",
+      "annotated_on": "2026-12-10"
+    },
+    {
+      "key": "S09",
+      "title": "Pharmacokinetics of Fictozen in healthy volunteers",
+      "text": [
+        "Twelve healthy volunteers received a single dose of Fictozen.",
+        "Plasma concentrations peaked after two hours. No adverse events were observed in this repeated publication."
+      ],
+      "relevant": false,
+      "cases": [],
+      "annotator": "synthetic",
+      "annotated_on": "2026-12-10"
+    }
+  ],
+  "duplicates": [
+    {
+      "level": "case",
+      "first": "S01-C1",
+      "second": "S08-C1"
+    },
+    {
+      "level": "article",
+      "first": "S04",
+      "second": "S09"
+    }
+  ]
+}

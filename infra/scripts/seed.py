@@ -1,10 +1,12 @@
 """Register the DEV pilot sources and example products through the API, as Super admin, so every
 change is audited like one made in Settings. Safe to run again: what exists is left alone.
-Reads DEMO_PASSPHRASE and BACKEND_PORT from infra/.env and never prints the passphrase (ADR 0028)."""
+Reads DEMO_PASSPHRASE and BACKEND_PORT from infra/.env and never prints the passphrase (ADR 0028).
+A BACKEND_PORT in the environment wins, so a separate local stack can be seeded (T28, infra/README.md)."""
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -52,8 +54,12 @@ def main() -> int:
         print("infra/.env not found: copy infra/.env.example first", file=sys.stderr)
         return 1
     env = read_env()
+    if os.environ.get("BACKEND_PORT"):
+        env["BACKEND_PORT"] = os.environ["BACKEND_PORT"]
     base = f"http://127.0.0.1:{env.get('BACKEND_PORT', '8000')}"
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(CookieJar())
+    )
 
     def call(method: str, path: str, body: dict | None = None):
         request = urllib.request.Request(
@@ -66,13 +72,20 @@ def main() -> int:
             with opener.open(request, timeout=30) as response:
                 return json.loads(response.read() or "null")
         except urllib.error.HTTPError as error:
-            print(f"{method} {path} failed: HTTP {error.code} {error.read()[:200]!r}", file=sys.stderr)
+            print(
+                f"{method} {path} failed: HTTP {error.code} {error.read()[:200]!r}",
+                file=sys.stderr,
+            )
             raise SystemExit(1) from None
         except urllib.error.URLError as error:
             print(f"Backend not reachable at {base}: {error.reason}", file=sys.stderr)
             raise SystemExit(1) from None
 
-    call("POST", "/auth/login", {"passphrase": env.get("DEMO_PASSPHRASE", ""), "role": "superadmin"})
+    call(
+        "POST",
+        "/auth/login",
+        {"passphrase": env.get("DEMO_PASSPHRASE", ""), "role": "superadmin"},
+    )
     known_urls = {s["url"] for s in call("GET", "/sources")}
     for source in SOURCES:
         if source["url"] in known_urls:
@@ -85,7 +98,11 @@ def main() -> int:
         if name.casefold() in known:
             print(f"product exists: {name}")
             continue
-        call("POST", "/products", {"active_ingredient": name, "brand_names": [], "synonyms": []})
+        call(
+            "POST",
+            "/products",
+            {"active_ingredient": name, "brand_names": [], "synonyms": []},
+        )
         print(f"product added: {name}")
     return 0
 

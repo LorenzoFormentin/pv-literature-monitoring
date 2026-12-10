@@ -7,10 +7,14 @@ from agent.providers import CallInfo, EmbeddingResult, LLMError, LLMOutput, LLMR
 
 
 class FakeLLM:
-    """Answers in the given order: a dict is validated as the output, an Outcome is raised."""
+    """Answers in the given order: a dict is validated as the output, an Outcome is raised.
 
-    def __init__(self, *answers: dict | Outcome) -> None:
+    `tokens` = (input, output) reported for every call, as the real service does (ADR 0030).
+    """
+
+    def __init__(self, *answers: dict | Outcome, tokens: tuple[int, int] | None = None) -> None:
         self.answers = list(answers)
+        self.tokens = tokens
         self.calls: list[tuple[RenderedPrompt, str]] = []
 
     def generate[T: LLMOutput](
@@ -19,6 +23,8 @@ class FakeLLM:
         self.calls.append((prompt, input_text))
         answer = self.answers.pop(0)
         info = {"model": "fake-llm", "prompt_version": prompt.version, "attempts": 1}
+        if self.tokens:
+            info |= {"input_tokens": self.tokens[0], "output_tokens": self.tokens[1]}
         if isinstance(answer, Outcome):
             raise LLMError(answer, "fake failure", CallInfo(**info))
         return LLMResult(output=output_model.model_validate(answer), **info)

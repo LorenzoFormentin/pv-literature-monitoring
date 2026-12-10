@@ -299,6 +299,7 @@ def poll_case_dedup() -> None:
             QdrantClient(settings.qdrant_url, settings.embedding_dimensions),
             load_case_policy(),
             embedding_space(settings, settings.case_embedding_space_version),
+            azure_embeddings(settings),  # T32 field similarity of new pairs (ADR 0032)
         )
 
 

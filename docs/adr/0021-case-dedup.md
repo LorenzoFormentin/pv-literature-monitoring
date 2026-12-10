@@ -188,3 +188,9 @@ isolated service versions with synthetic data. The added coverage exercises a cr
 remote completion, a later-batch failure and cursor recovery, late Qdrant overwrite with
 targeted reindexing, mixed v1/v2 case vectors, historical evidence during concurrent changes
 and the verified-vector requirement at zero semantic weight.
+
+## Later changes
+
+- T32 (ADR 0032) adds an equal-weight field similarity, written once on `case_duplicate_candidates` when
+  `persist` inserts a pair. Evidence, weighted score, policy and decisions are unchanged. The test of migration
+  0013 now inserts a pair with the columns of that revision only, because the model has the later T32 columns.

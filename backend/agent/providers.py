@@ -44,7 +44,7 @@ class CallInfo:
     output_hash: str | None = None
     duration_ms: int = 0
     attempts: int = 0  # requests sent
-    # Not part of the audit trail: kept here and in the logs.
+    # Reported by the service; in the logs and, since T28, in agent_details (ADR 0030).
     input_tokens: int | None = None
     output_tokens: int | None = None
 
@@ -56,6 +56,8 @@ class CallInfo:
             output_hash=self.output_hash,
             duration_ms=self.duration_ms,
             outcome=outcome,
+            input_tokens=self.input_tokens,
+            output_tokens=self.output_tokens,
         )
 
 
