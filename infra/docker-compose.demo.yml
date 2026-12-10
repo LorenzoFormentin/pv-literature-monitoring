@@ -1,0 +1,12 @@
+# Only for the separate demo stack (T33, ADR 0033): mounts the demo data script into the backend.
+# The script is not in the image. Use it together with docker-compose.yml, as in infra/README.md
+# ("Demo data"), never on the DEV stack.
+services:
+  backend:
+    environment:
+      QDRANT_URL: http://qdrant:6333  # the script indexes into the Qdrant of this stack
+    volumes:
+      - type: bind
+        source: ../backend/demo
+        target: /app/demo
+        read_only: true

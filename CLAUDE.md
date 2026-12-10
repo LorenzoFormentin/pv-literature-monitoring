@@ -12,9 +12,9 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-10:** T01-T27, T29 and T30 are done and merged (last: T12 in PR #30, T29 in PR #29, T30 in PR #31).
+**State on 2026-12-10:** T01-T32 are done and merged (last: T28 in PR #32, T31-T32 in PR #33, T32 "Similarity" in PR #34; T32 is used twice).
 T13, T15, T16, T29 and T30 are **not verified against Azure**; T14 and the T12 adapters are **not verified on a real
-source**. T28 (in review) adds the golden set format, operator sheets, plan §11 metrics, an end-to-end test on a
+source**. T28 adds the golden set format, operator sheets, plan §11 metrics, an end-to-end test on a
 synthetic set and manual calibration tools in `backend/evaluation/` (ADR 0030); the calibration on an annotated golden
 set is T28b.
 Works today: stack, database with append-only audit, demo sign-in, scheduled/manual search running the agent graph
@@ -24,7 +24,7 @@ versioned prompts (ADR 0012), Settings, Dashboard, Adverse events lists and case
 indexing (ADR 0019), article and case duplicate candidates (ADR 0020, 0021), duplicate review and graph resume
 (ADR 0022), clinical review and Word report (ADR 0023), notifications (ADR 0024), Activity log and exports (ADR 0025),
 Help guides and DEV support tickets (ADR 0026), computed priority (ADR 0027), search window since the last search and
-screening `safety_information` (ADR 0029), a "Similarity" column in the Duplicates list (T32, in review, ADR 0032). Screening, extraction, indexing, case explanations and synthetic approval
+screening `safety_information` (ADR 0029), a "Similarity" column in the Duplicates list (T32, ADR 0032), invented demo data for a separate stack `lm-demo` (T33, in review, ADR 0033; `infra/README.md` "Demo data"). Screening, extraction, indexing, case explanations and synthetic approval
 ship **off** (`.env.example` flags false); the requester states that the terms of use, the data processing agreement
 and the EU region are confirmed, but nothing was verified by a real run yet. The article dedup thresholds are null and
 the case dedup policy is inactive until T28b. The screening criteria and the 16 case fields are placeholders.

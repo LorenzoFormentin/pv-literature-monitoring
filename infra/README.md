@@ -321,6 +321,82 @@ infra/scripts/reset.sh                 # asks to type 'reset'; COMPOSE_PROJECT_N
 rm -r storage/t28                      # only this folder; check the path before running it
 ```
 
+## Demo data (T33)
+
+A separate local stack filled with **invented** data, so every screen shows real API results in a demo video
+(ADR 0033). Never run it on the DEV stack: the script refuses a database that already holds searches, articles or
+cases.
+
+Once, create the demo env file (gitignored) from `.env.example` and change only these lines:
+
+```sh
+cp infra/.env.example infra/.env.demo
+```
+
+```ini
+COMPOSE_PROJECT_NAME=lm-demo
+STORAGE_PATH=../storage/demo
+POSTGRES_PORT=55440
+BACKEND_PORT=58010
+FRONTEND_PORT=55180
+SCRAPER_PORT=58011
+QDRANT_PORT=56340
+REDIS_PORT=56390
+OCR_PORT=55010
+MAILPIT_WEB_PORT=58030
+DEMO_PASSPHRASE=<the same as in infra/.env>
+JWT_SECRET=<at least 32 characters>
+SYNTHETIC_CLINICAL_APPROVAL_ENABLED=true
+```
+
+- `COMPOSE_PROJECT_NAME` is a new line; put it at the top.
+- `DEMO_PASSPHRASE` must match `infra/.env`, because `seed.sh` signs in with that one.
+- Generate `JWT_SECRET` with `openssl rand -hex 32`.
+- Set `SYNTHETIC_CLINICAL_APPROVAL_ENABLED=true` only in this file: it lets the video approve a case.
+- Leave every other flag `false` and `AZURE_OPENAI_API_KEY` empty: with a key the script refuses to start.
+
+Load it **just before recording**: day zero and priority depend on today's date. From the repository root, in Git
+Bash on Windows (`export MSYS_NO_PATHCONV=1` first) or in a macOS terminal:
+
+```sh
+export STORAGE_PATH=../storage/demo BACKEND_PORT=58010
+demo() { docker compose --env-file infra/.env.demo -f infra/docker-compose.yml -f infra/docker-compose.demo.yml "$@"; }
+infra/scripts/init-storage.sh
+demo up -d --wait --build postgres migrate backend frontend qdrant redis scraper
+infra/scripts/seed.sh            # on Windows, if python3 is not found: python infra/scripts/seed.py
+demo rm -sf scraper              # seed.sh needs it to check the adapters; then it stays off
+demo run --rm --no-deps backend python -m app.activate_notifications
+demo exec backend python -m demo.load --confirm-demo-stack
+demo up -d --wait worker         # renders the Word report and publishes the notifications
+```
+
+The worker starts last, after the notification baseline. The app is at http://localhost:55180. A second
+`demo.load` prints "already loaded" and changes nothing.
+
+What it creates:
+
+- an invented source, inactive;
+- 3 search runs, 14, 6 and 0 days ago;
+- 10 articles and 8 cases in every state;
+- 2 article pairs and 4 case pairs. Open pairs: one per level for the video, plus the "No fields to compare" and
+  "Not computed" examples.
+
+**During the video:**
+
+- **Do not press "Start search"** (Super admin). The scraper is off, so the search fails after about 10 s. The
+  Dashboard then shows it as the last search, with a "source errors" notification. To recover, reset and load again.
+- Do not run `seed.sh` again.
+- The Adverse events lists show only the cases T23 lets the operator review (4 of 8):
+  - cases held by an open pair are reached from Duplicates;
+  - the rejected case appears only in the Activity log.
+
+To start again, or to delete everything:
+
+```sh
+COMPOSE_PROJECT_NAME=lm-demo infra/scripts/reset.sh   # asks to type 'reset'; only the lm-demo volumes
+rm -r storage/demo                                    # originals, extracted text and reports of the demo
+```
+
 ## Text extraction
 
 A search does this by itself. By hand, for an article already in the database with its original under `storage/raw/`:
