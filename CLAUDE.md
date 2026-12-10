@@ -41,6 +41,7 @@ embeddings and dedup; procedure in `infra/README.md`), then T28b.
 | Annotated golden set (annotators, reviewer, size, how it is shared) | T28b calibration |
 | Confirmation that the data processing agreement covers up to 16 case fields sent to the embeddings service (T32, ADR 0032; before: 4 fields, ADR 0019) | `INDEXING_ENABLED=true` with an active case policy |
 | Patient data retention and erasure (plan 12) | Real use |
+| Two ADRs carry number 0030 (`0030-crawler-limits.md`, `0030-golden-set-and-evaluation.md`): renumber one in a separate docs PR (requester: as 0031; note that 0031 is already used by `0031-model-endpoints-and-limits.md`) | Next docs PR |
 
 ## How to work with the team
 
