@@ -112,6 +112,8 @@ describe("statusTiles", () => {
         late: 0,
         pending: 2,
         reviewed_with_new_evidence: 0,
+        confirmed: 0,
+        dismissed: 0,
       },
       cases_awaiting_duplicate_review: 1,
       cases_excluded_duplicate: 0,

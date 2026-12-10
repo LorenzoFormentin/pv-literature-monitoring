@@ -1,95 +1,30 @@
-﻿import { useCallback } from "react";
+import { useCallback } from "react";
 import { useSearchParams } from "react-router";
-import { api, type DuplicateRow } from "../../api/client";
-import { Badge } from "../../components/ui/Badge";
-import { Button, ButtonLink } from "../../components/ui/Button";
-import { DataTable, type Column } from "../../components/ui/DataTable";
+import { api } from "../../api/client";
+import { Button } from "../../components/ui/Button";
+import { DataTable } from "../../components/ui/DataTable";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { Tabs } from "../../components/ui/Tabs";
 import { useResource } from "../../components/useResource";
-import { caseNumber } from "../../lib/caseList";
-import { similarityText } from "../../lib/duplicateSimilarity";
-import { DuplicateFilters } from "./DuplicateFilters";
+import { pairColumns } from "./columns";
 
-function recordName(level: DuplicateRow["level"], id: number) {
-  return level === "case" ? caseNumber(id) : `Article ${id}`;
-}
-
-const columns: Column<DuplicateRow>[] = [
-  {
-    header: "Level",
-    cell: (row) => <Badge>{row.level === "case" ? "Case" : "Article"}</Badge>,
-  },
-  {
-    header: "Record",
-    cell: (row) => (
-      <>
-        {recordName(row.level, row.left_id)} · {row.left_title}
-      </>
-    ),
-  },
-  {
-    header: "Possible match",
-    cell: (row) => (
-      <>
-        {recordName(row.level, row.right_id)} · {row.right_title}
-      </>
-    ),
-  },
-  {
-    header: "Evidence",
-    cell: (row) => {
-      if (row.level === "case")
-        return row.case_weighted_score == null
-          ? "Weighted score unavailable"
-          : `Weighted ${row.case_weighted_score.toFixed(3)}`;
-      const exact = row.article_exact_criteria?.filter(Boolean).join(", ");
-      const cosine = row.article_semantic_cosine;
-      return (
-        [
-          exact && `Exact (${exact})`,
-          cosine != null && `Cosine ${cosine.toFixed(3)}`,
-        ]
-          .filter(Boolean)
-          .join(" · ") || "Evidence unavailable"
-      );
-    },
-  },
-  {
-    header: "Similarity",
-    cell: similarityText,
-  },
-  {
-    header: "Detected",
-    cell: (row) => (
-      <>
-        {row.detected_at ? `${row.detected_at.slice(0, 10)} UTC` : "Unknown"}
-        {row.late && <> · Late</>}
-      </>
-    ),
-  },
-  {
-    header: "",
-    cell: (row) => (
-      <ButtonLink
-        variant="ghost"
-        icon="git-compare"
-        to={`/duplicates/${row.level}/${row.id}`}
-      >
-        Compare
-      </ButtonLink>
-    ),
-  },
-];
+const TABS = {
+  pending: ["To review", "All possible duplicates have a decision."],
+  confirmed: ["Confirmed", "No pair has been confirmed as a duplicate."],
+  dismissed: ["Not duplicates", "No pair has been marked as not a duplicate."],
+} as const;
+type State = keyof typeof TABS;
 
 export function DuplicatesPage() {
   const [params, setParams] = useSearchParams();
   const query = params.toString();
+  const requested = params.get("state") as State;
+  const state: State = requested in TABS ? requested : "pending";
   const counts = useResource(api.duplicateCounts).data;
-  const setFilter = (key: string, value: string) => {
+  const change = (key: string, value: string) => {
     const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
+    next.set(key, value);
     if (key !== "page") next.delete("page");
     setParams(next, { replace: true });
   };
@@ -98,37 +33,35 @@ export function DuplicatesPage() {
     <>
       <PageHeader
         title="Duplicates"
-        description="Review possible matches between publications and between cases."
+        description="Pairs the agent thinks may describe the same case. You decide."
       />
-      <p>
-        To be reviewed{counts && ` · ${counts.pending}`}
-        {counts &&
-          ` (${counts.article} article pairs, ${counts.case} case pairs)`}
-      </p>
-      {!!counts?.reviewed_with_new_evidence && (
-        <p role="status">
-          {counts.reviewed_with_new_evidence} reviewed pairs have new evidence.
-        </p>
-      )}
-      <DuplicateFilters
-        params={params}
-        setFilter={setFilter}
-        reset={() => setParams({})}
+      <Tabs
+        value={state}
+        onChange={(value) => change("state", value)}
+        options={(Object.keys(TABS) as State[]).map((value) => ({
+          value,
+          label: counts
+            ? `${TABS[value][0]} (${counts[value]})`
+            : TABS[value][0],
+        }))}
       />
-      <CandidateResults
+      <Pairs
         key={query}
         query={query}
-        onPage={(page) => setFilter("page", String(page))}
+        state={state}
+        onPage={(page) => change("page", String(page))}
       />
     </>
   );
 }
 
-function CandidateResults({
+function Pairs({
   query,
+  state,
   onPage,
 }: {
   query: string;
+  state: State;
   onPage: (page: number) => void;
 }) {
   const load = useCallback(() => api.duplicates(query), [query]);
@@ -137,17 +70,17 @@ function CandidateResults({
     <>
       <ErrorText>{error}</ErrorText>
       {error && <Button onClick={() => void reload()}>Retry</Button>}
-      {!data && !error && <p role="status">Loading candidates…</p>}
+      {!data && !error && <p role="status">Loading pairs…</p>}
       {data && (
         <DataTable
-          columns={columns}
+          columns={pairColumns(state === "pending")}
           rows={data.items}
           rowKey={(row) => `${row.level}:${row.id}`}
-          summary={`Showing ${data.items.length} of ${data.total} pending pairs`}
-          empty="No pending candidates match these filters."
+          summary={`Showing ${data.items.length} of ${data.total} pairs`}
+          empty={TABS[state][1]}
           server={{
-            sort: "detected_at",
-            direction: "desc",
+            sort: "",
+            direction: "asc",
             onSort: () => undefined,
             page: data.page,
             pages: Math.ceil(data.total / data.page_size),

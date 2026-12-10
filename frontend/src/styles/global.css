@@ -115,6 +115,10 @@ summary {
   font-size: var(--font-caption);
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

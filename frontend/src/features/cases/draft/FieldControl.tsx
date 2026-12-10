@@ -31,7 +31,6 @@ export function FieldControl({
     id: `field-${field.key}`,
     value,
     "aria-invalid": invalid || undefined,
-    disabled: state === "unknown" || state === "not_applicable",
     placeholder:
       state === "inherit" || state === "set" ? undefined : EMPTY[state],
     onChange: (event: { target: { value: string } }) =>

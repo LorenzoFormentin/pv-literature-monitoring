@@ -5,7 +5,6 @@ import {
   passageId,
   retrievedLabel,
   safeLink,
-  sectionsOf,
   shortLink,
   type FieldInfo,
   type PassageInfo,
@@ -44,20 +43,6 @@ describe("pagesLabel", () => {
     expect(pagesLabel([3, 4], 7)).toBe("Pages 3–4");
     expect(pagesLabel([3, 5], 7)).toBe("Pages 3, 5");
     expect(pagesLabel([], 7)).toBe("Position 7");
-  });
-});
-
-describe("sectionsOf", () => {
-  it("groups the fields by section and keeps the order of the form", () => {
-    const sections = sectionsOf([
-      field("a", "Patient"),
-      field("b", "Suspect"),
-      field("c", "Patient"),
-    ]);
-    expect(sections.map((s) => [s.title, s.fields.map((f) => f.key)])).toEqual([
-      ["Patient", ["a", "c"]],
-      ["Suspect", ["b"]],
-    ]);
   });
 });
 

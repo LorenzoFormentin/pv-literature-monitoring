@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { api } from "../../api/client";
 import { Button } from "../../components/ui/Button";
 import styles from "./Activity.module.css";
-import { actionLabel } from "./ActivityRows";
+import { actionLabel } from "../../lib/activity";
 import { useActivity } from "./useActivity";
 
 export function ActivityRunDetail({

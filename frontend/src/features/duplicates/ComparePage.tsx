@@ -1,31 +1,21 @@
-import { useCallback, useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { useCallback } from "react";
+import { Navigate, useParams } from "react-router";
 import { api } from "../../api/client";
-import { Badge } from "../../components/ui/Badge";
-import { Card } from "../../components/ui/Card";
 import { ErrorText } from "../../components/ui/ErrorText";
-import { SelectField } from "../../components/ui/Field";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useResource } from "../../components/useResource";
-import { caseNumber, isRealCaseId } from "../../lib/caseList";
+import { isRealCaseId } from "../../lib/caseList";
+import { comparisonRows, recordName } from "../../lib/pairs";
+import { ListPriority, ListSeriousness, StatusBadge } from "../cases/badges";
 import detailStyles from "../cases/detail/detail.module.css";
 import { NotFoundPage } from "../NotFoundPage";
 import { ComparisonTable } from "./ComparisonTable";
+import { DecisionBanner } from "./DecisionBanner";
 import { DecisionPanel } from "./DecisionPanel";
-import { EvidencePanel } from "./EvidencePanel";
 import { ScoreCard } from "./ScoreCard";
 
 const back = { to: "/duplicates", label: "Duplicates" };
-const responsibilityReason = {
-  approved_reference: "The other case is approved.",
-  historical_reference:
-    "The other case was created in an earlier, completed search.",
-  same_creation_run: "Both cases were created in the same search.",
-  ambiguous_creation_provenance:
-    "Creation provenance is ambiguous, so both open cases await review.",
-  both_approved: "Both cases are approved and their approvals are protected.",
-  not_pending: "",
-};
+
 function ComparisonView({
   level,
   id,
@@ -34,13 +24,7 @@ function ComparisonView({
   id: number;
 }) {
   const load = useCallback(() => api.duplicateDetail(level, id), [level, id]);
-  const historyLoad = useCallback(
-    () => api.duplicateHistory(level, id),
-    [level, id],
-  );
   const { data, error, reload } = useResource(load);
-  const history = useResource(historyLoad);
-  const [selected, setSelected] = useState("");
   if (!data)
     return (
       <>
@@ -53,116 +37,48 @@ function ComparisonView({
       </>
     );
 
-  const { left, right } = data;
-  const record = (item: typeof left) =>
-    level === "case" ? caseNumber(item.id) : `Article ${item.id}`;
-  const evidence =
-    data.evidence.find((item) => item.id === selected) ?? data.evidence[0];
+  const first = data.origin_id !== data.right.id;
+  const main = first ? data.left : data.right;
+  const match = first ? data.right : data.left;
+  const rows = comparisonRows(level, main, match);
+  const record = main.case;
   return (
     <>
       <PageHeader
-        title={`Possible duplicate · ${record(left)} and ${record(right)}`}
         back={back}
-        badges={<Badge>{data.state.replaceAll("_", " ")}</Badge>}
+        title={`Compare ${recordName(level, main.id)} with ${recordName(level, match.id)}`}
+        badges={
+          record && (
+            <>
+              <StatusBadge status={record.status} />
+              {record.priority && (
+                <ListPriority value={record.priority} suffix=" priority" />
+              )}
+              <ListSeriousness value={record.seriousness} />
+            </>
+          )
+        }
       />
       <ErrorText>{error}</ErrorText>
-      {data.responsibility && data.state === "pending" && (
-        <p>
-          {data.responsibility.blocked_case_ids.length > 0 &&
-            `${data.responsibility.blocked_case_ids.map(caseNumber).join(" and ")} await duplicate review. `}
-          {responsibilityReason[data.responsibility.reason]}
-        </p>
-      )}
-      {(data.late || data.has_new_evidence) && (
-        <p>
-          {data.late && "Detected after the cutoff. "}
-          {data.has_new_evidence &&
-            "New evidence has been recorded since the decision."}
-        </p>
-      )}
-      {data.state === "unavailable" && (
-        <p>
-          An endpoint has been excluded. This pair remains in the historical
-          record.
-        </p>
-      )}
-      <p>
-        {data.comparison
-          .map(
-            (item) =>
-              `${record(item.record_id === left.id ? left : right)}: ${item.status.replaceAll("_", " ")}`,
-          )
-          .join(" · ")}
-      </p>
-      {data.evidence.length > 1 && (
-        <SelectField
-          label="Recorded evidence"
-          value={evidence?.id ?? ""}
-          onChange={(event) => setSelected(event.target.value)}
-        >
-          {data.evidence.map((item, index) => (
-            <option key={item.id} value={item.id}>
-              {index + 1} · {item.method.replaceAll("_", " ")} ·{" "}
-              {item.recorded_at ?? "Date unknown"}
-            </option>
-          ))}
-        </SelectField>
-      )}
+      <DecisionBanner detail={data} />
       <div className={detailStyles.grid}>
         <div className={detailStyles.column}>
-          <ComparisonTable detail={data} evidence={evidence} />
-          <details>
-            <summary>System explanation and evidence</summary>
-            <EvidencePanel evidence={evidence} />
-          </details>
+          <ComparisonTable
+            level={level}
+            mainId={main.id}
+            matchId={match.id}
+            rows={rows}
+          />
         </div>
         <aside className={detailStyles.column} aria-label="Decision">
-          <ScoreCard level={level} evidence={evidence} />
-          <DecisionPanel
-            detail={data}
-            evidenceId={evidence?.id}
-            onChanged={async () => {
-              await Promise.all([reload(), history.reload()]);
-            }}
+          <ScoreCard
+            similarity={data.similarity}
+            rows={rows}
+            evidence={data.evidence[0]}
           />
+          <DecisionPanel detail={data} onChanged={reload} />
         </aside>
       </div>
-      {history.error && <ErrorText>{history.error}</ErrorText>}
-      {!!history.data?.items.length && (
-        <Card title="Decision history">
-          {history.data.items.map((item) => (
-            <p key={item.id}>
-              {item.outcome} · {item.actor_role} · {item.created_at} ·{" "}
-              {item.justification}
-            </p>
-          ))}
-        </Card>
-      )}
-      {(data.related_candidate_ids.length > 0 ||
-        data.related_other_level_ids.length > 0) && (
-        <Card title="Related pairs">
-          <ul>
-            {data.related_candidate_ids.map((candidate) => (
-              <li key={candidate}>
-                <Link to={`/duplicates/${level}/${candidate}`}>
-                  {" "}
-                  {level} pair {candidate}
-                </Link>
-              </li>
-            ))}
-            {data.related_other_level_ids.map((candidate) => {
-              const other = level === "case" ? "article" : "case";
-              return (
-                <li key={`${other}:${candidate}`}>
-                  <Link to={`/duplicates/${other}/${candidate}`}>
-                    {other} pair {candidate}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      )}
     </>
   );
 }

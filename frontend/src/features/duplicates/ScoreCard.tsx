@@ -1,34 +1,31 @@
-import type { DuplicateDetail, DuplicateEvidence } from "../../api/client";
+import type { DuplicateEvidence } from "../../api/client";
 import { Card } from "../../components/ui/Card";
-import { parametersOf, whyMatched } from "../../lib/comparison";
+import { percent, whyMatched, type ComparisonRow } from "../../lib/pairs";
 import styles from "./Duplicates.module.css";
 
 export function ScoreCard({
-  level,
+  similarity,
+  rows,
   evidence,
 }: {
-  level: DuplicateDetail["level"];
+  similarity: number | null | undefined;
+  rows: ComparisonRow[];
   evidence?: DuplicateEvidence;
 }) {
-  const details = (evidence?.details ?? {}) as Record<string, unknown>;
-  const score =
-    level === "case" ? details.score : (details.cosine ?? details.score);
-  const why =
-    evidence?.method === "article_exact"
-      ? String(details.reason ?? "").replaceAll("_", " ")
-      : whyMatched(parametersOf(details));
+  const value = percent(similarity);
+  const explanation = evidence?.explanations?.find(
+    (item) => item.status === "available",
+  )?.text;
   return (
-    <Card title="Weighted similarity">
+    <Card title="Similarity">
       <p className={styles.score}>
-        {typeof score === "number"
-          ? `${Math.round(score * 100)}%`
-          : "Not available"}
+        {value === null ? "Not computed" : `${value}%`}
       </p>
-      {typeof score !== "number" && (
-        <p className="muted">No weighted score was recorded for this pair.</p>
-      )}
       <h3>Why the system matched them</h3>
-      <p>{why || "No explanation was recorded."}</p>
+      <p>{whyMatched(rows) || "No field could be compared."}</p>
+      {typeof explanation === "string" && (
+        <p className="muted">{explanation}</p>
+      )}
     </Card>
   );
 }

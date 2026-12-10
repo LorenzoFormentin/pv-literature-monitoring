@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, aliased
 
 from agent.priority_registry import PriorityRules, active_rules
 from app.case_queries import _field_values, _like
-from app.duplicate_rules import article_pending, case_pending
+from app.duplicate_rules import REVIEW_CYCLE, article_pending, case_pending
 from app.models import (
     Article,
     AuditEvent,
@@ -31,10 +31,18 @@ Method = Literal["article_exact", "article_semantic", "case_weighted"]
 class PairRow(BaseModel):
     level: Level
     id: int
+    origin_id: int
     left_id: int
     right_id: int
     left_title: str
     right_title: str
+    left_substance: str | None
+    left_event: str | None
+    right_substance: str | None
+    right_event: str | None
+    # One figure for the list: field similarity or weighted score of a case pair, semantic
+    # cosine of an article pair. None when nothing was computed.
+    similarity: float | None
     search_run_id: int | None
     detected_at: datetime | None
     late: bool
@@ -78,7 +86,25 @@ def article_detected_at(candidate=DuplicateCandidate):  # noqa: ANN001, ANN201
     return func.coalesce(candidate.created_at, recorded)
 
 
-def pending_pairs(rules: PriorityRules):  # noqa: ANN201
+def _decided(candidate, decision_column, outcome: str):  # noqa: ANN001, ANN202
+    return (
+        select(DuplicateDecision.id)
+        .where(
+            decision_column == candidate.id,
+            DuplicateDecision.cycle == REVIEW_CYCLE,
+            DuplicateDecision.outcome == outcome,
+        )
+        .correlate(candidate)
+        .exists()
+    )
+
+
+def _of_case(key: str, case_id, pair):  # noqa: ANN001, ANN202
+    field = _field_values(key)
+    return select(field.c.value).where(field.c.case_id == case_id).correlate(pair).scalar_subquery()
+
+
+def pair_rows(rules: PriorityRules, state: str = "pending"):  # noqa: ANN201
     article = DuplicateCandidate
     case = CaseDuplicateCandidate
     al, ar = aliased(Article), aliased(Article)
@@ -119,6 +145,9 @@ def pending_pairs(rules: PriorityRules):  # noqa: ANN201
         return (
             literal(level).label("level"),
             pair.id.label("id"),
+            (pair.origin_article_id if level == "article" else pair.origin_case_id).label(
+                "origin_id"
+            ),
             left.label("left_id"),
             right.label("right_id"),
             al.title.label("left_title"),
@@ -140,6 +169,11 @@ def pending_pairs(rules: PriorityRules):  # noqa: ANN201
                 article_detected_at(),
                 article.origin_article_id,
             ),
+            literal(None).label("left_substance"),
+            literal(None).label("left_event"),
+            literal(None).label("right_substance"),
+            literal(None).label("right_event"),
+            cosine.label("similarity"),
             literal(None).label("priority"),
             literal(None).label("seriousness"),
             literal(None).label("day_zero"),
@@ -154,13 +188,22 @@ def pending_pairs(rules: PriorityRules):  # noqa: ANN201
         .join(al, al.id == article.article_low_id)
         .join(ar, ar.id == article.article_high_id)
         .outerjoin(SearchRun, SearchRun.id == article.search_run_id)
-        .where(article_pending())
+        .where(
+            article_pending()
+            if state == "pending"
+            else _decided(article, DuplicateDecision.article_candidate_id, state)
+        )
     )
     case_rows = (
         select(
             *columns(
                 "case", case, case.case_low_id, case.case_high_id, case.created_at, Case.article_id
             ),
+            _of_case("active_substance", case.case_low_id, case).label("left_substance"),
+            _of_case("reported_term", case.case_low_id, case).label("left_event"),
+            _of_case("active_substance", case.case_high_id, case).label("right_substance"),
+            _of_case("reported_term", case.case_high_id, case).label("right_event"),
+            func.coalesce(case.field_similarity, weighted).label("similarity"),
             rules.sql().label("priority"),
             Case.seriousness,
             Case.day_zero,
@@ -178,13 +221,17 @@ def pending_pairs(rules: PriorityRules):  # noqa: ANN201
         .join(ar, ar.id == cr.article_id)
         .join(Case, Case.id == case.origin_case_id)
         .outerjoin(SearchRun, SearchRun.id == case.search_run_id)
-        .where(case_pending())
+        .where(
+            case_pending()
+            if state == "pending"
+            else _decided(case, DuplicateDecision.case_candidate_id, state)
+        )
     )
     return union_all(article_rows, case_rows).subquery()
 
 
 def filter_pending(rules: PriorityRules, **filters: Any):  # noqa: ANN201
-    rows = pending_pairs(rules)
+    rows = pair_rows(rules, filters.get("state") or "pending")
     stmt = select(rows)
     for name in ("level", "late"):
         if (value := filters.get(name)) is not None:
@@ -252,10 +299,12 @@ class DuplicateCounts(BaseModel):
     pending: int
     late: int
     reviewed_with_new_evidence: int
+    confirmed: int
+    dismissed: int
 
 
 def counts(db: Session) -> DuplicateCounts:
-    rows = pending_pairs(active_rules(db))
+    rows = pair_rows(active_rules(db))
     article, case, late = db.execute(
         select(
             func.count().filter(rows.c.level == "article"),
@@ -288,7 +337,16 @@ def counts(db: Session) -> DuplicateCounts:
     signals = db.scalar(
         select(func.count()).select_from(decision).where(or_(article_new, case_new))
     )
+    decided = dict(
+        db.execute(
+            select(decision.outcome, func.count())
+            .where(decision.cycle == REVIEW_CYCLE)
+            .group_by(decision.outcome)
+        ).all()
+    )
     return DuplicateCounts(
+        confirmed=decided.get("confirmed", 0),
+        dismissed=decided.get("dismissed", 0),
         article=article,
         case=case,
         pending=article + case,

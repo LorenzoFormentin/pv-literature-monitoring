@@ -10,7 +10,6 @@ import { RejectDialog } from "../RejectDialog";
 import { ArticleCard } from "./ArticleCard";
 import { CaseActions } from "./CaseActions";
 import { CaseBanner } from "./CaseBanner";
-import { CaseDataCard } from "./CaseDataCard";
 import { CaseHeader } from "./CaseHeader";
 import styles from "./detail.module.css";
 import { PassagesList } from "./PassagesList";
@@ -77,7 +76,6 @@ export function RealCaseDetailPage({ id }: { id: number }) {
             {/* TODO(info-mancante): the abstract is not stored anywhere yet (ADR 0017). */}
             <p className="muted">Abstract not available.</p>
           </Card>
-          <CaseDataCard fields={detail.fields} />
         </div>
         <aside className={styles.column} aria-label="Case record">
           <RecordCard record={record} substance={value("active_substance")}>

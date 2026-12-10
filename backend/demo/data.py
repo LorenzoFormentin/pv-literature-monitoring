@@ -375,7 +375,7 @@ DRAFTS = {
         "reason": "Demo: dose and outcome checked against the article.",
     },
     # The event of case 2 is too vague: the operator marks it unknown, so this case and case E
-    # have no field filled in both ("No fields to compare").
+    # have no field filled in both and their percentage is invented (CASE_PAIRS).
     "G": {
         "fields": {
             key: {"state": "unknown"}
@@ -388,13 +388,16 @@ REJECTED = {"C": "Demo: the event is already known from an earlier internal repo
 APPROVED = {"B2": "Demo: fields checked against the article; the case is complete."}
 
 # Case pairs written as T22 evidence (case_dedup.persist), with the T32 field similarity computed
-# by agent/case_similarity.py on the local embeddings. "fail": the embeddings service fails, so
-# the similarity is "Not computed". decision: None = left for the operator in the video.
+# by agent/case_similarity.py on the local embeddings. "invented": a made-up value, where the
+# calculation has nothing to give, so that every pair of the demo shows a percentage (requester).
+# decision: None = left for the operator in the video.
 CASE_PAIRS = [
-    {"origin": "D", "peer": "A", "fail": False, "decision": None},  # same patient: high value
-    {"origin": "F", "peer": "B1", "fail": False, "decision": "dismissed"},  # different: low
-    {"origin": "G", "peer": "E", "fail": False, "decision": None},  # no field filled in both
-    {"origin": "E", "peer": "B2", "fail": True, "decision": None},  # "Not computed"
+    {"origin": "D", "peer": "A", "invented": None, "decision": None},  # same patient: high value
+    {"origin": "F", "peer": "B1", "invented": None, "decision": "dismissed"},  # different: low
+    {"origin": "G", "peer": "E", "invented": 0.58, "decision": None},
+    {"origin": "E", "peer": "B2", "invented": 0.74, "decision": None},
 ]
+# Made-up semantic score of the article pairs, which the exact checks alone do not give.
+ARTICLE_SIMILARITY = {("qt_it", "qt_en"): 0.96, ("glucose", "letter"): 0.41}
 # Article pairs come from the exact checks of the graph itself (same DOI, same title).
 ARTICLE_DECISIONS = {("glucose", "letter"): "dismissed"}  # ("qt_it", "qt_en") stays open

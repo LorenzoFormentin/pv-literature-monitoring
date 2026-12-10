@@ -30,8 +30,8 @@
   (`features/cases/detail/`, `lib/caseDetail.ts`);
   `/approve` and `/approved` read the T24 API for real case IDs (ADR 0023). The T23 comparison routes are typed
   (`/duplicates/:level/:id`), and a legacy numeric case URL filters the queue. Use backend-provided
-  exclusion options and review versions (ADR 0022). The Duplicates "Similarity" cell comes from
-  `lib/duplicateSimilarity.ts` (four states, ADR 0032). The Dashboard reads the API
+  exclusion options and review versions (ADR 0022). Duplicates and comparison read
+  `lib/pairs.ts` (one percentage or "Not computed", ADR 0034 rows 14-16). The Dashboard reads the API
   (`lib/dashboard.ts`; its work queue is the first 10 open cases, `QUEUE_QUERY`, without filters, as in the design); times are shown in UTC (ADR 0018).
 - API types are generated from the backend OpenAPI schema: after an API change run, from the repo root,
   `(cd backend && uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))" > ../frontend/openapi.json)`,
@@ -45,6 +45,7 @@
   use the signed tokens for the loaded view. Serialize link-initiated reads and
   discard queued actions when the session changes. The T26 footer opens Activity log without
   marking reads. `VITE_NOTIFICATIONS_POLL_MS` defaults to 30000 in the frontend.
+- The Activity log page asks the `summary` list (one row per run and per operator action, ADR 0034).
 - T26 uses API-backed activity rows and filters in the URL. Poll only an active export and abort
   requests when its view closes or the authenticated role changes. Download the chosen format
   and artifact version through the API. Clinical report links use the existing T24 view.

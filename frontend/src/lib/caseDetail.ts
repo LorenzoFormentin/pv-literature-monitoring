@@ -26,18 +26,6 @@ export function pagesLabel(pages: number[], block: number): string {
     : `Pages ${pages.join(", ")}`;
 }
 
-/** The fields grouped by the sections of the case form, in the order of the form. */
-export function sectionsOf(fields: FieldInfo[]) {
-  const sections = new Map<string, FieldInfo[]>();
-  for (const field of fields) {
-    sections.set(field.section, [
-      ...(sections.get(field.section) ?? []),
-      field,
-    ]);
-  }
-  return [...sections].map(([title, list]) => ({ title, fields: list }));
-}
-
 const moment = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",

@@ -6,6 +6,8 @@ import { Icon } from "./Icon";
 
 export type Column<T> = {
   header: string;
+  /** What the table head shows when it is more than the plain name. */
+  head?: ReactNode;
   cell: (row: T) => ReactNode;
   sort?: (row: T) => SortValue;
   /** With a `server` order: the name the API sorts this column by. */
@@ -44,7 +46,9 @@ export function DataTable<T>({
     column: number;
     direction: Direction;
   }>();
-  const sort = !server && order && columns[order.column].sort;
+  // shortcut: a column sorted here, with server pages, orders the shown page only; add a
+  // server sort to the API when a list outgrows one page.
+  const sort = order && columns[order.column].sort;
   const shown = sort ? sortRows(rows, sort, order.direction) : rows;
   const toggle = (column: number) => {
     const key = columns[column].sortKey;
@@ -60,9 +64,10 @@ export function DataTable<T>({
     });
   };
   const ariaSort = (column: Column<T>, index: number) => {
-    const direction = server
-      ? server.sort === column.sortKey && server.direction
-      : order?.column === index && order.direction;
+    const direction =
+      server && column.sortKey
+        ? server.sort === column.sortKey && server.direction
+        : order?.column === index && order.direction;
     return direction
       ? direction === "asc"
         ? "ascending"
@@ -82,16 +87,17 @@ export function DataTable<T>({
                   scope="col"
                   aria-sort={ariaSort(column, index)}
                 >
-                  {(server ? column.sortKey : column.sort) ? (
+                  {(server && column.sortKey) || column.sort ? (
                     <button
                       type="button"
                       className={styles.sort}
                       onClick={() => toggle(index)}
                     >
-                      {column.header} <Icon name="arrow-up-down" />
+                      {column.head ?? column.header}{" "}
+                      <Icon name="arrow-up-down" />
                     </button>
                   ) : (
-                    column.header
+                    (column.head ?? column.header)
                   )}
                 </th>
               ))}

@@ -7,7 +7,7 @@ import { ErrorText } from "../../components/ui/ErrorText";
 import { useResource } from "../../components/useResource";
 import { caseNumber } from "../../lib/caseList";
 import type { DashboardInfo } from "../../lib/dashboard";
-import { similarityText } from "../../lib/duplicateSimilarity";
+import { percent } from "../../lib/pairs";
 import styles from "./dashboard.module.css";
 
 export function DuplicatesSummary({ data }: { data: DashboardInfo }) {
@@ -43,9 +43,9 @@ export function DuplicatesSummary({ data }: { data: DashboardInfo }) {
                 {name(pair.left_id)} · {name(pair.right_id)}
               </span>
               <span className="muted">
-                {pair.level === "case"
-                  ? `Similarity: ${similarityText(pair)}`
-                  : "Article pair"}
+                {pair.level === "case" ? "Case pair" : "Article pair"}
+                {percent(pair.similarity) !== null &&
+                  ` · ${percent(pair.similarity)}% similar`}
               </span>
             </span>
             <ButtonLink to={`/duplicates/${pair.level}/${pair.id}`}>

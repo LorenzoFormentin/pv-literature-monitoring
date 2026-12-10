@@ -60,19 +60,6 @@ export function FormField({
             </button>
           </>
         )}
-        <select
-          aria-label={`${label}: mark as`}
-          value={state === "unknown" || state === "not_applicable" ? state : ""}
-          onChange={(event) =>
-            onEdit({
-              state: (event.target.value || "inherit") as FieldEdit["state"],
-            })
-          }
-        >
-          <option value="">Mark as…</option>
-          <option value="unknown">Unknown</option>
-          <option value="not_applicable">Not applicable</option>
-        </select>
         {state === "set" && (
           <OperatorSources
             passages={passages}

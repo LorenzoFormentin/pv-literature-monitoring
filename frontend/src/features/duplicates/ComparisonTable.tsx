@@ -1,102 +1,60 @@
 import { Link } from "react-router";
-import type { DuplicateDetail, DuplicateEvidence } from "../../api/client";
+import type { DuplicateDetail } from "../../api/client";
 import { Badge } from "../../components/ui/Badge";
 import { DataTable, type Column } from "../../components/ui/DataTable";
-import { caseNumber, SERIOUSNESS_LABELS } from "../../lib/caseList";
-import { OUTCOMES, parametersOf, type Parameter } from "../../lib/comparison";
+import { recordName, type ComparisonRow, type Outcome } from "../../lib/pairs";
 
-type Row = {
-  field: string;
-  left: string | null;
-  right: string | null;
-  evidence?: Parameter;
-};
-
-function rows(detail: DuplicateDetail, parameters: Parameter[]): Row[] {
-  const { left, right } = detail;
-  const head: Row[] = [
-    { field: "Publication", left: left.title, right: right.title },
-    {
-      field: "Authors",
-      left: left.authors.join(", "),
-      right: right.authors.join(", "),
-    },
-    { field: "DOI", left: left.doi, right: right.doi },
-    { field: "Source", left: left.source, right: right.source },
-  ];
-  const labels = new Map(
-    [...left.fields, ...right.fields].map((item) => [item.key, item.label]),
-  );
-  const value = (side: typeof left, key: string) => {
-    const text = side.fields.find((item) => item.key === key)?.value ?? null;
-    return key === "seriousness" && text
-      ? (SERIOUSNESS_LABELS[text as keyof typeof SERIOUSNESS_LABELS] ?? text)
-      : text;
-  };
-  return [
-    ...head,
-    ...[...labels].map(([key, label]) => ({
-      field: label,
-      left: value(left, key),
-      right: value(right, key),
-      evidence: parameters.find((p) => p.code === key),
-    })),
-  ];
-}
+const TONES = {
+  Same: ["danger", "git-compare"],
+  Similar: ["warning", "half"],
+  Different: ["neutral", "x-circle"],
+  "Not compared": ["neutral", "circle"],
+} as const satisfies Record<Outcome, readonly [string, string]>;
 
 export function ComparisonTable({
-  detail,
-  evidence,
+  level,
+  mainId,
+  matchId,
+  rows,
 }: {
-  detail: DuplicateDetail;
-  evidence?: DuplicateEvidence;
+  level: DuplicateDetail["level"];
+  mainId: number;
+  matchId: number;
+  rows: ComparisonRow[];
 }) {
-  const parameters = parametersOf(evidence?.details);
-  const side = (item: DuplicateDetail["left"]) =>
-    detail.level === "case" ? (
-      <Link to={`/adverse-events/${item.id}`}>{caseNumber(item.id)}</Link>
-    ) : (
-      `Article ${item.id}`
-    );
-  const name = (item: DuplicateDetail["left"]) =>
-    detail.level === "case" ? caseNumber(item.id) : `Article ${item.id}`;
-  const columns: Column<Row>[] = [
-    { header: "Field", cell: (row) => row.field },
+  const head = (label: string, id: number) => (
+    <>
+      <span className="caption">{label}</span>
+      <br />
+      {level === "case" ? (
+        <Link to={`/adverse-events/${id}`}>{recordName(level, id)}</Link>
+      ) : (
+        recordName(level, id)
+      )}
+    </>
+  );
+  const columns: Column<ComparisonRow>[] = [
+    { header: "Field", cell: (row) => <strong>{row.field}</strong> },
     {
-      header: name(detail.left),
-      cell: (row) => row.left || "Not recorded",
+      header: `${recordName(level, mainId)} (new)`,
+      head: head("New case", mainId),
+      cell: (row) => row.main || "Not recorded",
     },
     {
-      header: name(detail.right),
-      cell: (row) => row.right || "Not recorded",
-    },
-    {
-      header: "Weight",
-      cell: (row) =>
-        typeof row.evidence?.weight === "number" ? row.evidence.weight : "—",
+      header: `${recordName(level, matchId)} (match)`,
+      head: head("Possible match", matchId),
+      cell: (row) => row.match || "Not recorded",
     },
     {
       header: "Outcome",
-      cell: (row) => {
-        const outcome = row.evidence && OUTCOMES[row.evidence.outcome];
-        return outcome ? (
-          <Badge tone={outcome.tone}>{outcome.label}</Badge>
-        ) : (
-          "—"
-        );
-      },
+      cell: (row) => (
+        <Badge tone={TONES[row.outcome][0]} icon={TONES[row.outcome][1]}>
+          {row.outcome}
+        </Badge>
+      ),
     },
   ];
   return (
-    <>
-      <p>
-        {side(detail.left)} compared with {side(detail.right)}
-      </p>
-      <DataTable
-        columns={columns}
-        rows={rows(detail, parameters)}
-        rowKey={(row) => row.field}
-      />
-    </>
+    <DataTable columns={columns} rows={rows} rowKey={(row) => row.field} />
   );
 }
