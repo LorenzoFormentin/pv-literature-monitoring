@@ -1,3 +1,4 @@
+import { Loading } from "../../components/ui/Loading";
 import { useCallback, useEffect } from "react";
 import { api } from "../../api/client";
 import { Card } from "../../components/ui/Card";
@@ -45,7 +46,7 @@ export function RealApprovedPage({ id }: { id: string }) {
         }
       />
       {error && <ErrorText>{error}</ErrorText>}
-      {!data && !error && <p className="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && (
         <>
           <Notice

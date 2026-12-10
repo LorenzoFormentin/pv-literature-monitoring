@@ -1,6 +1,6 @@
 ﻿import { Button } from "../../components/ui/Button";
 import { SelectField, TextField } from "../../components/ui/Field";
-import layout from "../../components/ui/Layout.module.css";
+import styles from "./Duplicates.module.css";
 
 type Props = {
   params: URLSearchParams;
@@ -10,7 +10,7 @@ type Props = {
 
 export function DuplicateFilters({ params, setFilter, reset }: Props) {
   return (
-    <div className={layout.actions}>
+    <div className={styles.filters}>
       <TextField
         label="Search"
         type="search"

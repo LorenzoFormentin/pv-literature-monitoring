@@ -40,7 +40,7 @@ export function RejectDialog({ id, onCancel, onReject, busy, error }: Props) {
           Cancel
         </Button>
         <Button
-          variant="danger"
+          variant="dangerSolid"
           icon="x"
           disabled={busy || !reason.trim()}
           onClick={() => onReject(reason)}

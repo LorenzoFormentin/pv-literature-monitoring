@@ -1,3 +1,4 @@
+import { Loading } from "../../components/ui/Loading";
 import { useEffect, useRef, useState } from "react";
 import {
   api,
@@ -143,7 +144,7 @@ export function RealDraftPage({ id }: { id: string }) {
           Load latest saved version
         </Button>
       )}
-      {!draft && !failure && <p className="muted">Loading…</p>}
+      {!draft && !failure && <Loading />}
       {draft && (
         <form
           className={layout.stack}
@@ -152,31 +153,36 @@ export function RealDraftPage({ id }: { id: string }) {
             void save(draft);
           }}
         >
-          <fieldset disabled={saving} className={styles.section}>
+          <fieldset disabled={saving} className={styles.draftForm}>
             <Card title="Article">
               <p className="caption">
                 Found date (day zero): {draft.case.day_zero}
               </p>
-              {(Object.keys(citations) as CitationKey[]).map((key) => {
-                const original = draft.citation[key];
-                const Input = key === "authors" ? TextArea : TextField;
-                return (
-                  <Input
-                    key={key}
-                    label={citations[key]}
-                    value={
-                      citation[key] ??
-                      (Array.isArray(original)
-                        ? original.join("\n")
-                        : String(original ?? ""))
-                    }
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setCitation((current) => ({ ...current, [key]: value }));
-                    }}
-                  />
-                );
-              })}
+              <div className={styles.section}>
+                {(Object.keys(citations) as CitationKey[]).map((key) => {
+                  const original = draft.citation[key];
+                  const Input = key === "authors" ? TextArea : TextField;
+                  return (
+                    <Input
+                      key={key}
+                      label={citations[key]}
+                      value={
+                        citation[key] ??
+                        (Array.isArray(original)
+                          ? original.join("\n")
+                          : String(original ?? ""))
+                      }
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setCitation((current) => ({
+                          ...current,
+                          [key]: value,
+                        }));
+                      }}
+                    />
+                  );
+                })}
+              </div>
               <details>
                 <summary>Original citation</summary>
                 <p>{draft.citation_original.title}</p>
