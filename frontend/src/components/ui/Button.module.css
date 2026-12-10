@@ -3,35 +3,83 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
+  min-height: var(--control-height);
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--border-default);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: var(--bg-surface);
   font-size: var(--font-label);
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
   cursor: pointer;
-}
-
-.button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+  transition:
+    background-color var(--motion-fast) ease-out,
+    border-color var(--motion-fast) ease-out,
+    box-shadow var(--motion-fast) ease-out;
 }
 
 .primary {
-  border-color: var(--bg-primary);
   background: var(--bg-primary);
+  box-shadow: var(--shadow-primary-sm);
   color: var(--text-on-primary);
 }
 
+.primary:hover {
+  background: var(--primary-100-hover);
+  box-shadow: var(--shadow-primary-regular);
+}
+
 .secondary {
-  color: var(--text-primary);
+  border-color: var(--border-control);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-strong);
+}
+
+.secondary:hover {
+  border-color: var(--primary-100);
+  background: var(--primary-200-wash);
 }
 
 .ghost {
-  border-color: transparent;
-  color: var(--text-secondary);
+  background: transparent;
+  color: var(--text-accent);
+}
+
+.ghost:hover {
+  background: var(--primary-200-soft);
+  color: var(--primary-100);
 }
 
 .danger {
+  border-color: var(--text-danger);
+  background: var(--bg-surface);
   color: var(--text-danger);
+}
+
+.danger:hover {
+  background: var(--bg-danger);
+}
+
+.dangerSolid {
+  background: var(--bg-danger-solid);
+  color: var(--text-on-primary);
+}
+
+.dangerSolid:hover {
+  background: var(--bg-danger-solid-hover);
+}
+
+.button:disabled {
+  border-color: var(--border-neutral);
+  background: var(--bg-neutral);
+  box-shadow: none;
+  color: var(--text-neutral);
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .button {
+    min-height: 2.75rem;
+  }
 }

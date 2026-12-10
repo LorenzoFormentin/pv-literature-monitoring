@@ -17,13 +17,7 @@ import { useCaseList } from "./useCaseList";
 const openJournal = (j: JournalRow) =>
   `/adverse-events?view=article&journal_id=${j.journal_id ?? noJournal}`;
 const counted = (value: number, tone: Tone) =>
-  value ? (
-    <Badge tone={tone} dot={false}>
-      {value}
-    </Badge>
-  ) : (
-    <span className="muted">0</span>
-  );
+  value ? <Badge tone={tone}>{value}</Badge> : <span className="muted">0</span>;
 
 const COLUMNS: Column<JournalRow>[] = [
   {

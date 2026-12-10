@@ -6,13 +6,9 @@ import {
   journalName,
   type EventRow,
 } from "../../lib/caseList";
+import { TYPE_LABELS } from "../../lib/cases";
 import { formatDay } from "../../lib/format";
-import {
-  ListPriority,
-  ListSeriousness,
-  StatusBadge,
-  TypeLabel,
-} from "./badges";
+import { ListPriority, ListSeriousness, StatusBadge } from "./badges";
 import { ReportDownload } from "./ReportDownload";
 import styles from "./cases.module.css";
 
@@ -40,7 +36,13 @@ export const EVENT_COLUMNS: Column<EventRow>[] = [
   {
     header: "Type",
     sortKey: "type",
-    cell: (r) => <TypeLabel type={r.type} />,
+    cell: (r) => (
+      <span
+        className={r.type === "possible_duplicate" ? styles.strong : "muted"}
+      >
+        {TYPE_LABELS[r.type]}
+      </span>
+    ),
   },
   {
     header: "Status",

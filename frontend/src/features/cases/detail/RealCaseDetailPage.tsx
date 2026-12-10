@@ -1,13 +1,17 @@
-import { Badge } from "../../../components/ui/Badge";
 import { ButtonLink } from "../../../components/ui/Button";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import layout from "../../../components/ui/Layout.module.css";
+import { Loading } from "../../../components/ui/Loading";
 import { Notice } from "../../../components/ui/Notice";
 import { PageHeader } from "../../../components/ui/PageHeader";
-import { TYPE_LABELS } from "../../../lib/cases";
 import { caseNumber } from "../../../lib/caseList";
 import { NotFoundPage } from "../../NotFoundPage";
-import { ListPriority, ListSeriousness, StatusBadge } from "../badges";
+import {
+  ListPriority,
+  ListSeriousness,
+  StatusBadge,
+  TypeLabel,
+} from "../badges";
 import { RejectDialog } from "../RejectDialog";
 import { ReportDownload } from "../ReportDownload";
 import { ArticleCard } from "./ArticleCard";
@@ -83,7 +87,7 @@ export function RealCaseDetailPage({ id }: { id: number }) {
         <Button onClick={() => void reload()}>Retry</Button>
       </>
     );
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <Loading />;
   const record = data.case;
   const open =
     record.status === "to_be_reviewed" || record.status === "in_progress";
@@ -97,7 +101,7 @@ export function RealCaseDetailPage({ id }: { id: number }) {
         badges={
           <>
             <StatusBadge status={record.status} />
-            <Badge dot={false}>{TYPE_LABELS[record.type]}</Badge>
+            <TypeLabel type={record.type} />
             {record.priority && (
               <ListPriority value={record.priority} suffix=" priority" />
             )}
@@ -109,6 +113,7 @@ export function RealCaseDetailPage({ id }: { id: number }) {
             <>
               <Button
                 icon="x"
+                variant="danger"
                 disabled={busy}
                 onClick={() => void openReject()}
               >
@@ -155,7 +160,7 @@ export function RealCaseDetailPage({ id }: { id: number }) {
         rejectError && <ErrorText>{rejectError}</ErrorText>
       )}
       {record.type === "possible_duplicate" && (
-        <Notice title="Possible duplicate">
+        <Notice title="Possible duplicate" tone="warning">
           <ButtonLink to={`/duplicates/${id}`}>
             Open duplicate review
           </ButtonLink>

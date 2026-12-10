@@ -18,9 +18,7 @@ function recordName(level: DuplicateRow["level"], id: number) {
 const columns: Column<DuplicateRow>[] = [
   {
     header: "Level",
-    cell: (row) => (
-      <Badge dot={false}>{row.level === "case" ? "Case" : "Article"}</Badge>
-    ),
+    cell: (row) => <Badge>{row.level === "case" ? "Case" : "Article"}</Badge>,
   },
   {
     header: "Record",

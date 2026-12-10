@@ -6,33 +6,78 @@
   gap: var(--space-5);
   height: 100dvh;
   overflow-y: auto;
-  padding: var(--space-5) var(--space-4);
-  border-right: 1px solid var(--border-default);
+  padding: var(--space-5) var(--space-3);
+  background: var(--primary-100);
+  color: var(--side-text);
+}
+
+.sidebar :focus-visible {
+  outline-color: var(--focus-on-dark);
+}
+
+.nav,
+.bottom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .nav {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: var(--space-1);
+}
+
+.bottom {
+  margin-top: auto;
 }
 
 .item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-md);
-  color: var(--text-secondary);
-}
-
-.item:global(.active) {
-  background: var(--bg-accent);
-  color: var(--text-accent);
+  color: var(--side-muted);
   font-weight: 500;
 }
 
-.bottom {
-  display: grid;
-  margin-top: auto;
+.item > :first-child {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.item:hover {
+  background: var(--side-hover);
+  color: var(--text-on-primary);
+}
+
+.item:global(.active) {
+  background: var(--side-active);
+  color: var(--text-on-primary);
+  font-weight: 600;
+}
+
+.item:global(.active) > :first-child {
+  color: var(--primary-200);
+}
+
+@media (max-width: 63.9375rem) {
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: min(15rem, 85vw);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform var(--motion-base) ease-out,
+      visibility var(--motion-base);
+  }
+
+  /* No visibility transition while opening, or the first link could not take the focus. */
+  .open {
+    visibility: visible;
+    transform: none;
+    transition: transform var(--motion-base) ease-out;
+  }
 }

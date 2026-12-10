@@ -23,14 +23,10 @@ function Value({ field }: { field: FieldInfo }) {
     <span className={styles.value}>
       {field.value}
       <References numbers={field.passages} />
-      {field.proposal && (
-        <Badge tone="info" dot={false}>
-          Model proposal · to confirm
-        </Badge>
-      )}
+      {field.proposal && <Badge tone="info">Model proposal · to confirm</Badge>}
       {field.edited && (
         <>
-          <Badge dot={false}>Edited</Badge>
+          <Badge>Edited</Badge>
           <span className="caption">Model proposed: {field.ai_value}</span>
         </>
       )}

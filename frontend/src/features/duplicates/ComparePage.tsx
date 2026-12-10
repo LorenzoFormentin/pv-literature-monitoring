@@ -94,7 +94,7 @@ function ComparisonView({
       <PageHeader
         title={`Possible duplicate · ${record(left)} and ${record(right)}`}
         back={back}
-        badges={<Badge dot={false}>{data.state.replaceAll("_", " ")}</Badge>}
+        badges={<Badge>{data.state.replaceAll("_", " ")}</Badge>}
       />
       <ErrorText>{error}</ErrorText>
       {data.responsibility && data.state === "pending" && (

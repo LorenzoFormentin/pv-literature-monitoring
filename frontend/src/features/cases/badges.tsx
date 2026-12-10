@@ -1,5 +1,5 @@
 import { Badge, type Tone } from "../../components/ui/Badge";
-import { Icon } from "../../components/ui/Icon";
+import type { IconName } from "../../components/ui/Icon";
 import {
   STATUS_LABELS,
   TYPE_LABELS,
@@ -14,16 +14,33 @@ import {
 } from "../../lib/caseList";
 import styles from "./cases.module.css";
 
-const STATUS_TONES: Record<CaseStatus, Tone> = {
-  to_be_reviewed: "accent",
-  in_progress: "info",
-  approved: "success",
-  excluded_rejected: "neutral",
-  excluded_duplicate: "neutral",
+const STATUS: Record<CaseStatus, [Tone, IconName]> = {
+  to_be_reviewed: ["info", "circle"],
+  in_progress: ["warning", "half"],
+  approved: ["success", "check-circle"],
+  excluded_rejected: ["neutral", "x-circle"],
+  excluded_duplicate: ["neutral", "git-compare"],
 };
 
 export function StatusBadge({ status }: { status: CaseStatus }) {
-  return <Badge tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Badge>;
+  const [tone, icon] = STATUS[status];
+  return (
+    <Badge tone={tone} icon={icon}>
+      {STATUS_LABELS[status]}
+    </Badge>
+  );
+}
+
+type Level = "high" | "medium" | "low";
+
+/** Priority looks different from seriousness on purpose: signal bars on white. */
+function Priority({ level, label }: { level: Level; label: string }) {
+  const bars = { high: "bars-3", medium: "bars-2", low: "bars-1" } as const;
+  return (
+    <Badge tone="priority" icon={bars[level]} iconClassName={styles[level]}>
+      {label}
+    </Badge>
+  );
 }
 
 export function PriorityBadge({
@@ -35,28 +52,34 @@ export function PriorityBadge({
 }) {
   if (!priority) return <span className="muted">—</span>;
   return (
-    <Badge tone={priority === "High" ? "warning" : "neutral"}>
-      {priority + suffix}
-    </Badge>
+    <Priority
+      level={priority.toLowerCase() as Level}
+      label={priority + suffix}
+    />
   );
 }
 
 export function SeriousBadge({ serious }: { serious: boolean }) {
   return serious ? (
-    <Badge tone="danger">Serious</Badge>
+    <Badge tone="serious" icon="alert">
+      Serious
+    </Badge>
   ) : (
-    <Badge dot={false}>Non-serious</Badge>
+    <Badge tone="accent" icon="minus">
+      Non-serious
+    </Badge>
   );
 }
 
 export function TypeLabel({ type }: { type: CaseType }) {
+  const duplicate = type === "possible_duplicate";
   return (
-    <span className={styles.type}>
-      <Icon
-        name={type === "possible_duplicate" ? "git-compare" : "file-text"}
-      />
+    <Badge
+      tone={duplicate ? "warning" : "accent"}
+      icon={duplicate ? "git-compare" : "pulse"}
+    >
       {TYPE_LABELS[type]}
-    </span>
+    </Badge>
   );
 }
 
@@ -69,19 +92,20 @@ export function ListPriority({
   suffix?: string;
 }) {
   if (!value) return <span className="muted">—</span>; // closed cases have no priority
-  return (
-    <Badge tone={value === "high" ? "warning" : "neutral"}>
-      {PRIORITY_LABELS[value] + suffix}
-    </Badge>
-  );
+  return <Priority level={value} label={PRIORITY_LABELS[value] + suffix} />;
 }
 
 export function ListSeriousness({ value }: { value: EventRow["seriousness"] }) {
   if (!value) return <span className="muted">Not stated</span>;
-  if (value === "not_serious")
-    return <Badge dot={false}>{SERIOUSNESS_LABELS.not_serious}</Badge>;
+  const [tone, icon] = (
+    {
+      fatal_life_threatening: ["danger", "octagon"],
+      other_serious: ["serious", "alert"],
+      not_serious: ["accent", "minus"],
+    } as const
+  )[value];
   return (
-    <Badge tone={value === "fatal_life_threatening" ? "danger" : "warning"}>
+    <Badge tone={tone} icon={icon}>
       {SERIOUSNESS_LABELS[value]}
     </Badge>
   );

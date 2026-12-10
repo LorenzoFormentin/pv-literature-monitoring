@@ -2,16 +2,22 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  min-width: 0;
   padding: var(--space-5);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
 }
 
+/* The header line runs from edge to edge of the card. */
 .header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-3);
+  margin: 0 calc(-1 * var(--space-5));
+  padding: 0 var(--space-5) var(--space-4);
+  border-bottom: 1px solid var(--border-soft);
 }

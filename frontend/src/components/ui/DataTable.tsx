@@ -101,14 +101,23 @@ export function DataTable<T>({
             {shown.map((row) => (
               <tr key={rowKey(row)}>
                 {columns.map((column) => (
-                  <td key={column.header}>{column.cell(row)}</td>
+                  <td key={column.header} data-label={column.header}>
+                    <div>{column.cell(row)}</div>
+                  </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {shown.length === 0 && <p className={styles.empty}>{empty}</p>}
+      {shown.length === 0 && (
+        <div className={styles.empty}>
+          <span className={styles.emptyIcon} aria-hidden="true">
+            <Icon name="search" />
+          </span>
+          <p>{empty}</p>
+        </div>
+      )}
       {summary && (
         <footer className={styles.footer}>
           <span className="caption">{summary}</span>

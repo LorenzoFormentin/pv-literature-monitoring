@@ -1,11 +1,40 @@
 .bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-6);
-  border-bottom: 1px solid var(--border-default);
+  min-height: 4rem;
+  padding: var(--space-2) var(--space-6);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+/* The blur sits on a layer of its own: on the bar it would trap the fixed notification drawer. */
+.bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg-topbar);
+  backdrop-filter: blur(12px);
+}
+
+.bar:has(details[open]) {
+  z-index: 40;
+}
+
+.menu {
+  display: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-strong);
+  cursor: pointer;
 }
 
 .crumbs,
@@ -13,8 +42,35 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+}
+
+.crumbs {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.crumbs > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .actions {
   margin-inline-start: auto;
+}
+
+@media (max-width: 63.9375rem) {
+  .bar {
+    padding-inline: var(--space-3);
+  }
+
+  .menu {
+    display: grid;
+  }
+}
+
+@media (max-width: 40rem) {
+  .crumbs {
+    display: none;
+  }
 }

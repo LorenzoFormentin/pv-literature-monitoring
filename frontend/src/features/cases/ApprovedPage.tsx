@@ -37,7 +37,7 @@ function SampleApprovedPage() {
         badges={
           <>
             <StatusBadge status="approved" />
-            <Badge dot={false}>{TYPE_LABELS.possible_adverse_case}</Badge>
+            <Badge>{TYPE_LABELS.possible_adverse_case}</Badge>
             <SeriousBadge serious={record.serious} />
           </>
         }

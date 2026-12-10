@@ -1,11 +1,22 @@
 .list {
   display: grid;
-  gap: var(--space-3);
 }
 
 .item {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border-soft);
   overflow-wrap: anywhere;
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.item dd {
+  color: var(--text-strong);
+  font-weight: 500;
 }

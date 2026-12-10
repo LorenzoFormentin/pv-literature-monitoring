@@ -1,26 +1,41 @@
-/* Any number of cards: they share the row and wrap onto new ones. */
+/* Four cards per row, two when the space is short, one on a phone. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-3);
+}
+
+@media (min-width: 80rem) {
+  .grid {
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  }
 }
 
 .item {
   display: grid;
-}
-
-.item > * {
-  gap: var(--space-1);
+  align-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .label {
-  color: var(--text-secondary);
-  font-size: var(--font-label);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  color: var(--text-body);
   font-weight: 500;
+  line-height: 1.3;
 }
 
 .value {
+  color: var(--text-strong);
   font-size: var(--font-stat);
   font-weight: 600;
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  overflow-wrap: anywhere;
 }
