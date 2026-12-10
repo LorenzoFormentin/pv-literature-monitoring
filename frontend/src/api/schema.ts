@@ -1824,6 +1824,12 @@ export interface components {
       article_exact_criteria: string[] | null;
       /** Article Semantic Cosine */
       article_semantic_cosine: number | null;
+      /** Case Field Similarity */
+      case_field_similarity: number | null;
+      /** Case Fields Compared */
+      case_fields_compared: number | null;
+      /** Case Fields Total */
+      case_fields_total: number | null;
       /** Case Weighted Score */
       case_weighted_score: number | null;
       /** Day Zero */

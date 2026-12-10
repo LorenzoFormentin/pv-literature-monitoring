@@ -10,6 +10,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     ForeignKeyConstraint,
     Identity,
@@ -357,6 +358,13 @@ class CaseDuplicateCandidate(Base):
             "origin_case_id IN (case_low_id, case_high_id)", name="ck_duplicate_case_origin"
         ),
         UniqueConstraint("case_low_id", "case_high_id", name="uq_duplicate_cases"),
+        CheckConstraint(
+            "(field_similarity IS NULL"
+            " OR (field_similarity >= 0 AND field_similarity <= 1 AND fields_compared > 0))"
+            " AND (fields_compared IS NULL"
+            " OR (fields_compared >= 0 AND fields_total >= fields_compared))",
+            name="ck_case_pair_field_similarity",
+        ),
     )
 
     id: Mapped[int] = pk()
@@ -365,6 +373,11 @@ class CaseDuplicateCandidate(Base):
     origin_case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"))
     search_run_id: Mapped[int | None] = mapped_column(ForeignKey("search_runs.id"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # T32 (ADR 0032): equal-weight field similarity, written once when the pair is created.
+    # All null: pair older than T32. fields_compared null: not computed (service error).
+    field_similarity: Mapped[float | None] = mapped_column(Float)
+    fields_compared: Mapped[int | None] = mapped_column(Integer)
+    fields_total: Mapped[int | None] = mapped_column(Integer)
 
 
 class CaseDuplicateEvidence(Base):

@@ -61,3 +61,8 @@ deployment, the full DEV stack and a live source crawl still need verification.
 
 References: [Qdrant collection configuration](https://api.qdrant.tech/api-reference/collections/get-collection),
 [Qdrant upsert confirmation](https://api.qdrant.tech/api-reference/points/upsert-points).
+
+## Later changes
+
+- T32 (ADR 0032): when T22 detection creates a case pair, the values of up to 16 case fields go to the
+  embeddings service for the "Similarity" column. The case document of this ADR (4 fields) is unchanged.

@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 from fakes import FakeEmbeddings, FakeLLM
 from fastapi import HTTPException
-from sqlalchemy import func, select, text
+from sqlalchemy import func, insert, select, text
 from sqlalchemy.orm import Session
 from test_postgres import new_case
 
@@ -864,13 +864,14 @@ def test_migration_0013_preserves_t21_and_immutable_evidence(engines, drop_notif
                 {"id": original_id},
             ).one()
             assert original == (*article_ids, article_ids[0], {"synthetic": True})
-            candidate = CaseDuplicateCandidate(
-                case_low_id=a_id, case_high_id=b_id, origin_case_id=a_id
+            # Only the columns of revision 0013: later ones (T32, 0021) do not exist yet.
+            candidate_id = db.scalar(
+                insert(CaseDuplicateCandidate)
+                .values(case_low_id=a_id, case_high_id=b_id, origin_case_id=a_id)
+                .returning(CaseDuplicateCandidate.id)
             )
-            db.add(candidate)
-            db.flush()
             evidence = CaseDuplicateEvidence(
-                candidate_id=candidate.id,
+                candidate_id=candidate_id,
                 origin_case_id=a_id,
                 fingerprint=uuid4().hex,
                 details={},

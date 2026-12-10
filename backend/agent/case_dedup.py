@@ -15,7 +15,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
 from agent.article_dedup import fingerprint
-from agent.case_similarity import PARAMETERS, Catalog, Policy, compare, input_identity
+from agent.case_schema import load_fields
+from agent.case_similarity import (
+    PARAMETERS,
+    Catalog,
+    FieldSimilarity,
+    Policy,
+    compare,
+    field_similarities,
+    input_identity,
+)
 from agent.indexing import (
     LEASE,
     MAX_ATTEMPTS,
@@ -207,7 +216,7 @@ def audit(db, action, case_id, article_id, run_id, details, *, agent_details=Non
     )
 
 
-def persist(db, origin, peer, run_id, details, policy_hash, catalog_version):
+def persist(db, origin, peer, run_id, details, policy_hash, catalog_version, similarity=None):
     low, high = sorted((origin, peer), key=lambda case: case.case_id)
     identity = fingerprint(
         [
@@ -224,6 +233,14 @@ def persist(db, origin, peer, run_id, details, policy_hash, catalog_version):
             case_high_id=high.case_id,
             origin_case_id=origin.case_id,
             search_run_id=run_id,
+            # T32: written once, with the pair; a pair that exists keeps its first value.
+            **dict(
+                zip(
+                    ("field_similarity", "fields_compared", "fields_total"),
+                    similarity or (None, None, None),
+                    strict=True,
+                )
+            ),
         )
         .on_conflict_do_nothing(constraint="uq_duplicate_cases")
         .returning(CaseDuplicateCandidate.id)
@@ -545,8 +562,57 @@ def compare_cases(
     return matches, coverage, pending, progress
 
 
+def new_pair_similarities(
+    session, origin_id: int, peer_ids, embeddings
+) -> dict[int, FieldSimilarity]:
+    """Field similarity (T32, ADR 0032) of the pairs this comparison would create. Read in a short
+    session, computed before the write transaction: no lock is held during the network call.
+    Pairs that already exist are left out: their value is never recomputed."""
+    if not peer_ids or embeddings is None:
+        return {}
+    ids = sorted({origin_id, *peer_ids})
+    with session() as db:
+        existing = set(
+            db.execute(
+                select(
+                    CaseDuplicateCandidate.case_low_id, CaseDuplicateCandidate.case_high_id
+                ).where(
+                    CaseDuplicateCandidate.case_low_id.in_(ids),
+                    CaseDuplicateCandidate.case_high_id.in_(ids),
+                )
+            ).all()
+        )
+        new = [peer for peer in peer_ids if tuple(sorted((origin_id, peer))) not in existing]
+        if not new:
+            return {}
+        try:
+            fields = load_fields(db)
+        except ValueError:
+            return {peer: (None, None, 0) for peer in new}
+        values: dict[int, dict] = {case_id: {} for case_id in ids}
+        for case_id, key, state, operator, ai in db.execute(
+            select(
+                CaseField.case_id,
+                CaseSchema.field_key,
+                CaseField.correction_state,
+                CaseField.operator_value,
+                CaseField.ai_value,
+            )
+            .join(CaseSchema, CaseSchema.id == CaseField.field_id)
+            .where(CaseField.case_id.in_(ids), CaseSchema.field_key.in_(fields.keys))
+        ):
+            values[case_id][key] = effective_value(state, operator, ai)
+    return field_similarities(
+        {peer: (values[origin_id], values[peer]) for peer in new}, fields.keys, embeddings
+    )
+
+
 def process_comparison(
-    session, qdrant: QdrantClient, policy: Policy, expected_space: str | None = None
+    session,
+    qdrant: QdrantClient,
+    policy: Policy,
+    expected_space: str | None = None,
+    embeddings=None,
 ) -> bool:
     if not policy.active:
         return False
@@ -595,6 +661,7 @@ def process_comparison(
             diagnostics={},
             origin_ineligible=True,
         )
+    similarities = new_pair_similarities(session, case_id, sorted(matches), embeddings)
     now = datetime.now(UTC)
     with session() as db:
         # Acquire case rows before the job, following the review and clinical write order.
@@ -651,6 +718,7 @@ def process_comparison(
                 },
                 policy_hash,
                 catalog.version,
+                similarities.get(key),
             )
         diagnostics = coverage["diagnostics"]
         revisions = {
