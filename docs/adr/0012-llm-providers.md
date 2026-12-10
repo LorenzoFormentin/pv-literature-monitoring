@@ -89,6 +89,10 @@ keyword_prefilter (plan 6 and 10), and none of them calls a model: the first one
 **2026-12-06 – T15 built the first model call** (ADR 0014): outcomes become article states there, `too_long` was added
 provisionally, and the time limits were kept. Nothing was run against Azure.
 
+**2026-12-10 – T28 records the tokens** (ADR 0030): `CallInfo.agent_details` now also carries `input_tokens` and
+`output_tokens` as the service reports them, optional, so the audit event of each call shows its cost in tokens.
+Before, they were only in the worker logs. A failed call keeps the tokens it reported.
+
 ## Sources
 
 Microsoft Learn, read on 2026-12-05:
