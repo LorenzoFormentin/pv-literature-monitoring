@@ -2,21 +2,21 @@
 
 ## Design
 
-- Vite + React + TypeScript (strict). Everything visual follows the Figma (source order in the root CLAUDE.md).
-  Colors, type and spacing come from its variables, kept as CSS custom properties in one tokens file: no
-  hardcoded colors elsewhere.
-- The Figma may still change: build page structure and navigation first, do not treat details as final, and keep
-  every screen easy to rearrange. Missing material → `TODO(info-mancante)` and ask.
-- Sign-in differs from the Figma on purpose: its "company SSO" button is only an example. Keep the card layout and
-  use one passphrase field and a role dropdown (`user` / `superadmin`). API: `POST /auth/login`, `GET /auth/me`,
-  `POST /auth/logout` (ADR 0005).
+- Vite + React + TypeScript (strict). Everything visual follows the Clinical Teal design (root CLAUDE.md, ADR 0034).
+  Colors, type and spacing are CSS custom properties in `src/styles/tokens.css`: no hardcoded colors elsewhere.
+- Reuse the shared components in `src/components/ui/`; screens should not restyle buttons, badges, cards or tables.
+  Status, priority and seriousness always show an icon and a text, never color alone. Icons are the SVG files in
+  `src/assets/icons/`. Font: Inter Tight, bundled.
+- Missing material → `TODO(info-mancante)` and ask.
+- Sign-in uses one passphrase field and the role as radio buttons (`user` / `superadmin`). API: `POST /auth/login`,
+  `GET /auth/me`, `POST /auth/logout` (ADR 0005).
 
 ## Responsive, always
 
-- No fixed sizes: never set widths or heights in px for layout. Keep the Figma proportions with `fr`, `%`, `rem`,
-  `minmax()`, `clamp()`, flex and grid; content decides heights. Hairline borders (1px) are fine.
-- Pages and elements adapt to their content and to the window: grids wrap, side panels drop below, wide tables
-  scroll inside their own box. No dedicated narrow-screen (phone) layout is required.
+- No fixed sizes: never set widths or heights in px for layout. Use `fr`, `%`, `rem`, `minmax()`, `clamp()`, flex and
+  grid; content decides heights. Hairline borders, focus rings and effects in px are fine.
+- Check down to 375 px: below 64rem the sidebar becomes a slide-in menu, below 80rem `DataTable` rows stack as records
+  (each cell shows its column name), grids wrap and side panels drop below.
 - The dashboard will gain more statistics: cards come from a list and the grid takes any number of them.
 
 ## Code
