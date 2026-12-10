@@ -32,7 +32,7 @@
   (`/duplicates/:level/:id`), and a legacy numeric case URL filters the queue. Use backend-provided
   exclusion options and review versions (ADR 0022). The Duplicates "Similarity" cell comes from
   `lib/duplicateSimilarity.ts` (four states, ADR 0032). The Dashboard reads the API
-  (`lib/dashboard.ts`; its work queue is the T17 event list with `QUEUE_DEFAULTS`); times are shown in UTC (ADR 0018).
+  (`lib/dashboard.ts`; its work queue is the first 10 open cases, `QUEUE_QUERY`, without filters, as in the design); times are shown in UTC (ADR 0018).
 - API types are generated from the backend OpenAPI schema: after an API change run, from the repo root,
   `(cd backend && uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))" > ../frontend/openapi.json)`,
   then `npm run api:types` here (a backend test fails while they differ); section visibility follows the role the backend returns.
