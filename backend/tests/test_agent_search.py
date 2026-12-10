@@ -519,6 +519,12 @@ def test_the_next_search_starts_where_the_last_succeeded_one_began(world: World)
     from agent.discover import last_search_start
 
     assert last_search_start(world.db) is None
+    empty = SearchRun(
+        trigger="manual", outcome="succeeded", source_ids=[], finished_at=datetime.now(UTC)
+    )  # no source was read
+    world.db.add(empty)
+    world.db.commit()
+    assert last_search_start(world.db) is None
     world.scraper.add("new", "first", "Fictozen.")
     run = world.search()
     assert run.outcome == "succeeded"
