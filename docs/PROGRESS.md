@@ -34,7 +34,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T27 Help guides and email support | Done | #28 | Five Figma guides and DEV-only Mailpit ticket workflow. See ADR 0026 and T27_VERIFICATION.md. Functional, privacy and operational decisions await PV-team ratification. |
 | T29 Seriousness levels and computed priority | Done, not verified with a real model | #29 | Requester decision of 2026-12-09 (DEV). Three seriousness levels decided by the model from the event, priority = 0.6 × age (cap 15 days) + 0.4 × seriousness computed on every read for open cases, migration 0019, prompt `case_extraction/v2`, rules `v2.json`. 648 backend passes and 11 skips (as before), 67 Vitest passes. Not verified with a real model. ADR 0027. |
 | T30 Window since last search, safety information, approval of real cases | Done, not verified with a real model | #31 | ADR 0029; migration 0020; screening prompt v2 |
-| T28 Golden set, end-to-end test, calibration tools | In progress (calibration deferred to T28b) | — | Branch `feat/T28-golden-set` |
+| T28 Golden set, end-to-end test, calibration tools | In review; real checks A1–A4 not run yet, calibration is T28b | — | Format `golden-set/v1` and validator, blind CSV sheets for Italian Excel, plan §11 metrics, end-to-end test on a synthetic set ("synthetic baseline"), manual calibration and prompt regression tools that only propose, optional tokens in `agent_details`, procedure for a separate local stack. ADR 0030 |
 
 T24 focused follow-ups covered Block 1 concurrency, Block 2 report recovery
 and Block 3 checkpoint recovery. Block 3 moved the duplicate-to-clinical
@@ -144,6 +144,16 @@ coverage and distinguishes retryable Word attempt failures from terminal ones.
   unverified case profiles in a controlled operation. T23 owns late review behavior and T24
   owns refresh after clinical edits. Confirm access, retention, Azure and data handling before
   operational use.
+
+- **T28 real checks (A1–A4)** run one at a time with the requester's OK, on a separate local stack (`infra/README.md`):
+  `check_azure`, the three adapters on the real sites (PDF downloaded twice), a first search in two phases (at most 30
+  articles reach the model, 1.5 million input tokens), embeddings and dedup without activating anything.
+- **T28b:** annotated golden set (annotators, second reviewer, size, how it is shared: TODO(info-mancante)), then the
+  calibration of the three article thresholds (`title_abstract_both`, `mixed`, `title_both`), the case weights,
+  threshold, coverage floors, tolerances and retrieval, with `evaluation.calibrate` (ADR 0030).
+- **Tokens** are recorded in `agent_details` since T28; events of earlier runs have none. Costs in money are out of
+  scope.
+- **PV ratification** of T21–T30, final criteria and case fields, and patient data retention are still open.
 
 ## Technical backlog
 

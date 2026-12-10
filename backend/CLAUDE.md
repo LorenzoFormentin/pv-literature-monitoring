@@ -78,3 +78,12 @@ Use the versioned projection for live queries, snapshot capture and access reval
 audit payloads internal. Captures use a fresh PostgreSQL REPEATABLE READ session with bounded work.
 Keep artifact claims separate by format and verify bytes and commit audit before download.
 See ADR 0025 and the operational recovery instructions in `infra/README.md`.
+
+## Golden set and evaluation (T28)
+
+`evaluation/` holds the golden set format, operator sheets, metrics, calibration proposals and prompt regression
+(ADR 0030). It is deliberately not in `.dockerignore` or the `Dockerfile`: run it mounted read-only into a one-off
+worker (`infra/README.md`). The tools read the database and never write it, never edit a configuration file, and
+write real golden data only under `STORAGE_PATH/golden/`. Only synthetic sets go in git (`tests/golden/`).
+Synthetic results are a "synthetic baseline". `agent_details` may carry `input_tokens` / `output_tokens`; the
+Activity log projection must not read them without a new version.

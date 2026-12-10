@@ -14,7 +14,9 @@ If a request conflicts with the plan, stop and ask.
 
 **State on 2026-12-10:** T01-T27, T29 and T30 are done and merged (last: T12 in PR #30, T29 in PR #29, T30 in PR #31).
 T13, T15, T16, T29 and T30 are **not verified against Azure**; T14 and the T12 adapters are **not verified on a real
-source**. T28 is in progress on `feat/T28-golden-set`; the calibration on an annotated golden set is T28b.
+source**. T28 (in review) adds the golden set format, operator sheets, plan §11 metrics, an end-to-end test on a
+synthetic set and manual calibration tools in `backend/evaluation/` (ADR 0030); the calibration on an annotated golden
+set is T28b.
 Works today: stack, database with append-only audit, demo sign-in, scheduled/manual search running the agent graph
 (discover, fetch, extract text, keyword pre-filter, LLM screening, case extraction; ADR 0013–0015), adapters `ojs`
 (AIPO), `zadig` and `ars_toscana` (ADR 0011, 0028) with `infra/scripts/seed.sh`, LLM and embedding providers with
