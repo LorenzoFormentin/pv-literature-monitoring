@@ -44,6 +44,10 @@ class PairRow(BaseModel):
     article_exact_criteria: list[str] | None
     article_semantic_cosine: float | None
     case_weighted_score: float | None
+    # T32 (ADR 0032): equal-weight field similarity of a case pair; None for articles.
+    case_field_similarity: float | None
+    case_fields_compared: int | None
+    case_fields_total: int | None
 
 
 def detected_late(detected, run_id, origin_article_id, *correlates):  # noqa: ANN001, ANN002, ANN201
@@ -142,6 +146,9 @@ def pending_pairs(rules: PriorityRules):  # noqa: ANN201
             exact.label("article_exact_criteria"),
             cosine.label("article_semantic_cosine"),
             literal(None).label("case_weighted_score"),
+            literal(None).label("case_field_similarity"),
+            literal(None).label("case_fields_compared"),
+            literal(None).label("case_fields_total"),
         )
         .select_from(article)
         .join(al, al.id == article.article_low_id)
@@ -160,6 +167,9 @@ def pending_pairs(rules: PriorityRules):  # noqa: ANN201
             literal(None).label("article_exact_criteria"),
             literal(None).label("article_semantic_cosine"),
             weighted.label("case_weighted_score"),
+            case.field_similarity.label("case_field_similarity"),
+            case.fields_compared.label("case_fields_compared"),
+            case.fields_total.label("case_fields_total"),
         )
         .select_from(case)
         .join(cl, cl.id == case.case_low_id)

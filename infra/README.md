@@ -359,6 +359,10 @@ region or Data Zone. Run the existing Azure check with its synthetic text and se
 output. Qdrant collections are created on first use. Rebuild and restart the worker and scraper
 when deploying the T20 changes.
 
+With `INDEXING_ENABLED=true` and an active case policy, T32 also sends the values of up to 16 case fields to the
+embeddings service when a case pair is detected (the "Similarity" column, ADR 0032). Confirm that the data
+processing agreement covers them before enabling it for real cases.
+
 Requeue a single existing record from PowerShell after correcting the cause of the failure
 (replace `42` with its PostgreSQL ID and use `cases` for a case):
 

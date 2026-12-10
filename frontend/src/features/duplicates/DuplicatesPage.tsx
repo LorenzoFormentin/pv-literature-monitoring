@@ -8,6 +8,7 @@ import { ErrorText } from "../../components/ui/ErrorText";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useResource } from "../../components/useResource";
 import { caseNumber } from "../../lib/caseList";
+import { similarityText } from "../../lib/duplicateSimilarity";
 import { DuplicateFilters } from "./DuplicateFilters";
 
 function recordName(level: DuplicateRow["level"], id: number) {
@@ -55,6 +56,10 @@ const columns: Column<DuplicateRow>[] = [
           .join(" · ") || "Evidence unavailable"
       );
     },
+  },
+  {
+    header: "Similarity",
+    cell: similarityText,
   },
   {
     header: "Detected",

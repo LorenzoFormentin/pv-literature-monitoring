@@ -12,6 +12,7 @@ from typing import Literal, NamedTuple, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from agent.article_dedup import fingerprint
+from agent.providers import LLMError
 
 PARAMETERS = (
     "active_substance",
@@ -258,3 +259,67 @@ def input_identity(policy: Policy, values: dict, substance: Substance, reference
             references.get("active_substance"),
         ]
     return inputs
+
+
+# --- Field similarity (T32, ADR 0032): information for the operator, never a decision. ---
+
+# (similarity, fields compared, fields total)
+FieldSimilarity = tuple[float | None, int | None, int]
+
+
+def field_text(value: object) -> str | None:
+    """The text embedded for one field value; None when the field is empty."""
+    if isinstance(value, str):
+        return " ".join(value.split()) or None
+    if isinstance(value, list):
+        items = sorted({" ".join(item.split()) for item in value if isinstance(item, str)} - {""})
+        return ", ".join(items) or None
+    return None if value is None else " ".join(str(value).split()) or None
+
+
+def _cosine(left: list[float], right: list[float]) -> float:
+    dot = sum(a * b for a, b in zip(left, right, strict=True))
+    norms = sum(a * a for a in left) ** 0.5 * sum(b * b for b in right) ** 0.5
+    if not norms:
+        raise ValueError("Zero vector")
+    return dot / norms
+
+
+def field_similarities(
+    pairs: dict[int, tuple[dict, dict]], keys: list[str], embeddings
+) -> dict[int, FieldSimilarity]:
+    """Equal weight for every active field: one cosine per field filled in both cases, then the
+    simple mean. Identical texts count 1 without a call; negative cosines count 0. All texts go
+    in one `embed` call; if it fails, every pair is "not computed" (compared None), never 0."""
+    texts = {}
+    compared = {}
+    for key, (left, right) in pairs.items():
+        both = [(field_text(left.get(f)), field_text(right.get(f))) for f in keys]
+        compared[key] = [(a, b) for a, b in both if a and b]
+        texts.update({t: None for a, b in compared[key] if a != b for t in (a, b)})
+    vectors: dict[str, list[float]] = {}
+    failed = False
+    if texts:
+        try:
+            result = embeddings.embed(list(texts))
+            if len(result.vectors) != len(texts):
+                raise ValueError("Wrong number of vectors")
+            vectors = dict(zip(texts, result.vectors, strict=True))
+        except (LLMError, ValueError):
+            failed = True
+    results: dict[int, FieldSimilarity] = {}
+    for key, fields in compared.items():
+        if not fields:
+            results[key] = (None, 0, len(keys))
+            continue
+        try:
+            if failed and any(a != b for a, b in fields):
+                raise ValueError("Not computed")
+            cosines = [
+                1.0 if a == b else max(0.0, _cosine(vectors[a], vectors[b])) for a, b in fields
+            ]
+        except ValueError:
+            results[key] = (None, None, len(keys))
+            continue
+        results[key] = (min(1.0, sum(cosines) / len(cosines)), len(fields), len(keys))
+    return results

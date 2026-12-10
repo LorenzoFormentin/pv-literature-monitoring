@@ -87,3 +87,11 @@ worker (`infra/README.md`). The tools read the database and never write it, neve
 write real golden data only under `STORAGE_PATH/golden/`. Only synthetic sets go in git (`tests/golden/`).
 Synthetic results are a "synthetic baseline". `agent_details` may carry `input_tokens` / `output_tokens`; the
 Activity log projection must not read them without a new version.
+
+## Field similarity of case pairs (T32)
+
+`agent/case_similarity.py: field_similarities` gives equal weight to every active `case_schema` field (one
+cosine per field filled in both cases, then the mean). `process_comparison` computes it for new pairs only,
+after `compare_cases` and before the write transaction (no lock during the network call), and `persist` writes it
+once on insert. It is information only: never use it in detection, scoring or decisions. A service error leaves
+`fields_compared` null ("Not computed"), never 0. See ADR 0032.

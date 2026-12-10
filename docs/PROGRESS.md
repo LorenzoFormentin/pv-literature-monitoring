@@ -34,7 +34,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T27 Help guides and email support | Done | #28 | Five Figma guides and DEV-only Mailpit ticket workflow. See ADR 0026 and T27_VERIFICATION.md. Functional, privacy and operational decisions await PV-team ratification. |
 | T29 Seriousness levels and computed priority | Done, not verified with a real model | #29 | Requester decision of 2026-12-09 (DEV). Three seriousness levels decided by the model from the event, priority = 0.6 × age (cap 15 days) + 0.4 × seriousness computed on every read for open cases, migration 0019, prompt `case_extraction/v2`, rules `v2.json`. 648 backend passes and 11 skips (as before), 67 Vitest passes. Not verified with a real model. ADR 0027. |
 | T30 Window since last search, safety information, approval of real cases | Done, not verified with a real model | #31 | ADR 0029; migration 0020; screening prompt v2 |
-| T28 Golden set, end-to-end test, calibration tools | In review; real checks A1–A4 not run yet, calibration is T28b | #32 | Format `golden-set/v1` and validator, blind CSV sheets for Italian Excel, plan §11 metrics, end-to-end test on a synthetic set ("synthetic baseline"), manual calibration and prompt regression tools that only propose, optional tokens in `agent_details`, procedure for a separate local stack. ADR 0030 |
+| T32 "Similarity" column in the Duplicates list | In review | #34 | Requester's request outside the plan (T31 is taken by PR #33). Equal-weight field similarity of a case pair (one cosine per active `case_schema` field filled in both cases, then the mean), computed once when T22 detection creates the pair, under `INDEXING_ENABLED`; migration 0021; the cell shows the value, "No fields to compare", "Not computed" or "—"; detection, weighted score and decisions unchanged. ADR 0032 |
+| T28 Golden set, end-to-end test, calibration tools | Done, calibration pending (T28b); real checks A1–A4 not run yet | #32 | Format `golden-set/v1` and validator, blind CSV sheets for Italian Excel, plan §11 metrics, end-to-end test on a synthetic set ("synthetic baseline"), manual calibration and prompt regression tools that only propose, optional tokens in `agent_details`, procedure for a separate local stack. ADR 0030 |
 
 T24 focused follow-ups covered Block 1 concurrency, Block 2 report recovery
 and Block 3 checkpoint recovery. Block 3 moved the duplicate-to-clinical
@@ -154,6 +155,14 @@ coverage and distinguishes retryable Word attempt failures from terminal ones.
 - **Tokens** are recorded in `agent_details` since T28; events of earlier runs have none. Costs in money are out of
   scope.
 - **PV ratification** of T21–T30, final criteria and case fields, and patient data retention are still open.
+
+- **T32 sends more case data to Azure:** up to 16 case fields go to the embeddings service, no longer only the 4 of
+  the T20 case document (ADR 0019, ADR 0032). **Check with the requester that the data processing agreement covers
+  it.** The similarity reflects the data at detection time and is not updated by later corrections. Embeddings of
+  very short values (sex, age) discriminate poorly. The Figma High/Medium/Low badges, filter and sorting are not
+  built: thresholds are TODO(info-mancante).
+- **PR #33 (T31, crawler limits)** adds `docs/adr/0030-crawler-limits.md`, which collides with ADR 0030 of T28:
+  renumber it before merging.
 
 ## Technical backlog
 

@@ -24,7 +24,7 @@ versioned prompts (ADR 0012), Settings, Dashboard, Adverse events lists and case
 indexing (ADR 0019), article and case duplicate candidates (ADR 0020, 0021), duplicate review and graph resume
 (ADR 0022), clinical review and Word report (ADR 0023), notifications (ADR 0024), Activity log and exports (ADR 0025),
 Help guides and DEV support tickets (ADR 0026), computed priority (ADR 0027), search window since the last search and
-screening `safety_information` (ADR 0029). Screening, extraction, indexing, case explanations and synthetic approval
+screening `safety_information` (ADR 0029), a "Similarity" column in the Duplicates list (T32, in review, ADR 0032). Screening, extraction, indexing, case explanations and synthetic approval
 ship **off** (`.env.example` flags false); the requester states that the terms of use, the data processing agreement
 and the EU region are confirmed, but nothing was verified by a real run yet. The article dedup thresholds are null and
 the case dedup policy is inactive until T28b. The screening criteria and the 16 case fields are placeholders.
@@ -39,6 +39,8 @@ embeddings and dedup; procedure in `infra/README.md`), then T28b.
 | Definitive case fields, priority rules, how to count cases, and day zero (discovery or publication, time zone) with the QPPV | `EXTRACTION_ENABLED=true` |
 | Functional ratification of the prototype `excluded_duplicate` workflow | T23 |
 | Annotated golden set (annotators, reviewer, size, how it is shared) | T28b calibration |
+| Confirmation that the data processing agreement covers up to 16 case fields sent to the embeddings service (T32, ADR 0032; before: 4 fields, ADR 0019) | `INDEXING_ENABLED=true` with an active case policy |
+| Patient data retention and erasure (plan 12) | Real use |
 
 ## How to work with the team
 

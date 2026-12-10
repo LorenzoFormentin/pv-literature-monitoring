@@ -30,7 +30,8 @@
   (`features/cases/detail/`, `lib/caseDetail.ts`);
   `/approve` and `/approved` read the T24 API for real case IDs (ADR 0023). The T23 comparison routes are typed
   (`/duplicates/:level/:id`), and a legacy numeric case URL filters the queue. Use backend-provided
-  exclusion options and review versions (ADR 0022). The Dashboard reads the API
+  exclusion options and review versions (ADR 0022). The Duplicates "Similarity" cell comes from
+  `lib/duplicateSimilarity.ts` (four states, ADR 0032). The Dashboard reads the API
   (`lib/dashboard.ts`; its work queue is the T17 event list with `QUEUE_DEFAULTS`); times are shown in UTC (ADR 0018).
 - API types are generated from the backend OpenAPI schema: after an API change run, from the repo root,
   `(cd backend && uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))" > ../frontend/openapi.json)`,
