@@ -7,7 +7,7 @@ or rolled back together. The action catalogue is closed; later tickets extend it
 from enum import StrEnum
 from typing import Annotated, Literal, NamedTuple, Self
 
-from pydantic import BaseModel, ConfigDict, JsonValue, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
 from sqlalchemy.orm import Session
 
 from app.models import AuditEvent
@@ -197,6 +197,10 @@ class AgentDetails(BaseModel):
     output_hash: NonBlank | None = None
     duration_ms: int | None = None
     outcome: NonBlank | None = None
+    # Optional since T28 (ADR 0030): tokens reported by the service for one AI call, so the cost
+    # per article can be measured. Older events have none. Projections (ADR 0025) never read them.
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
 
 
 class Event(BaseModel):

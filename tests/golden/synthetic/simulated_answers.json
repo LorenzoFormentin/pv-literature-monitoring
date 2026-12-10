@@ -1,0 +1,150 @@
+{
+  "_comment": "What the simulated model answers for each synthetic article (FakeLLM). Invented; errors are on purpose so the metrics are not trivial. In the pipeline S06 never reaches the model (the pre-filter discards it); its answer serves the prompt regression test.",
+  "S01": {
+    "screening": {
+      "decision": "relevant",
+      "reason": "Liver injury after the product.",
+      "excluded_by": [],
+      "passages": [
+        {
+          "block_index": 0
+        }
+      ]
+    },
+    "cases": [
+      {
+        "patient_age": "67 years",
+        "patient_sex": "woman",
+        "active_substance": "examplamine",
+        "dose": "20 mg",
+        "frequency": "daily",
+        "indication": "hypertension",
+        "reported_term": "acute liver injury",
+        "event_outcome": "recovered",
+        "seriousness": "other_serious",
+        "seriousness_criterion": "hospitalisation",
+        "meddra_preferred_term": "Drug-induced liver injury"
+      }
+    ]
+  },
+  "S02": {
+    "screening": {
+      "decision": "relevant",
+      "reason": "Two rashes.",
+      "excluded_by": [],
+      "passages": [
+        {
+          "block_index": 0
+        }
+      ]
+    },
+    "cases": [
+      {
+        "patient_age": "40 years",
+        "patient_sex": "male",
+        "active_substance": "examplamine",
+        "reported_term": "rash",
+        "event_outcome": "resolved",
+        "seriousness": "not_serious"
+      },
+      {
+        "patient_age": "52 years",
+        "patient_sex": "female",
+        "active_substance": "examplamine",
+        "reported_term": "rash",
+        "event_outcome": "resolved",
+        "seriousness": "not_serious"
+      }
+    ]
+  },
+  "S03": {
+    "screening": {
+      "decision": "not_relevant",
+      "reason": "No event attributed to the product.",
+      "excluded_by": [],
+      "passages": [
+        {
+          "block_index": 0
+        }
+      ]
+    }
+  },
+  "S04": {
+    "screening": {
+      "decision": "not_relevant",
+      "reason": "No adverse event.",
+      "excluded_by": [],
+      "passages": [
+        {
+          "block_index": 0
+        }
+      ]
+    }
+  },
+  "S05": {
+    "screening": {
+      "decision": "relevant",
+      "reason": "Mentions the product.",
+      "excluded_by": [],
+      "passages": [
+        {
+          "block_index": 0
+        }
+      ]
+    },
+    "cases": []
+  },
+  "S06": {
+    "screening": {
+      "decision": "not_relevant",
+      "reason": "No medicine.",
+      "excluded_by": [],
+      "passages": [
+        {
+          "block_index": 0
+        }
+      ]
+    }
+  },
+  "S07": {
+    "screening": "unavailable"
+  },
+  "S08": {
+    "screening": {
+      "decision": "relevant",
+      "reason": "Liver injury.",
+      "excluded_by": [],
+      "passages": [
+        {
+          "block_index": 0
+        }
+      ]
+    },
+    "cases": [
+      {
+        "patient_age": "67 years",
+        "patient_sex": "female",
+        "active_substance": "examplamine",
+        "dose": "20 mg",
+        "frequency": "daily",
+        "indication": "hypertension",
+        "reported_term": "acute liver injury",
+        "event_outcome": "recovered",
+        "seriousness": "other_serious",
+        "seriousness_criterion": "hospitalisation"
+      }
+    ]
+  },
+  "S09": {
+    "screening": {
+      "decision": "not_relevant",
+      "reason": "No adverse event.",
+      "excluded_by": [],
+      "passages": [
+        {
+          "block_index": 0
+        }
+      ]
+    }
+  }
+}

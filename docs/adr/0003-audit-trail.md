@@ -29,6 +29,9 @@ which sources it consulted and why, which articles it selected or discarded and 
 - T14: `article.fetch_failed` (reason required), so a failed download leaves a trace (ADR 0013).
 - T16: `article.extracted` and `article.extraction_failed`; the values of the fields are never recorded (ADR 0015).
 - T15: `article.screening_failed` (reason and `new_value` required), so a call that did not judge is visible (ADR 0014).
+- T28: optional `agent_details.input_tokens` and `.output_tokens` in the events of a model call, so the cost per
+  article can be measured. No new action; older events stay valid; the Activity log projection does not read them
+  (ADR 0030, ADR 0025).
 
 ## Limits
 

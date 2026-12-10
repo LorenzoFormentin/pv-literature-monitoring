@@ -16,7 +16,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T09 OCR client and text storage | Done | #9 | Docling behind `OcrClient`, `storage/extracted/<id>.json` with positions, worker job and audit events; PDFs read 5 pages at a time (OCR limit 3g); HTML cleaned; verified on a 187-page report; ADR 0008 |
 | T10 Frontend skeleton, sign-in and navigation | Done | #10 | Every Figma screen as a route with sample data; sign-in and roles work against the API; `frontend` container on 5173; ADR 0009 |
 | T11 Settings: sources, links and products | Done | #11 | API and screens for sources, products, search frequency and manual start; ADR 0010; verified on Windows (stack, tests, browser); not run on macOS |
-| T12 Remaining pilot source adapters | Done, PR #30: `zadig` and `ars_toscana` adapters, source types `news` and `press_release`, `seed.sh` (not run against the live sites by the scraper service) | — | ADR 0028; terms of use stated by the requester, not verified |
+| T12 Remaining pilot source adapters | Done: `zadig` and `ars_toscana` adapters, source types `news` and `press_release`, `seed.sh` (not run against the live sites by the scraper service) | #30 | ADR 0028; terms of use stated by the requester, not verified |
 | T13 LLM and embedding providers, prompt registry | Done, not verified against Azure | #14 | v1 API behind `LLMProvider` / `EmbeddingProvider`, strict structured output, versioned prompts, manual check script; tested with a simulated service; verified on Windows (stack, tests); ADR 0012 |
 | T14 Agent graph: discover, fetch, extract_text, keyword_prefilter | Done, not verified on a real source | #15 | The search job runs the graph with a PostgreSQL checkpointer, one thread per article; `discover` runs outside the graph (deviation from plan §6, node 1); no model called; tested with simulated scraper and OCR, and in containers with real OCR on an invented PDF; verified on Windows; ADR 0013 |
 | T15 llm_screening with versioned criteria | Done, not verified against Azure | #16 | Node after `keyword_prefilter`; criteria in versioned files (placeholder set, no criteria), prompt `screening/v1`, table `screening_results`, `SCREENING_ENABLED` default false; tested with a simulated model and in containers without Azure values; verified on Windows; ADR 0014 |
@@ -26,14 +26,15 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T19 Dashboard | Done | #20 | `GET /dashboard` (numbers, last search, notices) and the page on it; work queue = `/cases` with open statuses by priority; "Approved this week" has no number until T24; "new articles" instead of "articles read"; demo sign-in and opening the Dashboard verified by the operator on Windows; ADR 0018 |
 | T20 Qdrant indexing | Done | #21 | Optional source abstract, transactional indexing jobs and bounded retries. Verified with synthetic records on PostgreSQL and Qdrant 1.20.3. Disabled by default. ADR 0019 |
 | T21 Article duplicate candidates | Done | #22 | Exact matching and deferred semantic matching across and within runs. Pre-merge follow-up preserves deferred modes across Qdrant errors. 366 backend tests passed on Windows with isolated PostgreSQL and Qdrant. Thresholds inactive pending calibration. ADR 0020 |
-| T22 Case duplicate candidates | Merged | #23 | Exact Qdrant batches, deterministic weighted scoring, immutable evidence and asynchronous explanations. 408 backend tests passed after the independent review follow-up on Windows with isolated PostgreSQL 17 and Qdrant 1.20.3, zero failed or skipped. Policy and explanations inactive by default. ADR 0021 |
-| T23 Duplicate review and graph resume | Merged | #24 | Merge `526276bb5849885e243827881dc7e60731bb0fae`; CI #72 and #73 succeeded. Hybrid responsibility derives from case-creation provenance. The synthetic baseline passed 438 backend and 53 frontend tests. The prototype rules require functional ratification. ADR 0022 |
-| T24 Clinical review and Word report | Merged | #25 | Merge `0a37335a2a9c2485d78ed30784e33cb144040c8a`. CI #75 and #76 passed all four jobs. The #75 backend job had 524 passes, 51 skips and zero failures. The final local run had 573 backend passes, zero failures, two POSIX skips covered by five separate Linux tests, and 55 frontend passes. See T24_VERIFICATION.md and ADR 0023. |
-| T25 In-app notifications | Merged | #26 | Merge `ae3d2e79e6173fc80e4bf70be5c739dfca304f52`. CI #78 and #79 each passed all four jobs. Windows backend had 598 passes, zero failures and two POSIX skips covered by nine separate nonprivileged Linux checks. Frontend had 64 Vitest passes. CI #79 backend had 548 passes, 52 skips and zero failures. PV-team ratification remains pending. See T25_VERIFICATION.md and ADR 0024. |
-| T26 Activity log and versioned exports | Merged | #27 | Merge 0c49ab928a499f4ea6b7d7b762e1679c63604c58. Post-merge CI #82 passed all four jobs (572 backend passes, 54 skips and 64 Vitest passes). Pause visibility, historical cursors, download race verification, versioned document metadata and immediate refresh. Follow-up backend had 623 passes, zero failures and three Windows skips verified separately on nonprivileged Linux. Frontend had 64 Vitest passes and Edge passed with both roles. PV ratification remains pending. See T26_VERIFICATION.md and ADR 0025. |
-| T27 Help guides and email support | Implemented and verified locally | — | Five Figma guides and DEV-only Mailpit ticket workflow. See ADR 0026 and T27_VERIFICATION.md. Functional, privacy and operational decisions await PV-team ratification. |
-| T29 Seriousness levels and computed priority | Done, PR #29 | — | Requester decision of 2026-12-09 (DEV). Three seriousness levels decided by the model from the event, priority = 0.6 × age (cap 15 days) + 0.4 × seriousness computed on every read for open cases, migration 0019, prompt `case_extraction/v2`, rules `v2.json`. 648 backend passes and 11 skips (as before), 67 Vitest passes. Not verified with a real model. ADR 0027. |
-| T30 Window since last search, safety information, approval of real cases | In review | — | ADR 0029; migration 0020; screening prompt v2 |
+| T22 Case duplicate candidates | Done | #23 | Exact Qdrant batches, deterministic weighted scoring, immutable evidence and asynchronous explanations. 408 backend tests passed after the independent review follow-up on Windows with isolated PostgreSQL 17 and Qdrant 1.20.3, zero failed or skipped. Policy and explanations inactive by default. ADR 0021 |
+| T23 Duplicate review and graph resume | Done | #24 | Merge `526276bb5849885e243827881dc7e60731bb0fae`; CI #72 and #73 succeeded. Hybrid responsibility derives from case-creation provenance. The synthetic baseline passed 438 backend and 53 frontend tests. The prototype rules require functional ratification. ADR 0022 |
+| T24 Clinical review and Word report | Done | #25 | Merge `0a37335a2a9c2485d78ed30784e33cb144040c8a`. CI #75 and #76 passed all four jobs. The #75 backend job had 524 passes, 51 skips and zero failures. The final local run had 573 backend passes, zero failures, two POSIX skips covered by five separate Linux tests, and 55 frontend passes. See T24_VERIFICATION.md and ADR 0023. |
+| T25 In-app notifications | Done | #26 | Merge `ae3d2e79e6173fc80e4bf70be5c739dfca304f52`. CI #78 and #79 each passed all four jobs. Windows backend had 598 passes, zero failures and two POSIX skips covered by nine separate nonprivileged Linux checks. Frontend had 64 Vitest passes. CI #79 backend had 548 passes, 52 skips and zero failures. PV-team ratification remains pending. See T25_VERIFICATION.md and ADR 0024. |
+| T26 Activity log and versioned exports | Done | #27 | Merge 0c49ab928a499f4ea6b7d7b762e1679c63604c58. Post-merge CI #82 passed all four jobs (572 backend passes, 54 skips and 64 Vitest passes). Pause visibility, historical cursors, download race verification, versioned document metadata and immediate refresh. Follow-up backend had 623 passes, zero failures and three Windows skips verified separately on nonprivileged Linux. Frontend had 64 Vitest passes and Edge passed with both roles. PV ratification remains pending. See T26_VERIFICATION.md and ADR 0025. |
+| T27 Help guides and email support | Done | #28 | Five Figma guides and DEV-only Mailpit ticket workflow. See ADR 0026 and T27_VERIFICATION.md. Functional, privacy and operational decisions await PV-team ratification. |
+| T29 Seriousness levels and computed priority | Done, not verified with a real model | #29 | Requester decision of 2026-12-09 (DEV). Three seriousness levels decided by the model from the event, priority = 0.6 × age (cap 15 days) + 0.4 × seriousness computed on every read for open cases, migration 0019, prompt `case_extraction/v2`, rules `v2.json`. 648 backend passes and 11 skips (as before), 67 Vitest passes. Not verified with a real model. ADR 0027. |
+| T30 Window since last search, safety information, approval of real cases | Done, not verified with a real model | #31 | ADR 0029; migration 0020; screening prompt v2 |
+| T28 Golden set, end-to-end test, calibration tools | In review; real checks A1–A4 not run yet, calibration is T28b | #32 | Format `golden-set/v1` and validator, blind CSV sheets for Italian Excel, plan §11 metrics, end-to-end test on a synthetic set ("synthetic baseline"), manual calibration and prompt regression tools that only propose, optional tokens in `agent_details`, procedure for a separate local stack. ADR 0030 |
 
 T24 focused follow-ups covered Block 1 concurrency, Block 2 report recovery
 and Block 3 checkpoint recovery. Block 3 moved the duplicate-to-clinical
@@ -49,7 +50,8 @@ coverage and distinguishes retryable Word attempt failures from terminal ones.
 - Scans longer than 45 pages not run to the end under the 3g OCR limit.
 - Related-item lists inside a page's main element survive the HTML cleaning; on the pilot source the cookie banner,
   menus and counters stay too, in very large blocks (ADR 0011). PDF is the primary text there.
-- Pilot source: **a person must confirm the terms of use** before it is activated (pages declare CC BY-NC-ND 4.0).
+- Pilot sources: on 2026-12-10 the requester stated that the terms of use of AIPO and the T12 sources and the data
+  processing agreement with an EU region are confirmed in writing (premise of T28, not verified by the agent).
 - Only one pilot source (plan §1 asks for 3–5): pipeline and golden set are tested on a single OJS source with HTML
   and PDF.
 - **First real search** (T14 never ran on a real source): only after the written confirmation of the pilot terms of
@@ -142,6 +144,16 @@ coverage and distinguishes retryable Word attempt failures from terminal ones.
   unverified case profiles in a controlled operation. T23 owns late review behavior and T24
   owns refresh after clinical edits. Confirm access, retention, Azure and data handling before
   operational use.
+
+- **T28 real checks (A1–A4)** run one at a time with the requester's OK, on a separate local stack (`infra/README.md`):
+  `check_azure`, the three adapters on the real sites (PDF downloaded twice), a first search in two phases (at most 30
+  articles reach the model, 1.5 million input tokens), embeddings and dedup without activating anything.
+- **T28b:** annotated golden set (annotators, second reviewer, size, how it is shared: TODO(info-mancante)), then the
+  calibration of the three article thresholds (`title_abstract_both`, `mixed`, `title_both`), the case weights,
+  threshold, coverage floors, tolerances and retrieval, with `evaluation.calibrate` (ADR 0030).
+- **Tokens** are recorded in `agent_details` since T28; events of earlier runs have none. Costs in money are out of
+  scope.
+- **PV ratification** of T21–T30, final criteria and case fields, and patient data retention are still open.
 
 ## Technical backlog
 

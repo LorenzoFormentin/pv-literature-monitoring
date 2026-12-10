@@ -64,3 +64,9 @@ per capture and 8 pending exports per role across capture and rendering. Physica
 have a 16 MiB ceiling. Capture
 and artifact jobs have three attempts. Retention and deletion require approved policy. Copies
 already downloaded remain outside application control.
+
+## Later changes
+
+- T28 (ADR 0030) adds optional `input_tokens` and `output_tokens` to `agent_details`. The projection reads only
+  named keys, so neither the Activity log nor exports show them; a test compares two events that differ only in
+  tokens. Showing them needs a new projection version.

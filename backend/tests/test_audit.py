@@ -61,6 +61,19 @@ def test_agent_screening_requires_run_model_and_prompt_version() -> None:
         Event(**screening | {"agent_details": {"model": "m"}})
 
 
+def test_token_counts_are_optional_and_older_events_stay_valid() -> None:
+    """T28 (ADR 0030): tokens are optional; an event written before T28 validates unchanged."""
+    from app.audit import AgentDetails
+
+    old = {"model": "m", "prompt_version": "v1", "duration_ms": 5, "outcome": "succeeded"}
+    assert AgentDetails.model_validate(old).model_dump(exclude_none=True) == old
+    with_tokens = old | {"input_tokens": 1200, "output_tokens": 80}
+    assert AgentDetails.model_validate(with_tokens).model_dump(exclude_none=True) == with_tokens
+    for bad in ({"input_tokens": -1}, {"output_tokens": "many"}, {"total_tokens": 3}):
+        with pytest.raises(ValidationError):
+            AgentDetails.model_validate(old | bad)
+
+
 def test_discarded_article_requires_a_reason() -> None:
     with pytest.raises(ValidationError, match="reason is required"):
         Event(actor_type="agent", action="article.discarded", article_id=1, search_run_id=1)
