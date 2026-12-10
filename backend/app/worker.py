@@ -252,7 +252,11 @@ def extract_text(article_id: int, search_run_id: int | None = None) -> None:
 
 def embedding_space(settings: Settings, revision: str) -> str:
     return fingerprint(
-        [settings.azure_openai_endpoint, settings.azure_openai_embedding_deployment, revision]
+        [
+            settings.azure_openai_embedding_endpoint or settings.azure_openai_endpoint,
+            settings.azure_openai_embedding_deployment,
+            revision,
+        ]
     )
 
 

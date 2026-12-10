@@ -93,7 +93,7 @@ class _AzureApi:
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.path:
             raise _Failure(
                 Outcome.NOT_CONFIGURED,
-                "AZURE_OPENAI_ENDPOINT must be https://<resource host> without a path",
+                "the Azure endpoint must be an https resource URL",
             )
 
     def _send(
@@ -351,9 +351,17 @@ def _vectors(data: dict[str, Any], expected: int) -> list[list[float]]:
     return vectors
 
 
+_OPERATIONS = re.compile(r"/openai(/v1)?(/(responses|embeddings))?/*$")
+
+
+def resource_root(endpoint: str) -> str:
+    """The resource root of an endpoint written as the root or as the URL of one operation."""
+    return _OPERATIONS.sub("", endpoint.strip()).rstrip("/")
+
+
 def azure_llm(settings: Settings) -> AzureLLM:
     return AzureLLM(
-        settings.azure_openai_endpoint,
+        resource_root(settings.azure_openai_llm_endpoint or settings.azure_openai_endpoint),
         settings.azure_openai_api_key,
         settings.azure_openai_llm_deployment,
         settings.azure_openai_api_version,
@@ -363,7 +371,7 @@ def azure_llm(settings: Settings) -> AzureLLM:
 
 def azure_embeddings(settings: Settings) -> AzureEmbeddings:
     return AzureEmbeddings(
-        settings.azure_openai_endpoint,
+        resource_root(settings.azure_openai_embedding_endpoint or settings.azure_openai_endpoint),
         settings.azure_openai_api_key,
         settings.azure_openai_embedding_deployment,
         settings.azure_openai_api_version,

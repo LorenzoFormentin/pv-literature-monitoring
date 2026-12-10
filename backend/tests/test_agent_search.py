@@ -558,6 +558,21 @@ def test_the_next_search_starts_where_the_last_succeeded_one_began(world: World)
     assert last_search_start(world.db) == run.started_at.date()
 
 
+def test_only_a_limited_number_of_articles_is_screened_per_search(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0031: the others wait, still selected, for the next search."""
+    monkeypatch.setenv("SCREENING_MAX_ARTICLES_PER_SEARCH", "1")
+    urls = [world.scraper.add("new", name, "Fictozen in a trial.") for name in ("a", "b")]
+    llm = world.enable_screening(RELEVANT, RELEVANT)
+
+    run = world.search()
+
+    assert len(llm.calls) == 1
+    assert sorted(world.article(url).status for url in urls) == ["screened_in", "selected"]
+    assert run.counts["screened_in"] == 1
+
+
 @pytest.mark.parametrize(
     "outcome", [o for o in Outcome if o not in (Outcome.SUCCEEDED, Outcome.TOO_LONG)]
 )

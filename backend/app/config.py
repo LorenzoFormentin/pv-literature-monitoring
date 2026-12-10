@@ -22,7 +22,9 @@ class Settings(BaseSettings):
     ocr_url: str = "http://localhost:5001"
     scraper_url: str = "http://localhost:8001"
     # Azure OpenAI; empty by default: the stack starts without, and a call then says so.
-    azure_openai_endpoint: str = ""
+    azure_openai_endpoint: str = ""  # one resource for both, when no endpoint below is set
+    azure_openai_llm_endpoint: str = ""  # the resource root, or the full /openai/v1/responses URL
+    azure_openai_embedding_endpoint: str = ""  # the resource root, or the full .../embeddings URL
     azure_openai_api_key: SecretStr = SecretStr("")
     azure_openai_api_version: str = ""  # the v1 API needs none
     azure_openai_llm_deployment: str = ""
@@ -48,6 +50,10 @@ class Settings(BaseSettings):
     activity_export_capture_timeout_ms: int = Field(10_000, gt=0, le=60_000)
     # Limits of the crawler (ADR 0030): seconds the worker waits for one request to the scraper,
     # list pages read per source in one search, new articles registered per source in one search.
+    # Size and number of model calls (ADR 0031): characters of one article sent to the model, and
+    # articles screened per search (the others wait for the next search).
+    llm_max_input_characters: int = Field(60_000, gt=0)
+    screening_max_articles_per_search: int = Field(50, ge=1)
     scraper_page_timeout_seconds: float = Field(300, gt=0)
     search_max_issues_per_source: int = Field(20, ge=1)
     search_max_articles_per_source: int = Field(300, ge=1)

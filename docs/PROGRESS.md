@@ -35,6 +35,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T29 Seriousness levels and computed priority | Done, PR #29 | — | Requester decision of 2026-12-09 (DEV). Three seriousness levels decided by the model from the event, priority = 0.6 × age (cap 15 days) + 0.4 × seriousness computed on every read for open cases, migration 0019, prompt `case_extraction/v2`, rules `v2.json`. 648 backend passes and 11 skips (as before), 67 Vitest passes. Not verified with a real model. ADR 0027. |
 | T30 Window since last search, safety information, approval of real cases | Done, PR #31 | — | ADR 0029; migration 0020; screening prompt v2 |
 | T31 Crawler limits | In review | — | ADR 0030: minimum pause 1 s, timeouts and depth in `.env`; Zadig inactive (10 s `Crawl-delay`) |
+| T32 Model endpoints and call limits | In review | — | ADR 0031: one endpoint per model, switches on in DEV, size and number limits |
 
 T24 focused follow-ups covered Block 1 concurrency, Block 2 report recovery
 and Block 3 checkpoint recovery. Block 3 moved the duplicate-to-clinical

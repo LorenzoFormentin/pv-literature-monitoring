@@ -14,7 +14,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 from psycopg.rows import dict_row
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from agent.article_dedup import check_article
 from agent.case_extraction import extract_cases
@@ -34,7 +34,7 @@ from agent.screening import screen_article
 from app.audit import AgentDetails, Event, record_event
 from app.config import Settings
 from app.extraction import ExtractedArticle, extract_article
-from app.models import Article, Product, SearchRun, Source
+from app.models import Article, AuditEvent, Product, SearchRun, Source
 from app.scraper_client import ScraperError, SourceRef
 
 # Nothing more to do for these. "selected" waits for the screening, "screening_failed" for a retry.
@@ -208,6 +208,20 @@ def _llm_screening(deps: Deps, state: ArticleState) -> dict:
     products = monitored_products(deps)
     if not products:
         return {"stop": True}
+    # shortcut: the count is not locked; safe because the worker runs one task at a time.
+    with deps.session() as db:
+        judged = db.scalar(
+            select(func.count())
+            .select_from(AuditEvent)
+            .where(
+                AuditEvent.search_run_id == state["search_run_id"],
+                AuditEvent.action.in_(("article.screened", "article.screening_failed")),
+            )
+        )
+    if judged >= Settings().screening_max_articles_per_search:
+        return {
+            "stop": True
+        }  # the article stays "selected" and waits for the next search (ADR 0031)
     text = ExtractedArticle.model_validate_json(_extracted(deps, article_id).read_bytes())
     # Only an article judged relevant goes on to the extraction.
     return {"stop": not screen_article(deps, article_id, state["search_run_id"], products, text)}
