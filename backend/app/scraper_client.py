@@ -9,8 +9,6 @@ from pydantic import BaseModel, StringConstraints, TypeAdapter, ValidationError
 from app.config import Settings
 
 TIMEOUT_SECONDS = 5
-# A page is loaded in a browser and waits its turn: the scraper does one request at a time per host.
-PAGE_TIMEOUT_SECONDS = 300
 
 
 class ScraperUnavailable(Exception):
@@ -105,7 +103,9 @@ class ScraperClient:
         body = {"adapter": ref.adapter, "source_url": ref.url} | body
         try:
             with httpx.Client(
-                base_url=self.base_url, timeout=PAGE_TIMEOUT_SECONDS, transport=self.transport
+                base_url=self.base_url,
+                timeout=Settings().scraper_page_timeout_seconds,
+                transport=self.transport,
             ) as http:
                 response = http.post(path, json=body)
             if response.status_code != 200:

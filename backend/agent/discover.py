@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from agent.deps import Deps
 from app.audit import AgentDetails, Event, record_event
+from app.config import Settings
 from app.models import AppSetting, Article, Journal, SearchRun, Source
 from app.scraper_client import ArticleMetadata, ScraperError, SourceRef
 
@@ -63,6 +64,8 @@ def discover_source(
     pages: list[str] = []
     errors: list[str] = []
     counts = {"already_known": 0, "out_of_window": 0}
+    limits = Settings()
+    limit_reached = None
     failure = None
     try:
         top = deps.scraper.toc(source, source.url)
@@ -73,7 +76,10 @@ def discover_source(
         # The configured page may itself list articles (a current issue) besides other issues.
         groups: list[str | None] = ([None] if top.articles else []) + list(top.issues)
         outside = 0
-        for issue in groups:
+        for position, issue in enumerate(groups):
+            if position >= limits.search_max_issues_per_source:
+                limit_reached = "list pages"
+                break
             try:
                 articles = top.articles
                 if issue is not None:
@@ -85,6 +91,9 @@ def discover_source(
                 continue
             inside = unknown = False
             for url in articles:
+                if len(new) >= limits.search_max_articles_per_source:
+                    limit_reached = "new articles"
+                    break
                 with deps.session() as db:
                     known = db.execute(
                         select(Article.publication_date, Article.publication_year).where(
@@ -108,7 +117,7 @@ def discover_source(
                 new[_register(deps, source, run_id, url, metadata)] = metadata.pdf_url or ""
             # An issue that could not be read says nothing about its age.
             outside = 0 if inside else outside + (not unknown)
-            if outside >= ISSUES_OUTSIDE_BEFORE_STOPPING:
+            if limit_reached or outside >= ISSUES_OUTSIDE_BEFORE_STOPPING:
                 break
 
     result = "failed" if failure else "ok"
@@ -131,6 +140,7 @@ def discover_source(
                     "pages": pages,
                     "registered": len(new),
                     **counts,
+                    "limit_reached": limit_reached,
                     "errors": errors[:5],
                     "error_count": len(errors),
                     "window_start": start.isoformat(),

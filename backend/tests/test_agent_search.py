@@ -293,6 +293,33 @@ def test_the_window_stops_after_two_old_issues(world: World) -> None:
     assert world.events(run, "source.consulted")[0].new_value["out_of_window"] == 3
 
 
+def test_the_crawler_limits_are_applied_and_recorded(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0030: depth is limited by environment variables, and the event says so."""
+    monkeypatch.setenv("SEARCH_MAX_ARTICLES_PER_SOURCE", "2")
+    for name in ("a", "b", "c"):
+        world.scraper.add("new", name, "examplamine")
+
+    run = world.search()
+
+    assert run.counts["new_articles"] == 2
+    assert world.events(run, "source.consulted")[0].new_value["limit_reached"] == "new articles"
+
+
+def test_the_list_pages_limit_stops_the_crawl(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SEARCH_MAX_ISSUES_PER_SOURCE", "1")
+    world.scraper.add("issue-1", "first", "examplamine")
+    world.scraper.add("issue-2", "second", "examplamine")
+
+    run = world.search()
+
+    assert page("issue-2") not in world.scraper.requests
+    assert world.events(run, "source.consulted")[0].new_value["limit_reached"] == "list pages"
+
+
 def test_a_failed_download_is_recorded_and_tried_again(world: World) -> None:
     url = world.scraper.add("new", "flaky", "examplamine")
     world.scraper.broken.add(page("flaky.pdf"))

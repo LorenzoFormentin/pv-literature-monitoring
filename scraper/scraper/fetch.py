@@ -3,6 +3,7 @@ robots.txt respected, one request at a time per host with a pause in between."""
 
 import asyncio
 import ipaddress
+import os
 import socket
 import time
 from collections import defaultdict
@@ -14,9 +15,11 @@ import httpx
 from scraper.clean import to_markdown
 
 USER_AGENT = "LiteratureMonitoring/0.1 (DEV prototype)"
-MIN_DELAY_SECONDS = 2.0
+# Both can be changed from infra/.env (SCRAPER_MIN_DELAY_SECONDS, SCRAPER_TIMEOUT_SECONDS). The
+# Crawl-delay of a robots.txt, when higher than the pause, is still kept (ADR 0007, ADR 0030).
+MIN_DELAY_SECONDS = float(os.environ.get("SCRAPER_MIN_DELAY_SECONDS", "1"))
 MAX_BYTES = 50 * 1024 * 1024
-TIMEOUT_SECONDS = 60
+TIMEOUT_SECONDS = float(os.environ.get("SCRAPER_TIMEOUT_SECONDS", "60"))
 
 
 class FetchError(Exception):

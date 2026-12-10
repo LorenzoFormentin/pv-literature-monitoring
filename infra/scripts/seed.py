@@ -25,6 +25,7 @@ SOURCES = [
         "url": "https://www.pharmaco-vigilance.eu/frontpage",
         "source_type": "news",
         "adapter": "zadig",
+        "active": False,  # off for now: its robots.txt asks for 10 s between requests (ADR 0030)
     },
     {
         "name": "ARS Toscana documents",
@@ -77,8 +78,8 @@ def main() -> int:
         if source["url"] in known_urls:
             print(f"source exists: {source['name']}")
             continue
-        call("POST", "/sources", {**source, "access_type": "open_access", "active": True})
-        print(f"source added and active: {source['name']}")
+        call("POST", "/sources", {**source, "access_type": "open_access", "active": True, **source})
+        print(f"source added ({'active' if source.get('active', True) else 'inactive'}): {source['name']}")
     known = {p["active_ingredient"].casefold() for p in call("GET", "/products")}
     for name in PRODUCTS:
         if name.casefold() in known:

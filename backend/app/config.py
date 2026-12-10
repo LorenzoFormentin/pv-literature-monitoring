@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     activity_export_max_rows: int = Field(2_000, gt=0, le=10_000)
     activity_export_max_snapshot_bytes: int = Field(2_000_000, gt=0, le=20_000_000)
     activity_export_capture_timeout_ms: int = Field(10_000, gt=0, le=60_000)
+    # Limits of the crawler (ADR 0030): seconds the worker waits for one request to the scraper,
+    # list pages read per source in one search, new articles registered per source in one search.
+    scraper_page_timeout_seconds: float = Field(300, gt=0)
+    search_max_issues_per_source: int = Field(20, ge=1)
+    search_max_articles_per_source: int = Field(300, ge=1)
     support_enabled: bool = False
     support_smtp_host: str = ""
     support_smtp_sender: str = ""
