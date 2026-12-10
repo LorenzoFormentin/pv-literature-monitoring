@@ -95,3 +95,12 @@ cosine per field filled in both cases, then the mean). `process_comparison` comp
 after `compare_cases` and before the write transaction (no lock during the network call), and `persist` writes it
 once on insert. It is information only: never use it in detection, scoring or decisions. A service error leaves
 `fields_compared` null ("Not computed"), never 0. See ADR 0032.
+
+## Demo data (T33)
+
+`demo/` fills only a separate stack `lm-demo` with invented data (ADR 0033). It is not in the image:
+`infra/docker-compose.demo.yml` mounts it, like `evaluation/` it stays out of `.dockerignore`. The agent part runs the
+real discovery, graph, closing and indexing on local stand-ins (`demo/local.py`, no network); operator actions go
+through the HTTP API; case pairs through `case_dedup.persist`. When a node, an API body or the case schema changes,
+run `tests/test_demo_data.py`: it loads the whole demo on a new database and checks the lists, the Dashboard, the four
+"Similarity" states, the report and that a second load changes nothing.
