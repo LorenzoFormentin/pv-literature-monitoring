@@ -84,16 +84,19 @@ def test_the_prompt_names_the_products_and_the_criteria() -> None:
     assert "- examplamine (other names: Fictozen, exam-amine)\n- zorbatol" in rendered.instructions
     assert "- no-reviews: Narrative reviews." in rendered.instructions
     assert render_products(PRODUCTS).count("\n") == 1
-    assert rendered.version.startswith("screening@v1#")
+    assert rendered.version.startswith("screening@v2#")
+    assert "safety_information" in rendered.instructions and "pregnancy" in rendered.instructions
 
 
 def test_an_exclusion_needs_a_criterion_and_only_an_exclusion() -> None:
     base = {"reason": "Because.", "passages": []}
     ScreeningOutput.model_validate(base | {"decision": "excluded", "excluded_by": ["a"]})
     ScreeningOutput.model_validate(base | {"decision": "relevant", "excluded_by": []})
+    ScreeningOutput.model_validate(base | {"decision": "safety_information", "excluded_by": []})
     for bad in (
         {"decision": "excluded", "excluded_by": []},
         {"decision": "relevant", "excluded_by": ["a"]},
+        {"decision": "safety_information", "excluded_by": ["a"]},
         {"decision": "maybe", "excluded_by": []},
         {"decision": "relevant", "excluded_by": [], "reason": " "},
         {"decision": "relevant", "excluded_by": [], "extra": 1},

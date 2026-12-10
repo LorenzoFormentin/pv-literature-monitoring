@@ -16,20 +16,18 @@ def settings(**overrides):
         {},
         {"synthetic_clinical_approval_enabled": True},
         {"synthetic_clinical_approval_enabled": True, "jwt_secret": "short"},
-        {
-            "synthetic_clinical_approval_enabled": True,
-            "screening_enabled": True,
-            "jwt_secret": "x" * 32,
-        },
-        {
-            "synthetic_clinical_approval_enabled": True,
-            "extraction_enabled": True,
-            "jwt_secret": "x" * 32,
-        },
     ],
 )
 def test_synthetic_approval_gate_is_closed_for_unapproved_configurations(flags):
     assert not synthetic_approval_enabled(settings(**flags))
+
+
+def test_the_gate_stays_open_while_screening_and_extraction_run():
+    """ADR 0029: real cases are approved in DEV, so the AI flags no longer close it."""
+    flags = {"screening_enabled": True, "extraction_enabled": True}
+    assert synthetic_approval_enabled(
+        settings(synthetic_clinical_approval_enabled=True, jwt_secret="x" * 32, **flags)
+    )
 
 
 def test_disclosure_binds_scope_payload_and_coverage():

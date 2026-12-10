@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from agent.deps import Deps
 from app.audit import AgentDetails, Event, record_event
-from app.models import AppSetting, Article, Journal, Source
+from app.models import AppSetting, Article, Journal, SearchRun, Source
 from app.scraper_client import ArticleMetadata, ScraperError, SourceRef
 
 WINDOW_KEY = "search_window_months"
@@ -31,6 +31,16 @@ def window_start(db: Session, today: date) -> date:
         raise ValueError(f"app_settings.{WINDOW_KEY} must be a positive integer, got {months!r}")
     year, month = divmod(today.year * 12 + today.month - 1 - months, 12)
     return date(year, month + 1, min(today.day, calendar.monthrange(year, month + 1)[1]))
+
+
+def last_search_start(db: Session) -> date | None:
+    """Day the latest succeeded search began: what is published after it is new (ADR 0029).
+    shortcut: a source that failed in that search is not looked at again for older items; upgrade by
+    keeping a window per source if sources are often down."""
+    started = db.scalar(
+        select(func.max(SearchRun.started_at)).where(SearchRun.outcome == "succeeded")
+    )
+    return started.astimezone(UTC).date() if started else None
 
 
 def in_window(published: date | None, year: int | None, start: date) -> bool:

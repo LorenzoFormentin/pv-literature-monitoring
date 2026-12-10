@@ -16,7 +16,7 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T09 OCR client and text storage | Done | #9 | Docling behind `OcrClient`, `storage/extracted/<id>.json` with positions, worker job and audit events; PDFs read 5 pages at a time (OCR limit 3g); HTML cleaned; verified on a 187-page report; ADR 0008 |
 | T10 Frontend skeleton, sign-in and navigation | Done | #10 | Every Figma screen as a route with sample data; sign-in and roles work against the API; `frontend` container on 5173; ADR 0009 |
 | T11 Settings: sources, links and products | Done | #11 | API and screens for sources, products, search frequency and manual start; ADR 0010; verified on Windows (stack, tests, browser); not run on macOS |
-| T12 Remaining pilot source adapters | In review: `zadig` and `ars_toscana` adapters, source types `news` and `press_release`, `seed.sh` (not run against the live sites by the scraper service) | — | ADR 0028; terms of use stated by the requester, not verified |
+| T12 Remaining pilot source adapters | Done, PR #30: `zadig` and `ars_toscana` adapters, source types `news` and `press_release`, `seed.sh` (not run against the live sites by the scraper service) | — | ADR 0028; terms of use stated by the requester, not verified |
 | T13 LLM and embedding providers, prompt registry | Done, not verified against Azure | #14 | v1 API behind `LLMProvider` / `EmbeddingProvider`, strict structured output, versioned prompts, manual check script; tested with a simulated service; verified on Windows (stack, tests); ADR 0012 |
 | T14 Agent graph: discover, fetch, extract_text, keyword_prefilter | Done, not verified on a real source | #15 | The search job runs the graph with a PostgreSQL checkpointer, one thread per article; `discover` runs outside the graph (deviation from plan §6, node 1); no model called; tested with simulated scraper and OCR, and in containers with real OCR on an invented PDF; verified on Windows; ADR 0013 |
 | T15 llm_screening with versioned criteria | Done, not verified against Azure | #16 | Node after `keyword_prefilter`; criteria in versioned files (placeholder set, no criteria), prompt `screening/v1`, table `screening_results`, `SCREENING_ENABLED` default false; tested with a simulated model and in containers without Azure values; verified on Windows; ADR 0014 |
@@ -32,7 +32,8 @@ Updated at the end of every ticket. Plan: `PIANO_IMPLEMENTAZIONE.md` §10.
 | T25 In-app notifications | Merged | #26 | Merge `ae3d2e79e6173fc80e4bf70be5c739dfca304f52`. CI #78 and #79 each passed all four jobs. Windows backend had 598 passes, zero failures and two POSIX skips covered by nine separate nonprivileged Linux checks. Frontend had 64 Vitest passes. CI #79 backend had 548 passes, 52 skips and zero failures. PV-team ratification remains pending. See T25_VERIFICATION.md and ADR 0024. |
 | T26 Activity log and versioned exports | Merged | #27 | Merge 0c49ab928a499f4ea6b7d7b762e1679c63604c58. Post-merge CI #82 passed all four jobs (572 backend passes, 54 skips and 64 Vitest passes). Pause visibility, historical cursors, download race verification, versioned document metadata and immediate refresh. Follow-up backend had 623 passes, zero failures and three Windows skips verified separately on nonprivileged Linux. Frontend had 64 Vitest passes and Edge passed with both roles. PV ratification remains pending. See T26_VERIFICATION.md and ADR 0025. |
 | T27 Help guides and email support | Implemented and verified locally | — | Five Figma guides and DEV-only Mailpit ticket workflow. See ADR 0026 and T27_VERIFICATION.md. Functional, privacy and operational decisions await PV-team ratification. |
-| T29 Seriousness levels and computed priority | In review | — | Requester decision of 2026-12-09 (DEV). Three seriousness levels decided by the model from the event, priority = 0.6 × age (cap 15 days) + 0.4 × seriousness computed on every read for open cases, migration 0019, prompt `case_extraction/v2`, rules `v2.json`. 648 backend passes and 11 skips (as before), 67 Vitest passes. Not verified with a real model. ADR 0027. |
+| T29 Seriousness levels and computed priority | Done, PR #29 | — | Requester decision of 2026-12-09 (DEV). Three seriousness levels decided by the model from the event, priority = 0.6 × age (cap 15 days) + 0.4 × seriousness computed on every read for open cases, migration 0019, prompt `case_extraction/v2`, rules `v2.json`. 648 backend passes and 11 skips (as before), 67 Vitest passes. Not verified with a real model. ADR 0027. |
+| T30 Window since last search, safety information, approval of real cases | In review | — | ADR 0029; migration 0020; screening prompt v2 |
 
 T24 focused follow-ups covered Block 1 concurrency, Block 2 report recovery
 and Block 3 checkpoint recovery. Block 3 moved the duplicate-to-clinical
@@ -54,9 +55,7 @@ coverage and distinguishes retryable Word attempt failures from terminal ones.
 - **First real search** (T14 never ran on a real source): only after the written confirmation of the pilot terms of
   use and with the monitored products. First check: download the pilot PDF twice and compare the SHA-256; a PDF whose
   bytes change keeps the first copy ("already saved", ADR 0007).
-- **Deadline: first real search by 31 December 2026.** From 1 January 2027 the 12-month window excludes articles
-  carrying only the year 2025, as the pilot source does for articles that went online in July 2026: they would never be
-  registered (ADR 0013).
+- **First search window:** the first search reads the last 12 months, the next ones only what was published after the last succeeded search (ADR 0029). The deadline of 31 December 2026 no longer applies.
 - **Reassess discarded articles when the products change: decide before real use.** Each judgement records a hash of
   the product list used (ADR 0013).
 - `discover` runs outside the graph: deviation from plan §6, node 1; the plan is not changed (ADR 0013).

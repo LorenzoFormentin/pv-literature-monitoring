@@ -30,12 +30,12 @@ T22 adds case duplicate evidence and asynchronous explanations (ADR 0021). The T
 and explanations ship inactive. T22 is merged in PR #23. T23 was merged in PR #24 and adds prototype
 duplicate review, explicit logical exclusion, and durable graph resume (ADR 0022).
 The local T24 implementation adds clinical revision and reporting for isolated synthetic DEV (ADR 0023).
-**Next:** first real search by 31 December 2026 (terms of use confirmed in writing, products given); `check_azure` with the
+**Next:** first real search (`infra/scripts/seed.sh` registers the sources and example products); `check_azure` with the
 Azure details in `infra/.env`. T20 indexing is implemented and disabled by default (ADR 0019). **T12** adds the Zadig and ARS Toscana adapters and `infra/scripts/seed.sh` (ADR 0028).
 
 | Missing information | Needed before |
 |---|---|
-| Confirmation of the pilot source terms of use (ADR 0011) and monitored products | Activating the source: first real search, by 31 December 2026 |
+| Confirmation of the pilot source terms of use (ADR 0011) and monitored products | Activating the source: first real search |
 | Other pilot sources (plan §1 asks for 3–5) | T12 |
 | Azure OpenAI deployment name, region, credentials, then a successful `check_azure` and the context length | Enabling the screening |
 | Data processing agreement and EU region or Data Zone, confirmed by whoever creates the deployment | `SCREENING_ENABLED=true` |

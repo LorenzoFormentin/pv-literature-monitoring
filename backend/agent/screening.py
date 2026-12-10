@@ -19,7 +19,7 @@ from app.audit import AgentDetails, Event, record_event
 from app.extraction import ExtractedArticle
 from app.models import Article, Journal, ScreeningResult
 
-PROMPT = ("screening", 1)
+PROMPT = ("screening", 2)
 # TODO(info-mancante): context length of the Azure deployment. Provisional guess (ADR 0014): the
 # text is not sent, and not cut either, above it. Change it after `python -m agent.check_azure`.
 MAX_INPUT_CHARACTERS = 200_000
@@ -31,7 +31,7 @@ class Passage(LLMOutput):
 
 
 class ScreeningOutput(LLMOutput):
-    decision: Literal["relevant", "not_relevant", "excluded"]
+    decision: Literal["relevant", "not_relevant", "excluded", "safety_information"]
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     excluded_by: list[str]
     passages: list[Passage]

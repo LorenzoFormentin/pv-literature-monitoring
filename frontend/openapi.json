@@ -3771,7 +3771,12 @@
             "type": "string"
           },
           "decision": {
-            "enum": ["relevant", "not_relevant", "excluded"],
+            "enum": [
+              "relevant",
+              "not_relevant",
+              "excluded",
+              "safety_information"
+            ],
             "title": "Decision",
             "type": "string"
           },

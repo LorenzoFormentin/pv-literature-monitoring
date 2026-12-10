@@ -421,11 +421,10 @@ Qdrant procedure above for verification with synthetic inputs.
 
 ## Synthetic clinical review and Word reports
 
-For isolated DEV verification with synthetic cases, set
-`SYNTHETIC_CLINICAL_APPROVAL_ENABLED=true` on the API. It defaults to false. The
-API also closes approval while screening or extraction is enabled. Keep the
-fixture marker `cases.synthetic_fixture` on deliberately seeded synthetic rows only.
-Extraction and clinical API commands cannot mark a case as synthetic. Keep the
+To approve cases in DEV, real ones included (ADR 0029), set
+`SYNTHETIC_CLINICAL_APPROVAL_ENABLED=true` on the API. It defaults to false. The name is
+historical: approval no longer depends on `cases.synthetic_fixture` nor on the screening and
+extraction flags. DEV is the only environment of real use. Keep the
 single worker at concurrency 1. The worker polls reports and clinical resumes
 independently. See ADR 0023 for the workflow and release boundaries.
 Use the isolated API's configured session secret of at least 32 characters.

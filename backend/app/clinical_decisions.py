@@ -67,8 +67,6 @@ def approve_case(
     case = db.scalar(select(Case).where(Case.id == case_id).with_for_update(key_share=True))
     if case is None:
         raise HTTPException(404, "Case not found")
-    if not case.synthetic_fixture:
-        raise HTTPException(403, {"code": "synthetic_fixture_required"})
     digest = hashlib.sha256(request.model_dump_json().encode()).hexdigest()
     existing = db.get(ClinicalDecision, case_id)
     if existing is not None and existing.key == key and existing.actor_role == role:
