@@ -2,6 +2,8 @@
 change is audited like one made in Settings. Safe to run again: what exists is left alone.
 Reads DEMO_PASSPHRASE and BACKEND_PORT from infra/.env and never prints the passphrase (ADR 0028)."""
 
+from __future__ import annotations
+
 import json
 import sys
 import urllib.error

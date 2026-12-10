@@ -34,11 +34,14 @@ def window_start(db: Session, today: date) -> date:
 
 
 def last_search_start(db: Session) -> date | None:
-    """Day the latest succeeded search began: what is published after it is new (ADR 0029).
+    """Day the latest succeeded search that consulted a source began: what is published after it
+    is new (ADR 0029). A search with no active source looked at nothing and does not count.
     shortcut: a source that failed in that search is not looked at again for older items; upgrade by
     keeping a window per source if sources are often down."""
     started = db.scalar(
-        select(func.max(SearchRun.started_at)).where(SearchRun.outcome == "succeeded")
+        select(func.max(SearchRun.started_at)).where(
+            SearchRun.outcome == "succeeded", func.cardinality(SearchRun.source_ids) > 0
+        )
     )
     return started.astimezone(UTC).date() if started else None
 
