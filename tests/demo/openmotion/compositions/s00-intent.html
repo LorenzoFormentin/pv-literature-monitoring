@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"></head>
+<body>
+<template>
+<style>
+@font-face{font-family:'Inter Tight';src:url('assets/fonts/inter-tight-latin.woff2') format('woff2');font-weight:100 900}
+#root{position:absolute;inset:0;overflow:hidden;background:#ffffff;font-family:'Inter Tight',sans-serif;color:#063a50}
+#s00-line{position:absolute;left:0;right:0;top:470px;text-align:center;font-size:76px;font-weight:700;letter-spacing:-1px;white-space:nowrap}
+#s00-caret{display:inline-block;width:6px;height:80px;margin-left:6px;vertical-align:-14px;background:#0a6c8e}
+#s00-mark{position:absolute;left:870px;top:590px;width:180px;height:10px;border-radius:5px;background:#ffe600;transform-origin:50% 50%}
+</style>
+<div id="root" data-composition-id="s00-intent" data-width="1920" data-height="1080">
+<div id="s00-line" class="clip" data-start="0" data-duration="3.2" data-track-index="1" data-layout-allow-overflow><span id="s00-text">Ogni settimana l’AI legge la letteratura locale</span><span id="s00-caret"></span></div>
+<div id="s00-mark" class="clip" data-start="2.3" data-duration="0.9" data-track-index="2"></div>
+</div>
+<script>
+(() => {
+const tl = gsap.timeline({ paused: true });
+const text = document.querySelector("#s00-text");
+const full = text.textContent;
+const typed = { n: 0 };
+const paint = () => { text.textContent = full.slice(0, Math.round(typed.n)); };
+paint();
+tl.to(typed, { n: full.length, duration: 2.0, ease: "none", onUpdate: paint }, 0.2);
+for (const [at, opacity] of [[2.5, 0], [2.75, 1], [3.0, 0]]) tl.set("#s00-caret", { opacity }, at);
+tl.fromTo("#s00-mark", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "power3.out" }, 2.3);
+window.__timelines["s00-intent"] = tl;
+})();
+</script>
+</template>
+</body>
+</html>
