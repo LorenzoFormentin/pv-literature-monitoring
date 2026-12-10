@@ -123,6 +123,9 @@ services:
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--beat", "--concurrency", "1",
               "--loglevel", "info", "--schedule", "/tmp/celerybeat-schedule"]
     environment:
+      # The Activity log row references are keyed with this secret: the worker captures the
+      # exports that the backend verifies, so both need the same one.
+      JWT_SECRET: ${JWT_SECRET:-}
       SUPPORT_ENABLED: ${SUPPORT_ENABLED:-false}
       SUPPORT_SMTP_HOST: ${SUPPORT_SMTP_HOST:-}
       SUPPORT_SMTP_SENDER: ${SUPPORT_SMTP_SENDER:-}
