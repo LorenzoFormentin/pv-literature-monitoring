@@ -42,6 +42,7 @@ class ExtractedCase(LLMOutput):
 
 
 class ExtractionOutput(LLMOutput):
+    max_output_tokens = 12_000
     cases: list[ExtractedCase]
 
 

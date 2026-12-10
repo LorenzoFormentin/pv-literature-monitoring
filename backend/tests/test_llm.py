@@ -222,3 +222,29 @@ def test_embeddings_failures() -> None:
     with pytest.raises(LLMError) as caught:
         Service(vectors(1)).client(AzureEmbeddings).embed(["a", "b"])
     assert caught.value.outcome == Outcome.INVALID_OUTPUT
+
+
+def test_an_endpoint_may_be_the_root_or_the_url_of_an_operation() -> None:
+    from agent.azure import resource_root
+
+    root = "https://resource.example.test"
+    for written in (
+        root,
+        f"{root}/",
+        f"{root}/openai/v1",
+        f"{root}/openai/v1/responses",
+        f"{root}/openai/v1/embeddings/",
+    ):
+        assert resource_root(written) == root
+
+
+def test_each_model_uses_its_own_endpoint_then_the_common_one() -> None:
+    from agent.azure import azure_embeddings, azure_llm
+    from app.config import Settings
+
+    settings = Settings(
+        azure_openai_endpoint="https://common.example.test",
+        azure_openai_llm_endpoint="https://llm.example.test/openai/v1/responses",
+    )
+    assert azure_llm(settings).endpoint == "https://llm.example.test"
+    assert azure_embeddings(settings).endpoint == "https://common.example.test"

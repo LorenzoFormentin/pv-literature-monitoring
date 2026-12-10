@@ -16,13 +16,14 @@ from agent.prefilter import ProductTerms, products_hash
 from agent.prompt_registry import RenderedPrompt, load_prompt
 from agent.providers import LLMError, LLMOutput, LLMResult, Outcome
 from app.audit import AgentDetails, Event, record_event
+from app.config import Settings
 from app.extraction import ExtractedArticle
 from app.models import Article, Journal, ScreeningResult
 
 PROMPT = ("screening", 2)
 # TODO(info-mancante): context length of the Azure deployment. Provisional guess (ADR 0014): the
 # text is not sent, and not cut either, above it. Change it after `python -m agent.check_azure`.
-MAX_INPUT_CHARACTERS = 200_000
+MAX_INPUT_CHARACTERS = Settings().llm_max_input_characters  # LLM_MAX_INPUT_CHARACTERS
 FINAL = ("screened_in", "screened_out")
 
 
@@ -31,6 +32,7 @@ class Passage(LLMOutput):
 
 
 class ScreeningOutput(LLMOutput):
+    max_output_tokens = 3_000  # room for the reasoning of the model besides the short answer
     decision: Literal["relevant", "not_relevant", "excluded", "safety_information"]
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     excluded_by: list[str]

@@ -14,7 +14,7 @@
 - **Adapters only parse HTML** (`parse_toc`, `parse_article`); fetching, politeness and storage are shared.
 - **Pages** are loaded with Crawl4AI; **PDF files** with httpx, checking every redirect.
 - **Boundaries:** http(s), the host of the configured source only, public IP addresses only, robots.txt (including
-  `Crawl-delay`), one request at a time per host with at least 2 s between them, 50 MB per file, user agent
+  `Crawl-delay`), one request at a time per host with at least 1 s between them (changed from 2 s and made configurable, ADR 0030), 50 MB per file, user agent
   `LiteratureMonitoring/0.1 (DEV prototype)`.
 - **Originals** go to `storage/raw/<source>/<year>/<article_id>.(pdf|html)` and are never overwritten with
   different content.

@@ -293,6 +293,33 @@ def test_the_window_stops_after_two_old_issues(world: World) -> None:
     assert world.events(run, "source.consulted")[0].new_value["out_of_window"] == 3
 
 
+def test_the_crawler_limits_are_applied_and_recorded(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0030: depth is limited by environment variables, and the event says so."""
+    monkeypatch.setenv("SEARCH_MAX_ARTICLES_PER_SOURCE", "2")
+    for name in ("a", "b", "c"):
+        world.scraper.add("new", name, "examplamine")
+
+    run = world.search()
+
+    assert run.counts["new_articles"] == 2
+    assert world.events(run, "source.consulted")[0].new_value["limit_reached"] == "new articles"
+
+
+def test_the_list_pages_limit_stops_the_crawl(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SEARCH_MAX_ISSUES_PER_SOURCE", "1")
+    world.scraper.add("issue-1", "first", "examplamine")
+    world.scraper.add("issue-2", "second", "examplamine")
+
+    run = world.search()
+
+    assert page("issue-2") not in world.scraper.requests
+    assert world.events(run, "source.consulted")[0].new_value["limit_reached"] == "list pages"
+
+
 def test_a_failed_download_is_recorded_and_tried_again(world: World) -> None:
     url = world.scraper.add("new", "flaky", "examplamine")
     world.scraper.broken.add(page("flaky.pdf"))
@@ -519,10 +546,31 @@ def test_the_next_search_starts_where_the_last_succeeded_one_began(world: World)
     from agent.discover import last_search_start
 
     assert last_search_start(world.db) is None
+    empty = SearchRun(
+        trigger="manual", outcome="succeeded", source_ids=[], finished_at=datetime.now(UTC)
+    )  # no source was read
+    world.db.add(empty)
+    world.db.commit()
+    assert last_search_start(world.db) is None
     world.scraper.add("new", "first", "Fictozen.")
     run = world.search()
     assert run.outcome == "succeeded"
     assert last_search_start(world.db) == run.started_at.date()
+
+
+def test_only_a_limited_number_of_articles_is_screened_per_search(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0031: the others wait, still selected, for the next search."""
+    monkeypatch.setenv("SCREENING_MAX_ARTICLES_PER_SEARCH", "1")
+    urls = [world.scraper.add("new", name, "Fictozen in a trial.") for name in ("a", "b")]
+    llm = world.enable_screening(RELEVANT, RELEVANT)
+
+    run = world.search()
+
+    assert len(llm.calls) == 1
+    assert sorted(world.article(url).status for url in urls) == ["screened_in", "selected"]
+    assert run.counts["screened_in"] == 1
 
 
 @pytest.mark.parametrize(
