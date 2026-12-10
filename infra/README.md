@@ -370,6 +370,9 @@ demo exec backend python -m demo.load --confirm-demo-stack
 demo up -d --wait worker         # renders the Word report and publishes the notifications
 ```
 
+The demo override gives the support-mail network its own subnet, so the worker also starts while the DEV stack is up.
+A Word or JSON export of a search takes up to about a minute.
+
 The worker starts last, after the notification baseline. The app is at http://localhost:55180. A second
 `demo.load` prints "already loaded" and changes nothing.
 
@@ -378,8 +381,8 @@ What it creates:
 - an invented source, inactive;
 - 3 search runs, 14, 6 and 0 days ago;
 - 10 articles and 8 cases in every state;
-- 2 article pairs and 4 case pairs. Open pairs: one per level for the video, plus the "No fields to compare" and
-  "Not computed" examples.
+- 2 article pairs and 4 case pairs, all with a percentage: where nothing can be computed the value is **invented**
+  (`demo/data.py`). To pick up changes of the demo data, wipe the demo volumes and load again.
 
 **During the video:**
 

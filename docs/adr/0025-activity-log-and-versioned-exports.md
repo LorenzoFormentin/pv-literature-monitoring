@@ -70,3 +70,7 @@ already downloaded remain outside application control.
 - T28 (ADR 0030) adds optional `input_tokens` and `output_tokens` to `agent_details`. The projection reads only
   named keys, so neither the Activity log nor exports show them; a test compares two events that differ only in
   tokens. Showing them needs a new projection version.
+
+**2026-12-10 (T34, ADR 0034):** the page shows a summary (`summary=true`: runs and operator actions). The worker must
+receive the same `JWT_SECRET` as the backend, because row references are keyed with it; without it every captured export
+was refused.
