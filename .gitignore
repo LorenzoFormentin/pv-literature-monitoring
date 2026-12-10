@@ -23,3 +23,8 @@ coverage/
 
 # Local data (bind-mounted storage)
 storage/
+
+# Demo video (tests/demo): recordings and assembled assets
+videos/
+tests/demo/openmotion/assets/
+tests/demo/openmotion/.hyperframes/

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"></head>
+<body>
+<template>
+<style>
+@font-face{font-family:'Inter Tight';src:url('assets/fonts/inter-tight-latin.woff2') format('woff2');font-weight:100 900}
+#root{position:absolute;inset:0;overflow:hidden;background:#ffffff;font-family:'Inter Tight',sans-serif;color:#063a50}
+#s09-camera{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#s09-camera video,#s09-camera img{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:contain}
+#s09-camera .spot{position:absolute;box-sizing:border-box;border:3px solid #0a6c8e;border-radius:14px;box-shadow:0 0 0 4000px rgba(6,32,45,.52);z-index:20}
+#s09-caption{position:absolute;bottom:44px;left:0;right:0;display:flex;justify-content:center;z-index:30}
+#s09-caption.left{justify-content:flex-start;left:64px}
+#s09-pill{display:flex;align-items:center;gap:22px;padding:22px 36px;border-radius:18px;background:#063a50;color:#ffffff;font-size:44px;font-weight:600;white-space:nowrap;box-shadow:0 18px 44px rgba(6,58,80,.30)}
+#s09-pill i{width:10px;height:46px;border-radius:5px;background:#ffe600}
+</style>
+<div id="root" data-composition-id="s09-activity-log" data-width="1920" data-height="1080">
+<div id="s09-camera" data-layout-allow-overflow>
+<video id="s09-video1" class="clip" src="assets/clips/09-activity-log.mp4" muted playsinline data-start="0" data-duration="1.4" data-media-start="0.9" data-playback-rate="1.4" data-track-index="1" style="z-index:1"></video>
+<img id="s09-still1" class="clip" src="assets/stills/09-activity-log-log.png" alt="" data-start="1.4" data-duration="2.4" data-track-index="2" style="z-index:10">
+<div id="s09-spot1" class="clip spot" data-start="2.3" data-duration="1.5" data-track-index="3" data-layout-ignore style="left:265px;top:284px;width:1350px;height:78px"></div>
+</div>
+<div id="s09-caption" class="clip " data-start="2" data-duration="1.8" data-track-index="4">
+<div id="s09-pill"><i></i><span id="s09-text">Ogni azione resta tracciata</span></div>
+</div>
+</div>
+<script>
+(() => {
+const tl = gsap.timeline({ paused: true });
+tl.set("#s09-camera", {"x":0,"y":0,"scale":1}, 0);
+tl.to("#s09-camera", { ...{"x":-337,"y":0,"scale":1.38}, duration: 0.6, ease: "power2.inOut" }, 1.7);
+tl.fromTo("#s09-spot1", { opacity: 0 }, { opacity: 1, duration: 0.18 }, 2.3);
+tl.fromTo("#s09-pill", { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 2);
+window.__timelines["s09-activity-log"] = tl;
+})();
+</script>
+</template>
+</body>
+</html>

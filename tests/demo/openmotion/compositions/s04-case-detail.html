@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"></head>
+<body>
+<template>
+<style>
+@font-face{font-family:'Inter Tight';src:url('assets/fonts/inter-tight-latin.woff2') format('woff2');font-weight:100 900}
+#root{position:absolute;inset:0;overflow:hidden;background:#ffffff;font-family:'Inter Tight',sans-serif;color:#063a50}
+#s04-camera{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#s04-camera video,#s04-camera img{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:contain}
+#s04-camera .spot{position:absolute;box-sizing:border-box;border:3px solid #0a6c8e;border-radius:14px;box-shadow:0 0 0 4000px rgba(6,32,45,.52);z-index:20}
+#s04-caption{position:absolute;bottom:44px;left:0;right:0;display:flex;justify-content:center;z-index:30}
+#s04-caption.left{justify-content:flex-start;left:64px}
+#s04-pill{display:flex;align-items:center;gap:22px;padding:22px 36px;border-radius:18px;background:#063a50;color:#ffffff;font-size:44px;font-weight:600;white-space:nowrap;box-shadow:0 18px 44px rgba(6,58,80,.30)}
+#s04-pill i{width:10px;height:46px;border-radius:5px;background:#ffe600}
+</style>
+<div id="root" data-composition-id="s04-case-detail" data-width="1920" data-height="1080">
+<div id="s04-camera" data-layout-allow-overflow>
+<video id="s04-video1" class="clip" src="assets/clips/04-event-detail.mp4" muted playsinline data-start="0" data-duration="2.2" data-media-start="0.8" data-playback-rate="1.4" data-track-index="1" style="z-index:1"></video>
+<img id="s04-still1" class="clip" src="assets/stills/04-event-detail-passages.png" alt="" data-start="2.2" data-duration="3.2" data-track-index="2" style="z-index:10">
+<div id="s04-spot1" class="clip spot" data-start="2.9" data-duration="2.5" data-track-index="3" data-layout-ignore style="left:265px;top:268px;width:974px;height:116px"></div>
+</div>
+<div id="s04-caption" class="clip " data-start="3.3" data-duration="2.1" data-track-index="4">
+<div id="s04-pill"><i></i><span id="s04-text">Ogni dato rimanda alla fonte</span></div>
+</div>
+</div>
+<script>
+(() => {
+const tl = gsap.timeline({ paused: true });
+tl.set("#s04-camera", {"x":0,"y":0,"scale":1}, 0);
+tl.to("#s04-camera", { ...{"x":-243,"y":-92,"scale":1.6}, duration: 0.8, ease: "power2.inOut" }, 2.35);
+tl.fromTo("#s04-spot1", { opacity: 0 }, { opacity: 1, duration: 0.18 }, 2.9);
+tl.fromTo("#s04-pill", { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 3.3);
+window.__timelines["s04-case-detail"] = tl;
+})();
+</script>
+</template>
+</body>
+</html>

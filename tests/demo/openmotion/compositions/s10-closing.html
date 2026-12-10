@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"></head>
+<body>
+<template>
+<style>
+@font-face{font-family:'Inter Tight';src:url('assets/fonts/inter-tight-latin.woff2') format('woff2');font-weight:100 900}
+#root{position:absolute;inset:0;overflow:hidden;background:#ffffff;font-family:'Inter Tight',sans-serif;color:#063a50}
+#s10-name,#s10-line{position:absolute;left:0;right:0;text-align:center}
+#s10-name{top:392px;font-size:112px;font-weight:800;letter-spacing:-2px}
+#s10-line{top:600px;font-size:56px;font-weight:500;color:#336373}
+#s10-mark{position:absolute;left:870px;top:552px;width:180px;height:10px;border-radius:5px;background:#ffe600}
+</style>
+<div id="root" data-composition-id="s10-closing" data-width="1920" data-height="1080">
+<div id="s10-name" class="clip" data-start="0" data-duration="2.8" data-track-index="1">Literature Monitoring</div>
+<div id="s10-mark" class="clip" data-start="0.2" data-duration="2.6" data-track-index="1"></div>
+<div id="s10-line" class="clip" data-start="0.45" data-duration="2.35" data-track-index="1">Meno lavoro ripetitivo. Più controllo.</div>
+</div>
+<script>
+(() => {
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#s10-name", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0);
+tl.fromTo("#s10-mark", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "power3.out" }, 0.2);
+tl.fromTo("#s10-line", { opacity: 0 }, { opacity: 1, duration: 0.35 }, 0.45);
+window.__timelines["s10-closing"] = tl;
+})();
+</script>
+</template>
+</body>
+</html>

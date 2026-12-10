@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"></head>
+<body>
+<template>
+<style>
+@font-face{font-family:'Inter Tight';src:url('assets/fonts/inter-tight-latin.woff2') format('woff2');font-weight:100 900}
+#root{position:absolute;inset:0;overflow:hidden;background:#ffffff;font-family:'Inter Tight',sans-serif;color:#063a50}
+#s05-camera{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#s05-camera video,#s05-camera img{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:contain}
+#s05-camera .spot{position:absolute;box-sizing:border-box;border:3px solid #0a6c8e;border-radius:14px;box-shadow:0 0 0 4000px rgba(6,32,45,.52);z-index:20}
+#s05-caption{position:absolute;bottom:44px;left:0;right:0;display:flex;justify-content:center;z-index:30}
+#s05-caption.left{justify-content:flex-start;left:64px}
+#s05-pill{display:flex;align-items:center;gap:22px;padding:22px 36px;border-radius:18px;background:#063a50;color:#ffffff;font-size:44px;font-weight:600;white-space:nowrap;box-shadow:0 18px 44px rgba(6,58,80,.30)}
+#s05-pill i{width:10px;height:46px;border-radius:5px;background:#ffe600}
+</style>
+<div id="root" data-composition-id="s05-draft" data-width="1920" data-height="1080">
+<div id="s05-camera" data-layout-allow-overflow>
+<video id="s05-video1" class="clip" src="assets/clips/05-open-draft.mp4" muted playsinline data-start="0" data-duration="2" data-media-start="0.9" data-playback-rate="1.35" data-track-index="1" style="z-index:1"></video>
+<video id="s05-video2" class="clip" src="assets/clips/05-open-draft.mp4" muted playsinline data-start="2" data-duration="2" data-media-start="3.6" data-playback-rate="2.3" data-track-index="1" style="z-index:1"></video>
+<video id="s05-video3" class="clip" src="assets/clips/05-open-draft.mp4" muted playsinline data-start="4" data-duration="2.7" data-media-start="8.2" data-playback-rate="0.93" data-track-index="1" style="z-index:1"></video>
+<div id="s05-spot1" class="clip spot" data-start="0.25" data-duration="1.45" data-track-index="3" data-layout-ignore style="left:1383px;top:137px;width:233px;height:56px"></div>
+<div id="s05-spot2" class="clip spot" data-start="4.4" data-duration="1.6" data-track-index="3" data-layout-ignore style="left:276px;top:675px;width:494px;height:124px"></div>
+</div>
+<div id="s05-caption" class="clip " data-start="4.7" data-duration="2" data-track-index="4">
+<div id="s05-pill"><i></i><span id="s05-text">Scheda precompilata, modificabile</span></div>
+</div>
+</div>
+<script>
+(() => {
+const tl = gsap.timeline({ paused: true });
+tl.set("#s05-camera", {"x":0,"y":0,"scale":1}, 0);
+tl.to("#s05-camera", { ...{"x":-38,"y":-22,"scale":1.04}, duration: 0.01, ease: "power2.inOut" }, 2);
+tl.to("#s05-camera", { ...{"x":0,"y":0,"scale":1}, duration: 0.35, ease: "power2.inOut" }, 2.02);
+tl.to("#s05-camera", { ...{"x":0,"y":-216,"scale":1.2}, duration: 0.5, ease: "power2.inOut" }, 4.1);
+tl.to("#s05-camera", { ...{"x":0,"y":0,"scale":1}, duration: 0.4, ease: "power2.inOut" }, 6.1);
+tl.fromTo("#s05-spot1", { opacity: 0 }, { opacity: 1, duration: 0.18 }, 0.25);
+tl.fromTo("#s05-spot2", { opacity: 0 }, { opacity: 1, duration: 0.18 }, 4.4);
+tl.fromTo("#s05-pill", { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 4.7);
+window.__timelines["s05-draft"] = tl;
+})();
+</script>
+</template>
+</body>
+</html>
