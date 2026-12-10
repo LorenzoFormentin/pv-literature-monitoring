@@ -46,7 +46,6 @@ export function Toolbar({
       </label>
       {filters.map((filter) => (
         <label key={filter.label} className={styles.filter}>
-          <Icon name="plus" />
           <span>{filter.label}</span>
           <select
             value={filter.value}

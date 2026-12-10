@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { api, type ExportCommand } from "../../api/client";
 import { useAuth } from "../../auth/context";
+import { Badge } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import layout from "../../components/ui/Layout.module.css";
 import { PageHeader } from "../../components/ui/PageHeader";
@@ -9,6 +10,7 @@ import { ActivityFilters } from "./ActivityFilters";
 import { ActivityRows } from "./ActivityRows";
 import { ActivityRunDetail } from "./ActivityRunDetail";
 import { ExportActivityDialog } from "./ExportActivityDialog";
+import { LogToolbar } from "./LogToolbar";
 import { useActivity } from "./useActivity";
 
 const queryKeys = [
@@ -66,7 +68,8 @@ function ActivityLog({ runId }: { runId?: string }) {
   const [values, setValues] = useSearchParams();
   const [history, setHistory] = useState<string[]>([]);
   const [open, setOpen] = useState<number | "interval">();
-  const query = requestQuery(values);
+  // The main list asks for the summary; the page of one search shows every step.
+  const query = requestQuery(values) + (runId ? "" : "&summary=true");
   const load = useCallback(
     (signal: AbortSignal) => api.activity(query, signal, runId),
     [query, runId],
@@ -90,18 +93,30 @@ function ActivityLog({ runId }: { runId?: string }) {
     setValues(updated, { replace: true });
   }
 
+  function reset() {
+    setHistory([]);
+    setValues({});
+  }
+
   return (
     <div className={layout.stack}>
       <PageHeader
         title={runId ? `Search ${runId}` : "Activity log"}
-        description="Recorded activity is displayed in UTC."
+        description={
+          runId
+            ? "Every step recorded for this search, in UTC."
+            : "One entry per search run and one per operator action, in UTC. Entries cannot be edited."
+        }
         actions={
           runId ? (
             <ButtonLink to="/activity-log">Activity log</ButtonLink>
           ) : (
-            <Button icon="download" onClick={() => setOpen("interval")}>
-              Export log
-            </Button>
+            <>
+              <Badge icon="info">Read only</Badge>
+              <Button icon="download" onClick={() => setOpen("interval")}>
+                Export log
+              </Button>
+            </>
           )
         }
       />
@@ -111,15 +126,16 @@ function ActivityLog({ runId }: { runId?: string }) {
           onExport={() => setOpen(Number(runId))}
         />
       )}
-      <ActivityFilters
-        values={values}
-        inRun={Boolean(runId)}
-        onChange={filter}
-        onReset={() => {
-          setHistory([]);
-          setValues({});
-        }}
-      />
+      {runId ? (
+        <ActivityFilters
+          values={values}
+          inRun
+          onChange={filter}
+          onReset={reset}
+        />
+      ) : (
+        <LogToolbar values={values} onChange={filter} onReset={reset} />
+      )}
       {resource.error ? (
         <p role="alert">
           {resource.error} <Button onClick={resource.retry}>Retry</Button>
@@ -127,7 +143,9 @@ function ActivityLog({ runId }: { runId?: string }) {
       ) : resource.data ? (
         <ActivityRows
           rows={resource.data.items}
-          onExport={setOpen}
+          counts={Object.fromEntries(
+            (resource.data.runs ?? []).map((run) => [run.id, run.counts]),
+          )}
           previous={
             history.length
               ? () => {

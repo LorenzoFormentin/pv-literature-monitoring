@@ -1,31 +1,78 @@
 :root {
-  /* Figma variables ("v3 · Literature Monitoring"). Colors live only here. */
+  /* "Literature Monitoring – Clinical Teal" (ADR 0034). Colors live only here. */
+  --primary-100: #063a50;
+  --primary-100-hover: #0a4e6b;
+  --primary-200: #86e0fc;
+  --primary-200-soft: #d6f4fe;
+  --primary-200-wash: #eefafe;
+
+  --bg-app: #ecf5f8;
   --bg-surface: #ffffff;
-  --bg-subtle: #f8fafc;
-  --bg-primary: #0278bd;
-  --bg-accent: #e0f2fe;
-  --bg-info: #eef2ff;
-  --bg-warning: #fffbeb;
-  --bg-highlight: #fcecb3;
-  --bg-danger: #fef2f2;
-  --bg-success: #ecfdf5;
-  --bg-danger-solid: #dc2626;
-  --bg-overlay: rgb(15 23 42 / 40%);
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --bg-subtle: #f5fafb;
+  --bg-primary: var(--primary-100);
+  --bg-accent: #e6f7f9;
+  --bg-info: #e2f5fd;
+  --bg-warning: #fff4d6;
+  --bg-serious: #fff0e0;
+  --bg-highlight: #ffddb5;
+  --bg-danger: #fdecee;
+  --bg-success: #e4f5eb;
+  --bg-neutral: #eef2f4;
+  --bg-danger-solid: #a2161f;
+  --bg-danger-solid-hover: #861119;
+  --bg-overlay: rgb(25 33 61 / 60%);
+  --bg-topbar: rgb(255 255 255 / 80%);
+
+  --text-strong: var(--primary-100);
+  --text-primary: var(--primary-100);
+  --text-body: #234c5c;
+  --text-secondary: #336373;
+  --text-muted: #336373;
   --text-on-primary: #ffffff;
-  --text-accent: #075985;
-  --text-info: #4338ca;
-  --text-warning: #b45309;
-  --text-danger: #b91c1c;
-  --text-success: #047857;
-  --border-default: #e2e8f0;
-  --border-primary: #0278bd;
+  --text-accent: #0a6c8e;
+  --text-info: #0a5f7e;
+  --text-warning: #7c4e00;
+  --text-serious: #8f4300;
+  --text-danger: #a2161f;
+  --text-success: #17633c;
+  --text-neutral: #3f5560;
+  --text-calm: #1d5868;
+
+  /* AA: #0a6c8e is the text and focus variant of the brand cyan #33b8e1. */
+  --focus: #0a6c8e;
+  --focus-on-dark: var(--primary-200);
+
+  --border-default: #c2d5db;
+  --border-soft: #dde9ed;
+  --border-control: #688a94;
+  --border-primary: #0a6c8e;
+  --border-info: #a9ddf1;
+  --border-warning: #ebcf87;
+  --border-serious: #f2c493;
+  --border-danger: #f0b4b9;
+  --border-success: #acd9bf;
+  --border-neutral: #cbd6db;
+  --border-calm: #b3d5dd;
+
+  --side-text: #e6f7f9;
+  --side-muted: #a6cad6;
+  --side-active: rgb(134 224 252 / 16%);
+  --side-hover: rgb(134 224 252 / 9%);
+
+  --hl-patient: #dcd8fb;
+  --hl-patient-ink: #3b3191;
+  --hl-substance: #bdebfd;
+  --hl-substance-ink: #084f6a;
+  --hl-event: #ffddb5;
+  --hl-event-ink: #7a3900;
+  --priority-high: #a2161f;
+  --priority-medium: #8f5a00;
+  --priority-low: #4c6d78;
 
   --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
+  --radius-pill: 62.5rem;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -33,10 +80,31 @@
   --space-4: 1rem;
   --space-5: 1.25rem;
   --space-6: 2rem;
+  --space-7: 3rem;
 
-  --font-caption: 0.75rem;
-  --font-label: 0.8125rem;
+  --font-family: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-caption: 0.875rem;
+  --font-label: 0.875rem;
   --font-body: 0.875rem;
-  --font-title: 1.375rem;
-  --font-stat: 1.75rem;
+  --font-reading: 1rem;
+  --font-heading: 1.125rem;
+  --font-title: 1.875rem;
+  --font-stat: 2.25rem;
+  --font-display: 3rem;
+
+  --control-height: 2.5rem;
+  --control-height-sm: 2rem;
+
+  --shadow-sm: 0 1px 2px rgb(25 33 61 / 6%);
+  --shadow-md: 0 8px 24px rgb(25 33 61 / 10%);
+  --shadow-lg: 0 24px 56px rgb(25 33 61 / 18%);
+  --shadow-primary-sm: 0 1px 2px rgb(6 58 80 / 16%);
+  --shadow-primary-regular: 0 4px 12px rgb(6 58 80 / 16%);
+  --shadow-primary-md: 0 10px 28px rgb(51 184 225 / 22%);
+
+  --motion-fast: 160ms;
+  --motion-base: 240ms;
+
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .03 0 0 0 0 .23 0 0 0 0 .31 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23336373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }

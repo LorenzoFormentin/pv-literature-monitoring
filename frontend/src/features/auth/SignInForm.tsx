@@ -2,10 +2,15 @@ import { useState, type FormEvent } from "react";
 import { ApiError, type LoginRequest } from "../../api/client";
 import { useAuth } from "../../auth/context";
 import { Button } from "../../components/ui/Button";
-import { SelectField, TextField } from "../../components/ui/Field";
+import { TextField } from "../../components/ui/Field";
 import { ROLE_LABELS } from "../../lib/access";
 import { signInError } from "../../lib/signInError";
 import styles from "./SignInPage.module.css";
+
+const ROLE_HINTS: Record<LoginRequest["role"], string> = {
+  user: "Review cases and duplicates, see the activity log.",
+  superadmin: "Everything a User does, plus model criteria and sources.",
+};
 
 export function SignInForm() {
   const { signIn } = useAuth();
@@ -38,17 +43,26 @@ export function SignInForm() {
         value={passphrase}
         onChange={(e) => setPassphrase(e.target.value)}
       />
-      <SelectField
-        label="Role"
-        value={role}
-        onChange={(e) => setRole(e.target.value as LoginRequest["role"])}
-      >
+      <fieldset className={styles.roles}>
+        <legend>Role</legend>
         {Object.entries(ROLE_LABELS).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
+          <label key={value} className={styles.role}>
+            <input
+              type="radio"
+              name="role"
+              value={value}
+              checked={role === value}
+              onChange={() => setRole(value as LoginRequest["role"])}
+            />
+            <span>
+              <span className={styles.roleName}>{label}</span>
+              <span className="muted">
+                {ROLE_HINTS[value as LoginRequest["role"]]}
+              </span>
+            </span>
+          </label>
         ))}
-      </SelectField>
+      </fieldset>
       {error && (
         <p role="alert" className={styles.error}>
           {error}

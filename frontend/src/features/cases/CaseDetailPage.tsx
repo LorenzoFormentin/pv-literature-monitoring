@@ -46,7 +46,7 @@ function Detail({ record }: { record: CaseRecord }) {
         badges={
           <>
             <StatusBadge status={record.status} />
-            <Badge dot={false}>{TYPE_LABELS[record.type]}</Badge>
+            <Badge>{TYPE_LABELS[record.type]}</Badge>
             {record.priority && (
               <PriorityBadge priority={record.priority} suffix=" priority" />
             )}
@@ -56,7 +56,11 @@ function Detail({ record }: { record: CaseRecord }) {
         actions={
           isOpen(record) && (
             <>
-              <Button icon="x" onClick={() => setDialog("open")}>
+              <Button
+                icon="x"
+                variant="danger"
+                onClick={() => setDialog("open")}
+              >
                 Reject
               </Button>
               <ButtonLink
@@ -71,7 +75,7 @@ function Detail({ record }: { record: CaseRecord }) {
         }
       />
       {dialog === "done" && (
-        <Notice title="Preview only">
+        <Notice title="Preview only" tone="info">
           Rejection is not saved in this release.
         </Notice>
       )}

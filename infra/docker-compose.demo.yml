@@ -10,3 +10,11 @@ services:
         source: ../backend/demo
         target: /app/demo
         read_only: true
+
+# The DEV stack already holds the fixed support-mail subnet: without another one the demo worker
+# cannot start on the same machine. Support mail stays off in the demo.
+networks:
+  support-mail:
+    ipam:
+      config: !override
+        - subnet: 172.30.28.0/28

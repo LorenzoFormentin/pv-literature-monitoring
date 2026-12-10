@@ -12,7 +12,7 @@ If a request conflicts with the plan, stop and ask.
    ADRs in `docs/adr/` (why things are as they are; add one for each new decision).
 3. Check the real state, do not trust notes about it: `git log --oneline -5`, `gh pr list --state all`.
 
-**State on 2026-12-10:** T01-T32 are done and merged (last: T28 in PR #32, T31-T32 in PR #33, T32 "Similarity" in PR #34; T32 is used twice).
+**State on 2026-12-10:** T01-T33 are done and merged (last: T31-T32 in PR #33, T32 "Similarity" in PR #34, T33 in PR #35; T32 is used twice).
 T13, T15, T16, T29 and T30 are **not verified against Azure**; T14 and the T12 adapters are **not verified on a real
 source**. T28 adds the golden set format, operator sheets, plan §11 metrics, an end-to-end test on a
 synthetic set and manual calibration tools in `backend/evaluation/` (ADR 0030); the calibration on an annotated golden
@@ -24,7 +24,7 @@ versioned prompts (ADR 0012), Settings, Dashboard, Adverse events lists and case
 indexing (ADR 0019), article and case duplicate candidates (ADR 0020, 0021), duplicate review and graph resume
 (ADR 0022), clinical review and Word report (ADR 0023), notifications (ADR 0024), Activity log and exports (ADR 0025),
 Help guides and DEV support tickets (ADR 0026), computed priority (ADR 0027), search window since the last search and
-screening `safety_information` (ADR 0029), a "Similarity" column in the Duplicates list (T32, ADR 0032), invented demo data for a separate stack `lm-demo` (T33, in review, ADR 0033; `infra/README.md` "Demo data"). Screening, extraction, indexing, case explanations and synthetic approval
+screening `safety_information` (ADR 0029), a "Similarity" column in the Duplicates list (T32, ADR 0032), invented demo data for a separate stack `lm-demo` (T33, ADR 0033; `infra/README.md` "Demo data"), the Clinical Teal look of the whole frontend (T34, in review, ADR 0034). Screening, extraction, indexing, case explanations and synthetic approval
 ship **off** (`.env.example` flags false); the requester states that the terms of use, the data processing agreement
 and the EU region are confirmed, but nothing was verified by a real run yet. The article dedup thresholds are null and
 the case dedup policy is inactive until T28b. The screening criteria and the 16 case fields are placeholders.
@@ -133,20 +133,19 @@ per article. Any library not in the plan or here: propose it and wait for approv
   minimum criteria; use `TODO(info-mancante): ...` placeholders. Case form fields are configurable (`case_schema`).
 - **Auth (demo)**: single passphrase from `.env` + role choice (`user` / `superadmin`); JWT in httpOnly cookie.
 - **Secrets**: never in code or commits. Only `infra/.env` (gitignored), documented in `infra/.env.example`.
-- **Missing info** (case form, criteria, priority rules, source URLs, Figma screens, Azure credentials):
+- **Missing info** (case form, criteria, priority rules, source URLs, design screens, Azure credentials):
   never invent it; mark `TODO(info-mancante): ...` and ask.
 
-## Frontend = Figma, no design decisions
+## Frontend = Clinical Teal design, no design decisions
 
-Layout, components, colors, typography, spacing and navigation come only from the design. Sources, in order:
-1. exported screens in `docs/design/`;
-2. Figma "PV Letteratura locale – UI", page "v3 · Literature Monitoring"
-   (https://www.figma.com/design/IipRmESwuAr3K75UWxJs4w) via Figma MCP — low rate limit, only for details the
-   exports lack.
+Layout, components, colors, typography, spacing and navigation come only from the design (ADR 0034). Source:
+`docs/design/clinical-teal/` (`DESIGN.md` and the prototype). The folder is **not committed**: ask the requester for
+it. The Figma and the other exports in `docs/design/` describe the previous look.
 
-Screens are being built from T10 on. The Figma may still change: structure and navigation first, details not final.
+What the prototype shows and the app does not have is listed in `docs/T34_DESIGN_GAPS.md`: do not add those features
+without a ticket.
 Missing material for a screen → technical structure only with plain placeholders, and ask.
-Always responsive (no fixed sizes, Figma proportions) and modular (small, structured React components, short files):
+Always responsive (no fixed sizes, down to 375 px) and modular (small, structured React components, short files):
 rules in `frontend/CLAUDE.md`.
 
 ## Data model

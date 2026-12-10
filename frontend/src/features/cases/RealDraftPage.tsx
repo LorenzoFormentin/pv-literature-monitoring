@@ -1,218 +1,139 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  api,
-  ApiError,
-  describe,
-  type ClinicalDraft,
-  type DraftEdit,
-} from "../../api/client";
+import { useState } from "react";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ErrorText } from "../../components/ui/ErrorText";
-import { TextArea, TextField } from "../../components/ui/Field";
-import layout from "../../components/ui/Layout.module.css";
+import { Loading } from "../../components/ui/Loading";
+import { Notice } from "../../components/ui/Notice";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { caseTitle } from "../../lib/caseDetail";
+import { currentField, isMissing } from "../../lib/caseDraft";
 import { caseNumber } from "../../lib/caseList";
-import { ClinicalDraftFields } from "./ClinicalDraftFields";
 import { ClinicalApproval } from "./ClinicalApproval";
-import styles from "./cases.module.css";
-
-const citations = {
-  title: "Title",
-  authors: "Authors (one per line)",
-  journal: "Journal",
-  year: "Year",
-  volume: "Volume",
-  pages: "Pages",
-  doi: "DOI",
-  citation_url: "Citation link",
-} as const;
-type CitationKey = keyof typeof citations;
-
-function message(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.code === "stale_version")
-      return "Another operator saved this draft. Your edits are still on this page.";
-    if (error.code === "duplicate_review_blocked")
-      return "A possible duplicate needs review before you can save.";
-    if (error.code === "terminal_state")
-      return "This case is closed for editing.";
-  }
-  return describe(error);
-}
+import { CaseHeader } from "./detail/CaseHeader";
+import { ArticleSection } from "./draft/ArticleSection";
+import styles from "./draft/draft.module.css";
+import { FormField } from "./draft/FormField";
+import { SaveState } from "./draft/SaveState";
+import { useDraft } from "./draft/useDraft";
 
 export function RealDraftPage({ id }: { id: string }) {
-  const [draft, setDraft] = useState<ClinicalDraft>();
-  const [fields, setFields] = useState<NonNullable<DraftEdit["fields"]>>({});
-  const [citation, setCitation] = useState<
-    Partial<Record<CitationKey, string>>
-  >({});
-  const [failure, setFailure] = useState("");
-  const [conflict, setConflict] = useState<string>();
-  const [saving, setSaving] = useState(false);
-  const pending = useRef<{ payload: string; key: string } | null>(null);
-  const submitting = useRef(false);
+  const form = useDraft(id);
+  const [attested, setAttested] = useState(false);
+  const { draft, fields, failure, conflict, saving } = form;
+  const back = { to: `/adverse-events/${id}`, label: "Case detail" };
 
-  useEffect(() => {
-    let active = true;
-    void api.caseDraft(id).then(
-      (value) => {
-        if (active) setDraft(value);
-      },
-      (error: unknown) => {
-        if (active) setFailure(message(error));
-      },
+  if (!draft || !form.payload)
+    return (
+      <>
+        <PageHeader
+          title={`Report draft · ${caseNumber(Number(id))}`}
+          back={back}
+        />
+        {failure ? <ErrorText>{failure}</ErrorText> : <Loading />}
+      </>
     );
-    return () => {
-      active = false;
-    };
-  }, [id]);
 
-  function payloadFor(current: ClinicalDraft): DraftEdit {
-    const overrides = Object.fromEntries(
-      Object.entries(citation).map(([key, value]) => [
-        key,
-        !value.trim()
-          ? null
-          : key === "authors"
-            ? value
-                .split("\n")
-                .map((name) => name.trim())
-                .filter(Boolean)
-            : key === "year"
-              ? Number(value)
-              : value,
-      ]),
-    );
-    return {
-      expected_version: current.version,
-      fields,
-      citation: overrides,
-    };
-  }
-
-  async function save(current: ClinicalDraft) {
-    if (submitting.current) return;
-    const body = payloadFor(current);
-    const payload = JSON.stringify(body);
-    if (pending.current?.payload !== payload)
-      pending.current = { payload, key: crypto.randomUUID() };
-    submitting.current = true;
-    setSaving(true);
-    setFailure("");
-    setConflict(undefined);
-    try {
-      setDraft(await api.saveCaseDraft(id, pending.current.key, body));
-      setFields({});
-      setCitation({});
-      pending.current = null;
-    } catch (error) {
-      setFailure(message(error));
-      if (error instanceof ApiError) setConflict(error.code);
-    } finally {
-      submitting.current = false;
-      setSaving(false);
-    }
-  }
+  const text = (key: string) => {
+    const field = draft.fields.find((f) => f.key === key);
+    return field ? currentField(field, fields[key]).value : "";
+  };
+  const sections = [...new Set(draft.fields.map((f) => f.definition.section))];
+  const missing = draft.fields
+    .filter((f) => isMissing(f, fields[f.key]))
+    .map((f) => `${f.definition.label} is empty`);
+  const saveButton = (
+    <Button disabled={saving} onClick={() => void form.save()}>
+      {saving ? "Saving…" : "Save draft"}
+    </Button>
+  );
 
   return (
     <>
-      <PageHeader
-        title={`Draft report · ${caseNumber(Number(id))}`}
-        back={{ to: `/adverse-events/${id}`, label: "Case detail" }}
+      <CaseHeader
+        record={draft.case}
+        back={back}
+        title={`Report draft: ${caseTitle(
+          text("active_substance"),
+          text("meddra_preferred_term") || text("reported_term"),
+          caseNumber(Number(id)),
+        )}`}
+        actions={
+          <SaveState
+            saving={saving}
+            dirty={form.dirty}
+            savedAt={draft.saved_at}
+          />
+        }
       />
-      {failure && <ErrorText>{failure}</ErrorText>}
+      <Notice title="Pre-filled by the agent" tone="info">
+        Open the source under each field to check it, then save to keep your
+        changes.
+      </Notice>
+      <ErrorText>{failure}</ErrorText>
       {conflict === "duplicate_review_blocked" && (
         <ButtonLink to={`/duplicates/${id}`}>Review duplicates</ButtonLink>
       )}
       {conflict === "stale_version" && (
-        <Button
-          onClick={() =>
-            void api.caseDraft(id).then(
-              (fresh) => {
-                setDraft(fresh);
-                setConflict(undefined);
-                setFailure(
-                  "Latest saved version loaded. Review it before applying your preserved edits.",
-                );
-              },
-              (error: unknown) => setFailure(message(error)),
-            )
-          }
-        >
+        <Button onClick={() => void form.loadLatest()}>
           Load latest saved version
         </Button>
       )}
-      {!draft && !failure && <p className="muted">Loading…</p>}
-      {draft && (
-        <form
-          className={layout.stack}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save(draft);
-          }}
-        >
-          <fieldset disabled={saving} className={styles.section}>
-            <Card title="Article">
-              <p className="caption">
-                Found date (day zero): {draft.case.day_zero}
-              </p>
-              {(Object.keys(citations) as CitationKey[]).map((key) => {
-                const original = draft.citation[key];
-                const Input = key === "authors" ? TextArea : TextField;
-                return (
-                  <Input
-                    key={key}
-                    label={citations[key]}
-                    value={
-                      citation[key] ??
-                      (Array.isArray(original)
-                        ? original.join("\n")
-                        : String(original ?? ""))
-                    }
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setCitation((current) => ({ ...current, [key]: value }));
-                    }}
-                  />
-                );
-              })}
-              <details>
-                <summary>Original citation</summary>
-                <p>{draft.citation_original.title}</p>
-                <p>{draft.citation_original.authors?.join(", ")}</p>
-                <p>{draft.citation_original.doi}</p>
-              </details>
+      <div className={styles.grid}>
+        <fieldset disabled={saving} className={styles.column}>
+          <ArticleSection
+            draft={draft}
+            edits={form.citation}
+            onEdit={(key, value) => {
+              setAttested(false);
+              form.editCitation(key, value);
+            }}
+          />
+          {/* TODO(info-mancante): sections and fields come from the provisional schema. */}
+          {sections.map((section) => (
+            <Card key={section} title={section}>
+              <div className={styles.formGrid}>
+                {draft.fields
+                  .filter((f) => f.definition.section === section)
+                  .map((field) => (
+                    <FormField
+                      key={field.key}
+                      field={field}
+                      edit={fields[field.key]}
+                      passages={form.passages}
+                      onEdit={(edit) => {
+                        // A changed value takes back the "reviewed" tick.
+                        setAttested(false);
+                        form.editField(field.key, edit);
+                      }}
+                    />
+                  ))}
+              </div>
             </Card>
-            <ClinicalDraftFields
-              draft={draft}
-              edits={fields}
-              onEdit={(key, edit) =>
-                setFields((current) => ({ ...current, [key]: edit }))
-              }
-            />
-            <div className={layout.actions}>
-              {draft.saved_at && (
-                <span role="status">
-                  Saved{" "}
-                  {new Date(draft.saved_at).toLocaleString("en-GB", {
-                    timeZone: "UTC",
-                  })}{" "}
-                  UTC
-                </span>
-              )}
-              <Button type="submit">{saving ? "Saving…" : "Save draft"}</Button>
-            </div>
-          </fieldset>
-          {draft.can_approve && (
+          ))}
+        </fieldset>
+        <aside className={styles.sticky} aria-label="Approval">
+          {draft.can_approve ? (
             <ClinicalApproval
               id={id}
-              draft={payloadFor(draft)}
+              draft={form.payload}
               disabled={saving}
-            />
+              missing={missing}
+              attested={attested}
+              onAttested={setAttested}
+            >
+              {saveButton}
+            </ClinicalApproval>
+          ) : (
+            <Card title="Approval">
+              <p className="muted">
+                Approval is switched off in this environment. You can still save
+                the draft.
+              </p>
+              {saveButton}
+            </Card>
           )}
-        </form>
-      )}
+        </aside>
+      </div>
     </>
   );
 }

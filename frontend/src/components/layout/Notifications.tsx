@@ -36,15 +36,28 @@ function NotificationPanel({ role }: { role: SessionInfo["role"] }) {
         label={label}
         onOpenChange={feed.setOpen}
         panelClassName={styles.panel}
+        drawer
         trigger={
           <span className={styles.bell}>
             <Icon name="bell" />
-            {Boolean(feed.count) && <span className={styles.dot} />}
+            {Boolean(feed.count) && (
+              <span className={styles.count}>{feed.count}</span>
+            )}
           </span>
         }
       >
         <div className={styles.header}>
           <h2>Notifications</h2>
+          <button
+            type="button"
+            className={styles.close}
+            aria-label="Close notifications"
+            onClick={(event) =>
+              event.currentTarget.closest("details")?.removeAttribute("open")
+            }
+          >
+            <Icon name="x" />
+          </button>
           <button
             type="button"
             className={styles.action}
@@ -104,7 +117,10 @@ function NotificationPanel({ role }: { role: SessionInfo["role"] }) {
               const display = notificationDisplay(item);
               const path = notificationPath(item.destination);
               return (
-                <li key={item.id} className={styles.item}>
+                <li
+                  key={item.id}
+                  className={`${styles.item} ${isRead(item) ? "" : styles.unread}`}
+                >
                   <Icon name={display.icon} />
                   <div className={styles.content}>
                     {path ? (

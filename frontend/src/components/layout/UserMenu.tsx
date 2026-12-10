@@ -1,6 +1,7 @@
 import { useAuth } from "../../auth/context";
 import { ROLE_LABELS } from "../../lib/access";
 import { Button } from "../ui/Button";
+import { Icon } from "../ui/Icon";
 import { Dropdown } from "./Dropdown";
 import styles from "./UserMenu.module.css";
 
@@ -12,7 +13,13 @@ export function UserMenu() {
   return (
     <Dropdown
       label="Account menu"
-      trigger={<span className={styles.avatar}>{initials}</span>}
+      trigger={
+        <span className={styles.trigger}>
+          <span className={styles.avatar}>{initials}</span>
+          <span className={styles.role}>{label}</span>
+          <Icon name="chevron-down" />
+        </span>
+      }
     >
       <p>Signed in as {label}</p>
       <Button onClick={() => void signOut()}>Sign out</Button>

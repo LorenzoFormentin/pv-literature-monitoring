@@ -1,18 +1,32 @@
 .two {
   display: flex;
   flex-direction: column;
-  min-width: 12rem;
+  min-width: min(16rem, 100%);
 }
 
 .main {
-  color: var(--text-primary);
-  font-weight: 500;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+a.main {
+  color: var(--text-accent);
+}
+
+a.main:hover {
+  color: var(--primary-100);
+  text-decoration: underline;
 }
 
 .action {
   display: inline-flex;
-  padding: var(--space-1);
-  color: var(--text-secondary);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--text-strong);
+}
+
+.action:hover {
+  background: var(--primary-200-soft);
 }
 
 .external {
@@ -20,4 +34,5 @@
   align-items: center;
   gap: var(--space-1);
   overflow-wrap: anywhere;
+  text-decoration: underline;
 }

@@ -792,6 +792,8 @@ export interface components {
       items: components["schemas"]["ActivityRow"][];
       /** Next Cursor */
       next_cursor: string | null;
+      /** Runs */
+      runs?: components["schemas"]["RunSummary"][];
     };
     /** ActivityRow */
     ActivityRow: {
@@ -1273,6 +1275,10 @@ export interface components {
       article: number;
       /** Case */
       case: number;
+      /** Confirmed */
+      confirmed: number;
+      /** Dismissed */
+      dismissed: number;
       /** Late */
       late: number;
       /** Pending */
@@ -1801,6 +1807,8 @@ export interface components {
       right: components["schemas"]["Endpoint"];
       /** Search Run Id */
       search_run_id: number | null;
+      /** Similarity */
+      similarity?: number | null;
       /**
        * State
        * @enum {string}
@@ -1840,8 +1848,12 @@ export interface components {
       id: number;
       /** Late */
       late: boolean;
+      /** Left Event */
+      left_event: string | null;
       /** Left Id */
       left_id: number;
+      /** Left Substance */
+      left_substance: string | null;
       /** Left Title */
       left_title: string;
       /**
@@ -1849,16 +1861,24 @@ export interface components {
        * @enum {string}
        */
       level: "article" | "case";
+      /** Origin Id */
+      origin_id: number;
       /** Priority */
       priority: string | null;
+      /** Right Event */
+      right_event: string | null;
       /** Right Id */
       right_id: number;
+      /** Right Substance */
+      right_substance: string | null;
       /** Right Title */
       right_title: string;
       /** Search Run Id */
       search_run_id: number | null;
       /** Seriousness */
       seriousness: string | null;
+      /** Similarity */
+      similarity: number | null;
     };
     /** PassageInfo */
     PassageInfo: {
@@ -2041,6 +2061,15 @@ export interface components {
       reliability: "recorded" | "ambiguous";
       /** Run Id */
       run_id: number | null;
+    };
+    /** RunSummary */
+    RunSummary: {
+      /** Counts */
+      counts: {
+        [key: string]: number;
+      };
+      /** Id */
+      id: number;
     };
     /** ScreeningInfo */
     ScreeningInfo: {
@@ -2399,6 +2428,7 @@ export interface operations {
         q?: string | null;
         limit?: number;
         cursor?: string | null;
+        summary?: boolean;
       };
       header?: never;
       path?: never;
@@ -3207,6 +3237,7 @@ export interface operations {
         day_zero_from?: string | null;
         day_zero_to?: string | null;
         late?: boolean | null;
+        state?: "pending" | "confirmed" | "dismissed";
       };
       header?: never;
       path?: never;

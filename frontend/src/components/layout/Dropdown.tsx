@@ -8,17 +8,23 @@ export function Dropdown({
   children,
   onOpenChange,
   panelClassName,
+  drawer = false,
 }: {
   label: string;
   trigger: ReactNode;
   children: ReactNode;
   onOpenChange?: (open: boolean) => void;
   panelClassName?: string;
+  /** The panel is a side drawer: add a backdrop that closes it. */
+  drawer?: boolean;
 }) {
   const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (event: Event) => {
-      const outside = !details.current?.contains(event.target as Node);
+      // The details element itself is the dimmed backdrop of a drawer.
+      const outside =
+        event.target === details.current ||
+        !details.current?.contains(event.target as Node);
       const escape = event instanceof KeyboardEvent && event.key === "Escape";
       if (
         details.current?.open &&
@@ -38,7 +44,9 @@ export function Dropdown({
   return (
     <details
       ref={details}
-      className={styles.dropdown}
+      className={
+        drawer ? `${styles.dropdown} ${styles.drawer}` : styles.dropdown
+      }
       onToggle={(event) => onOpenChange?.(event.currentTarget.open)}
     >
       <summary aria-label={label}>{trigger}</summary>
