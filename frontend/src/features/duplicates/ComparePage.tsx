@@ -1,18 +1,19 @@
-﻿import { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
-import { api, type DuplicateDetail } from "../../api/client";
+import { api } from "../../api/client";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
-import { DataTable, type Column } from "../../components/ui/DataTable";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { SelectField } from "../../components/ui/Field";
-import layout from "../../components/ui/Layout.module.css";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useResource } from "../../components/useResource";
 import { caseNumber, isRealCaseId } from "../../lib/caseList";
+import detailStyles from "../cases/detail/detail.module.css";
 import { NotFoundPage } from "../NotFoundPage";
+import { ComparisonTable } from "./ComparisonTable";
 import { DecisionPanel } from "./DecisionPanel";
 import { EvidencePanel } from "./EvidencePanel";
+import { ScoreCard } from "./ScoreCard";
 
 const back = { to: "/duplicates", label: "Duplicates" };
 const responsibilityReason = {
@@ -25,33 +26,6 @@ const responsibilityReason = {
   both_approved: "Both cases are approved and their approvals are protected.",
   not_pending: "",
 };
-type Comparison = { field: string; left: string | null; right: string | null };
-
-function compare(detail: DuplicateDetail): Comparison[] {
-  const { left, right } = detail;
-  const fields: Comparison[] = [
-    { field: "Publication", left: left.title, right: right.title },
-    {
-      field: "Authors",
-      left: left.authors.join(", "),
-      right: right.authors.join(", "),
-    },
-    { field: "DOI", left: left.doi, right: right.doi },
-    { field: "Source", left: left.source, right: right.source },
-  ];
-  const labels = new Map(
-    [...left.fields, ...right.fields].map((item) => [item.key, item.label]),
-  );
-  for (const [key, label] of labels) {
-    fields.push({
-      field: label,
-      left: left.fields.find((item) => item.key === key)?.value ?? null,
-      right: right.fields.find((item) => item.key === key)?.value ?? null,
-    });
-  }
-  return fields;
-}
-
 function ComparisonView({
   level,
   id,
@@ -82,11 +56,6 @@ function ComparisonView({
   const { left, right } = data;
   const record = (item: typeof left) =>
     level === "case" ? caseNumber(item.id) : `Article ${item.id}`;
-  const columns: Column<Comparison>[] = [
-    { header: "Current field", cell: (item) => item.field },
-    { header: record(left), cell: (item) => item.left || "Not recorded" },
-    { header: record(right), cell: (item) => item.right || "Not recorded" },
-  ];
   const evidence =
     data.evidence.find((item) => item.id === selected) ?? data.evidence[0];
   return (
@@ -117,11 +86,6 @@ function ComparisonView({
           record.
         </p>
       )}
-      <DataTable
-        columns={columns}
-        rows={compare(data)}
-        rowKey={(item) => item.field}
-      />
       <p>
         {data.comparison
           .map(
@@ -144,15 +108,24 @@ function ComparisonView({
           ))}
         </SelectField>
       )}
-      <div className={layout.split}>
-        <EvidencePanel evidence={evidence} />
-        <DecisionPanel
-          detail={data}
-          evidenceId={evidence?.id}
-          onChanged={async () => {
-            await Promise.all([reload(), history.reload()]);
-          }}
-        />
+      <div className={detailStyles.grid}>
+        <div className={detailStyles.column}>
+          <ComparisonTable detail={data} evidence={evidence} />
+          <details>
+            <summary>System explanation and evidence</summary>
+            <EvidencePanel evidence={evidence} />
+          </details>
+        </div>
+        <aside className={detailStyles.column} aria-label="Decision">
+          <ScoreCard level={level} evidence={evidence} />
+          <DecisionPanel
+            detail={data}
+            evidenceId={evidence?.id}
+            onChanged={async () => {
+              await Promise.all([reload(), history.reload()]);
+            }}
+          />
+        </aside>
       </div>
       {history.error && <ErrorText>{history.error}</ErrorText>}
       {!!history.data?.items.length && (

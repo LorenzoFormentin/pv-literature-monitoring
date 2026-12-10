@@ -9,6 +9,7 @@ import {
   shortLink,
   type FieldInfo,
   type PassageInfo,
+  highlight,
 } from "./caseDetail";
 
 const field = (key: string, section: string, label = key) =>
@@ -71,5 +72,21 @@ describe("labels", () => {
     const passage = { used_by: ["a", "zz"] } as PassageInfo;
     expect(citedBy(passage, [field("a", "S", "Age")])).toBe("Age, zz");
     expect(passageId(3)).toBe("passage-3");
+  });
+});
+
+describe("highlight", () => {
+  it("marks whole words only and keeps the whole text", () => {
+    const parts = highlight("A female patient: acne, not male.", [
+      ["male", "patient"],
+      ["acne", "event"],
+    ]);
+    expect(parts.filter((p) => p.kind).map((p) => p.text)).toEqual([
+      "acne",
+      "male",
+    ]);
+    expect(parts.map((p) => p.text).join("")).toBe(
+      "A female patient: acne, not male.",
+    );
   });
 });

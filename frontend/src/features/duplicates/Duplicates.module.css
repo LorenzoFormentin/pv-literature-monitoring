@@ -9,3 +9,11 @@
   background: var(--bg-surface);
   box-shadow: var(--shadow-sm);
 }
+
+.score {
+  color: var(--text-strong);
+  font-size: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}

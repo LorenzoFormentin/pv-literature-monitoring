@@ -3,7 +3,6 @@ import type { ServerOrder } from "../../components/ui/DataTable";
 import { useResource } from "../../components/useResource";
 import {
   listQuery,
-  type ListDefaults,
   pageCount,
   readOrder,
   readPage,
@@ -15,13 +14,12 @@ import { useListParams } from "./useListParams";
 export function useCaseList<T extends { total: number }>(
   view: View,
   fetcher: (query: string) => Promise<T>,
-  defaults?: ListDefaults,
 ) {
   const { params, change } = useListParams();
-  const query = listQuery(params, view, defaults);
+  const query = listQuery(params, view);
   const load = useCallback(() => fetcher(query), [fetcher, query]);
   const { data, error, reload } = useResource(load);
-  const order = readOrder(params, view, defaults);
+  const order = readOrder(params, view);
   const server: ServerOrder = {
     sort: order.sort,
     direction: order.dir,

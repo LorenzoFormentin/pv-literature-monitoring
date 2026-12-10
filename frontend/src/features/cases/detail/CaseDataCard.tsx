@@ -34,22 +34,25 @@ function Value({ field }: { field: FieldInfo }) {
   );
 }
 
-/** Every field of the case form with its value and the passages it comes from. */
+/** Not on the design of this page, kept closed so no value is hidden. Every field of the case form with its value and the passages it comes from. */
 export function CaseDataCard({ fields }: { fields: FieldInfo[] }) {
   return (
     <Card title="Case data">
-      {/* TODO(info-mancante): the case fields are provisional (ADR 0015); sections come from the schema. */}
-      {sectionsOf(fields).map((section) => (
-        <section key={section.title} className={styles.dataSection}>
-          <h3>{section.title}</h3>
-          <DefinitionList
-            items={section.fields.map((field) => [
-              field.label,
-              <Value key={field.key} field={field} />,
-            ])}
-          />
-        </section>
-      ))}
+      <details>
+        <summary>All extracted fields</summary>
+        {/* TODO(info-mancante): the case fields are provisional (ADR 0015); sections come from the schema. */}
+        {sectionsOf(fields).map((section) => (
+          <section key={section.title} className={styles.dataSection}>
+            <h3>{section.title}</h3>
+            <DefinitionList
+              items={section.fields.map((field) => [
+                field.label,
+                <Value key={field.key} field={field} />,
+              ])}
+            />
+          </section>
+        ))}
+      </details>
     </Card>
   );
 }

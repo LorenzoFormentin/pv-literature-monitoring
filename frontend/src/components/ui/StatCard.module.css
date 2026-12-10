@@ -1,14 +1,12 @@
-/* Four cards per row, two when the space is short, one on a phone. */
+/* Any number of cards: they share the row and wrap onto new ones. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: var(--space-3);
 }
 
-@media (min-width: 80rem) {
-  .grid {
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  }
+.grid > li {
+  display: grid;
 }
 
 .item {
@@ -20,6 +18,22 @@
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
   box-shadow: var(--shadow-sm);
+  color: inherit;
+}
+
+a.item:hover {
+  border-color: var(--border-primary);
+  box-shadow: var(--shadow-primary-md);
+}
+
+.accent {
+  background: var(--primary-100);
+  border-color: var(--primary-100);
+}
+
+.accent .label,
+.accent .value {
+  color: var(--text-on-primary);
 }
 
 .label {

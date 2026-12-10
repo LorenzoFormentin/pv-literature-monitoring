@@ -59,6 +59,12 @@
   --side-active: rgb(134 224 252 / 16%);
   --side-hover: rgb(134 224 252 / 9%);
 
+  --hl-patient: #dcd8fb;
+  --hl-patient-ink: #3b3191;
+  --hl-substance: #bdebfd;
+  --hl-substance-ink: #084f6a;
+  --hl-event: #ffddb5;
+  --hl-event-ink: #7a3900;
   --priority-high: #a2161f;
   --priority-medium: #8f5a00;
   --priority-low: #4c6d78;

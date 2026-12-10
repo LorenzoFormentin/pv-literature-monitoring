@@ -1,0 +1,95 @@
+.mark {
+  padding: 0 0.125rem;
+  border-radius: 0.1875rem;
+  color: var(--text-strong);
+  box-decoration-break: clone;
+}
+
+.patient {
+  background: var(--hl-patient);
+  --ink: var(--hl-patient-ink);
+}
+
+.substance {
+  background: var(--hl-substance);
+  --ink: var(--hl-substance-ink);
+}
+
+.event {
+  background: var(--hl-event);
+  --ink: var(--hl-event-ink);
+}
+
+.source {
+  background: var(--bg-neutral);
+  --ink: var(--text-neutral);
+}
+
+.passage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-5));
+  padding: 0 var(--space-5) var(--space-4);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.passage:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--border-info);
+  border-radius: var(--radius-sm);
+  background: var(--bg-info);
+  color: var(--text-info);
+  font: inherit;
+  font-weight: 500;
+}
+
+button.chip {
+  cursor: pointer;
+}
+
+.passage blockquote {
+  margin: 0;
+  max-width: 75ch;
+  color: var(--text-strong);
+  font-size: var(--font-reading);
+}

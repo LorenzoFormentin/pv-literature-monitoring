@@ -1,4 +1,4 @@
-﻿import { useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   ApiError,
   api,
@@ -10,7 +10,6 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { SelectField, TextArea } from "../../components/ui/Field";
-import layout from "../../components/ui/Layout.module.css";
 import { caseNumber } from "../../lib/caseList";
 
 type Props = {
@@ -152,26 +151,25 @@ export function DecisionPanel({ detail, evidenceId, onChanged }: Props) {
               )}
             </>
           )}
-          <div className={layout.actions}>
-            <Button
-              disabled={busy || !justification.trim() || !detail.can_dismiss}
-              onClick={() => void submit("dismissed")}
-            >
-              Not a duplicate
-            </Button>
-            <Button
-              variant="danger"
-              disabled={
-                busy ||
-                !justification.trim() ||
-                !detail.can_confirm ||
-                (isCase && !validExcluded)
-              }
-              onClick={() => void submit("confirmed")}
-            >
-              Mark as duplicate
-            </Button>
-          </div>
+          <Button
+            variant="primary"
+            icon="git-compare"
+            disabled={
+              busy ||
+              !justification.trim() ||
+              !detail.can_confirm ||
+              (isCase && !validExcluded)
+            }
+            onClick={() => void submit("confirmed")}
+          >
+            Mark as duplicate
+          </Button>
+          <Button
+            disabled={busy || !justification.trim() || !detail.can_dismiss}
+            onClick={() => void submit("dismissed")}
+          >
+            Not a duplicate
+          </Button>
         </>
       )}
     </Card>

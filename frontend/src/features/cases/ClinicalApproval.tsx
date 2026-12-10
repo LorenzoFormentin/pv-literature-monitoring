@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { api, ApiError, describe, type DraftEdit } from "../../api/client";
 import { Button } from "../../components/ui/Button";
@@ -21,14 +21,23 @@ export function ClinicalApproval({
   id,
   draft,
   disabled,
+  missing,
+  attested,
+  onAttested,
+  children,
 }: {
   id: string;
   draft: DraftEdit;
   disabled: boolean;
+  /** Required fields still empty. */
+  missing: string[];
+  attested: boolean;
+  onAttested: (value: boolean) => void;
+  /** The "Save draft" button. */
+  children: ReactNode;
 }) {
   const navigate = useNavigate();
   const [reason, setReason] = useState("");
-  const [attested, setAttested] = useState(false);
   const [approval, setApproval] = useState<{
     fingerprint: string;
     disclosure: Disclosure;
@@ -49,15 +58,15 @@ export function ClinicalApproval({
   const disclosure =
     approval?.fingerprint === fingerprint ? approval.disclosure : undefined;
 
+  const toConfirm = [
+    ...missing,
+    ...(reason.trim() ? [] : ["Write a justification"]),
+    ...(attested ? [] : ["Tick “I have reviewed every field”"]),
+    ...(disclosure && !acknowledged ? ["Acknowledge the coverage"] : []),
+  ];
+
   async function submit() {
-    if (
-      disabled ||
-      lock.current ||
-      !attested ||
-      !reason.trim() ||
-      (disclosure && !acknowledged)
-    )
-      return;
+    if (disabled || lock.current || toConfirm.length > 0) return;
     const body = {
       ...draft,
       justification: reason,
@@ -103,9 +112,9 @@ export function ClinicalApproval({
         <input
           type="checkbox"
           checked={attested}
-          onChange={(event) => setAttested(event.target.checked)}
+          onChange={(event) => onAttested(event.target.checked)}
         />
-        I have reviewed every field of the draft report
+        I have reviewed every field
       </label>
       {disclosure && (
         <div>
@@ -125,20 +134,21 @@ export function ClinicalApproval({
         </div>
       )}
       {error && <ErrorText>{error}</ErrorText>}
+      <p className="muted" id="to-confirm" role="status">
+        {toConfirm.length
+          ? `To confirm: ${toConfirm.join(" · ")}`
+          : "Ready to confirm."}
+      </p>
       <Button
         variant="primary"
         icon="check"
-        disabled={
-          disabled ||
-          working ||
-          !attested ||
-          !reason.trim() ||
-          (!!disclosure && !acknowledged)
-        }
+        aria-describedby="to-confirm"
+        disabled={disabled || working || toConfirm.length > 0}
         onClick={() => void submit()}
       >
-        {disclosure ? "Confirm" : "Check coverage"}
+        Confirm approval
       </Button>
+      {children}
     </Card>
   );
 }

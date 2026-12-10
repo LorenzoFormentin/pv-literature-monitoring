@@ -58,4 +58,64 @@ export function citedBy(passage: PassageInfo, fields: FieldInfo[]): string {
   return passage.used_by.map((key) => labels.get(key) ?? key).join(", ");
 }
 
+/** "prednisone – acne": the design names a case by substance and term, else by its article. */
+export function caseTitle(
+  substance: unknown,
+  term: unknown,
+  fallback: string,
+): string {
+  const text = (value: unknown) =>
+    Array.isArray(value) ? value.join(", ") : value ? String(value) : "";
+  const parts = [text(substance), text(term)].filter(Boolean);
+  return parts.length ? parts.join(" – ") : fallback;
+}
+
+export type Kind = "patient" | "substance" | "event" | "source";
+
+/** The colour family of a section of the case form, as the design groups the passages. */
+export function kindOf(section: string): Kind {
+  if (section === "Patient") return "patient";
+  if (section === "Suspect active substance") return "substance";
+  if (section === "Adverse event" || section === "Seriousness") return "event";
+  return "source";
+}
+
+const wordChar = /[\p{L}\p{N}]/u;
+
+/**
+ * Splits a passage so that the extracted values written in it can be marked. Only literal,
+ * whole-word matches: a value the article words differently is simply not marked.
+ */
+export function highlight(text: string, terms: [string, Kind][]) {
+  const lower = text.toLowerCase();
+  const marks: { start: number; end: number; kind: Kind }[] = [];
+  for (const [term, kind] of [...terms].sort(
+    (a, b) => b[0].length - a[0].length,
+  )) {
+    if (term.trim().length < 3) continue;
+    const free = (start: number, end: number) =>
+      !wordChar.test(text[start - 1] ?? "") &&
+      !wordChar.test(text[end] ?? "") &&
+      !marks.some((m) => start < m.end && end > m.start);
+    let start = lower.indexOf(term.toLowerCase());
+    while (start >= 0 && !free(start, start + term.length))
+      start = lower.indexOf(term.toLowerCase(), start + 1);
+    if (start < 0) continue;
+    const end = start + term.length;
+    marks.push({ start, end, kind });
+  }
+  const parts: { text: string; kind?: Kind }[] = [];
+  let at = 0;
+  for (const mark of marks.sort((a, b) => a.start - b.start)) {
+    if (mark.start > at) parts.push({ text: text.slice(at, mark.start) });
+    parts.push({ text: text.slice(mark.start, mark.end), kind: mark.kind });
+    at = mark.end;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) });
+  return parts;
+}
+
+/** "v1#69967551" is shown as "v1": the hash stays in the activity log. */
+export const shortVersion = (version: string) => version.split("#")[0];
+
 export const passageId = (number: number) => `passage-${number}`;
