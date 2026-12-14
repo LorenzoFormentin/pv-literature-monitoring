@@ -47,18 +47,20 @@ export function NavTabs({
   );
 }
 
-/** The segmented "View" switch. */
+/** A row of pill switches. */
 export function Segmented({
+  label,
   options,
   value,
   onChange,
 }: {
+  label: string;
   options: Option[];
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <div className={styles.segmented} role="group" aria-label="View">
+    <div className={styles.segmented} role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.value}

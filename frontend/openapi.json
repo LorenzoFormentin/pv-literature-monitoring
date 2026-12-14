@@ -90,6 +90,13 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunSummary"
+            },
+            "title": "Runs",
+            "type": "array"
           }
         },
         "required": ["items", "next_cursor"],
@@ -1535,6 +1542,14 @@
             "title": "Case",
             "type": "integer"
           },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "dismissed": {
+            "title": "Dismissed",
+            "type": "integer"
+          },
           "late": {
             "title": "Late",
             "type": "integer"
@@ -1553,7 +1568,9 @@
           "case",
           "pending",
           "late",
-          "reviewed_with_new_evidence"
+          "reviewed_with_new_evidence",
+          "confirmed",
+          "dismissed"
         ],
         "title": "DuplicateCounts",
         "type": "object"
@@ -3059,6 +3076,17 @@
             ],
             "title": "Search Run Id"
           },
+          "similarity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similarity"
+          },
           "state": {
             "enum": ["pending", "confirmed", "dismissed", "unavailable"],
             "title": "State",
@@ -3219,9 +3247,31 @@
             "title": "Late",
             "type": "boolean"
           },
+          "left_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Event"
+          },
           "left_id": {
             "title": "Left Id",
             "type": "integer"
+          },
+          "left_substance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Substance"
           },
           "left_title": {
             "title": "Left Title",
@@ -3231,6 +3281,10 @@
             "enum": ["article", "case"],
             "title": "Level",
             "type": "string"
+          },
+          "origin_id": {
+            "title": "Origin Id",
+            "type": "integer"
           },
           "priority": {
             "anyOf": [
@@ -3243,9 +3297,31 @@
             ],
             "title": "Priority"
           },
+          "right_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right Event"
+          },
           "right_id": {
             "title": "Right Id",
             "type": "integer"
+          },
+          "right_substance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right Substance"
           },
           "right_title": {
             "title": "Right Title",
@@ -3272,15 +3348,32 @@
               }
             ],
             "title": "Seriousness"
+          },
+          "similarity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similarity"
           }
         },
         "required": [
           "level",
           "id",
+          "origin_id",
           "left_id",
           "right_id",
           "left_title",
           "right_title",
+          "left_substance",
+          "left_event",
+          "right_substance",
+          "right_event",
+          "similarity",
           "search_run_id",
           "detected_at",
           "late",
@@ -3793,6 +3886,24 @@
         },
         "required": ["kind", "run_id", "evidence", "reliability"],
         "title": "RunRelation",
+        "type": "object"
+      },
+      "RunSummary": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": ["id", "counts"],
+        "title": "RunSummary",
         "type": "object"
       },
       "ScreeningInfo": {
@@ -4734,6 +4845,16 @@
                 }
               ],
               "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "summary",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Summary",
+              "type": "boolean"
             }
           },
           {
@@ -7079,6 +7200,17 @@
                 }
               ],
               "title": "Late"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "pending",
+              "enum": ["pending", "confirmed", "dismissed"],
+              "title": "State",
+              "type": "string"
             }
           },
           {

@@ -3,128 +3,98 @@ import type { ActivityRow } from "../../api/client";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { DataTable, type Column } from "../../components/ui/DataTable";
+import { Icon } from "../../components/ui/Icon";
 import layout from "../../components/ui/Layout.module.css";
+import {
+  actionLabel,
+  eventDetail,
+  resultOf,
+  runDetail,
+  userName,
+  type Counts,
+} from "../../lib/activity";
+import { retrievedLabel } from "../../lib/caseDetail";
+import styles from "./Activity.module.css";
+import { RecordLink } from "./RecordLink";
+import { RunFiles } from "./RunFiles";
 
-export function actionLabel(value: string) {
-  return value
-    .replace(/[._]/g, " ")
-    .replace(/^./, (letter) => letter.toUpperCase());
-}
-
-function actor(row: ActivityRow) {
-  if (row.actor_type === "agent") return "Agent";
-  if (row.actor_type === "system") return "System";
-  return row.actor_role === "superadmin"
-    ? "Operator · Super admin"
-    : "Operator · User";
-}
+const RESULTS = {
+  Success: ["success", "check-circle"],
+  Partial: ["warning", "alert"],
+  Failed: ["danger", "x-circle"],
+  Running: ["info", "circle"],
+} as const;
 
 export function ActivityRows({
   rows,
+  counts = {},
   next,
   previous,
-  onExport,
 }: {
   rows: ActivityRow[];
+  counts?: Record<number, Counts>;
   next?: () => void;
   previous?: () => void;
-  onExport?: (run: number) => void;
 }) {
+  const ofRun = (row: ActivityRow) =>
+    row.kind === "run" ? counts[row.run_id ?? 0] : undefined;
   const columns: Column<ActivityRow>[] = [
     {
       header: "Time",
       cell: (row) => (
         <time dateTime={row.occurred_at}>
-          {row.occurred_at.replace("T", " ").slice(0, 16)} UTC
+          {retrievedLabel(row.occurred_at).split(" · ")[0]}
         </time>
       ),
     },
-    { header: "User", cell: actor },
     {
-      header: "Action",
-      cell: (row) =>
-        row.kind === "run" && row.run_id ? (
-          <Link to={`/activity-log/runs/${row.run_id}`}>
-            Search {row.run_id}
-          </Link>
-        ) : (
-          <>
-            {actionLabel(row.action)}
-            {row.motivation_recorded && (
-              <div className="caption">Motivation recorded</div>
-            )}
-            {row.relations?.map((relation) => (
-              <div
-                className="caption"
-                key={`${relation.kind}:${relation.run_id}:${relation.evidence}`}
-              >
-                {actionLabel(relation.kind)}{" "}
-                {relation.run_id && (
-                  <Link to={`/activity-log/runs/${relation.run_id}`}>
-                    Search {relation.run_id}
-                  </Link>
-                )}
-              </div>
-            ))}
-          </>
-        ),
+      header: "User",
+      cell: (row) => (
+        <span className={styles.user}>
+          <Icon name="user" /> {userName(row)}
+        </span>
+      ),
     },
     {
-      header: "Record",
-      cell: (row) => {
-        if (row.pending_pair_id && row.pair_level) {
-          return (
-            <Link to={`/duplicates/${row.pair_level}/${row.pending_pair_id}`}>
-              Review duplicate
-            </Link>
-          );
-        }
-        if (row.case_id) {
-          return (
-            <Link
-              to={`/adverse-events/${row.case_id}${row.current_report_state ? "/approved" : ""}`}
-            >
-              Case {row.case_id}
-            </Link>
-          );
-        }
-        if (row.article_id) return `Article ${row.article_id}`;
-        if (row.source_id) return `Source ${row.source_id}`;
-        return "—";
-      },
-    },
-    {
-      header: "Result",
+      header: "Action and detail",
       cell: (row) => (
         <>
-          {row.result ? (
-            <Badge tone={row.result === "failed" ? "danger" : "neutral"}>
-              {actionLabel(row.result)}
-            </Badge>
-          ) : (
-            "—"
-          )}
-          {row.current_report_state && (
-            <div className="caption">
-              Clinical report: {row.current_report_state}
-            </div>
+          <strong>
+            {row.kind === "run" ? "Search run" : actionLabel(row.action)}
+          </strong>
+          <div className="caption">
+            {row.kind === "run"
+              ? runDetail(ofRun(row), row.result === "running")
+              : eventDetail(row)}
+          </div>
+          {row.kind === "run" && row.run_id && row.result !== "running" && (
+            <RunFiles run={row.run_id} />
           )}
         </>
       ),
     },
     {
-      header: "Run report",
+      header: "Record",
       cell: (row) =>
-        row.kind === "run" &&
-        row.run_id &&
-        row.result !== "running" && (
-          <Button
-            icon="download"
-            onClick={() => onExport?.(Number(row.run_id))}
-          >
-            Word / JSON
-          </Button>
+        row.kind === "run" ? (
+          <Link to={`/activity-log/runs/${row.run_id}`}>
+            Search {row.run_id}
+          </Link>
+        ) : (
+          <RecordLink row={row} />
         ),
+    },
+    {
+      header: "Result",
+      cell: (row) => {
+        const result = resultOf(row.result, ofRun(row));
+        const [tone, icon] = RESULTS[result];
+        return (
+          <Badge tone={tone} icon={icon}>
+            {result}
+          </Badge>
+        );
+      },
     },
   ];
   return (
@@ -133,7 +103,7 @@ export function ActivityRows({
         columns={columns}
         rows={rows}
         rowKey={(row) => row.reference}
-        empty="No authorized activity matches the filters."
+        empty="No entries match."
       />
       {(previous || next) && (
         <nav aria-label="Activity pages" className={layout.actions}>

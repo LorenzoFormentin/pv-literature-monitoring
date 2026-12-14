@@ -35,7 +35,7 @@ export function sourceColumns(
     {
       header: "Access",
       sort: access,
-      cell: (s) => <Badge dot={false}>{access(s)}</Badge>,
+      cell: (s) => <Badge>{access(s)}</Badge>,
     },
     {
       header: "Status",

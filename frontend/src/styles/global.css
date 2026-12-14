@@ -6,11 +6,13 @@
 
 body {
   margin: 0;
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  font-family: "Inter Variable", system-ui, sans-serif;
+  background: var(--bg-app) var(--noise);
+  color: var(--text-body);
+  font-family: var(--font-family);
   font-size: var(--font-body);
-  line-height: 1.43;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.48;
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
@@ -24,13 +26,30 @@ ul {
   padding: 0;
 }
 
-h1 {
-  font-size: var(--font-title);
-}
-
+h1,
 h2,
 h3 {
-  font-size: var(--font-body);
+  color: var(--text-strong);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: var(--font-heading);
+}
+
+h3 {
+  font-size: var(--font-reading);
+}
+
+p {
+  text-wrap: pretty;
 }
 
 ul {
@@ -40,6 +59,11 @@ ul {
 a {
   color: var(--text-accent);
   text-decoration: none;
+  text-underline-offset: 0.2em;
+}
+
+a:not([class]) {
+  text-decoration: underline;
 }
 
 button,
@@ -50,9 +74,36 @@ textarea {
   color: inherit;
 }
 
+summary {
+  cursor: pointer;
+}
+
+/* Zero specificity: any component style wins over these defaults. */
+:where(input:not([type="checkbox"], [type="radio"]), textarea) {
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-strong);
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0 var(--space-2) 0 0;
+  vertical-align: text-bottom;
+  accent-color: var(--primary-100);
+}
+
 :focus-visible {
-  outline: 2px solid var(--border-primary);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+::selection {
+  background: var(--primary-200);
+  color: var(--primary-100);
 }
 
 .muted {
@@ -62,4 +113,63 @@ textarea {
 .caption {
   color: var(--text-muted);
   font-size: var(--font-caption);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  h1 {
+    font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+a,
+button,
+summary {
+  touch-action: manipulation;
+}
+
+.skip {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 50;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--text-on-primary);
+}
+
+.skip:not(:focus) {
+  transform: translateY(-200%);
 }

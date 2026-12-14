@@ -78,3 +78,6 @@ The ticket number is T32 because T31 is used by the open PR #33 (crawler limits)
   record a version. Values already stored keep the old meaning.
 - **Remove the column.** Drop it from `DuplicatesPage.tsx` and `PairRow`. Then call `field_similarities` no
   longer in `process_comparison`. Finally, add a migration that drops the three columns (never edit 0021).
+
+**2026-12-10 (T34, ADR 0034):** the list and the comparison now show the value as a percentage, or "Not computed"; the
+"9/16 fields" detail and the separate "No fields to compare" wording are no longer shown. Storage is unchanged.

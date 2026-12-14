@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { listQuery } from "./caseList";
 import {
   lastSearchStat,
   noticeText,
-  QUEUE_DEFAULTS,
-  statCards,
+  QUEUE_QUERY,
+  daysSince,
+  statusTiles,
   type DashboardInfo,
   type LastSearch,
   type Notice,
@@ -101,9 +101,9 @@ describe("lastSearchStat", () => {
   });
 });
 
-describe("statCards", () => {
+describe("statusTiles", () => {
   it("counts clinical cases independently from duplicate pairs", () => {
-    const cards = statCards({
+    const tiles = statusTiles({
       to_be_reviewed: 8,
       to_be_reviewed_duplicates: 2,
       duplicates: {
@@ -112,6 +112,8 @@ describe("statCards", () => {
         late: 0,
         pending: 2,
         reviewed_with_new_evidence: 0,
+        confirmed: 0,
+        dismissed: 0,
       },
       cases_awaiting_duplicate_review: 1,
       cases_excluded_duplicate: 0,
@@ -120,25 +122,22 @@ describe("statCards", () => {
       last_search: null,
       notices: [],
     } as DashboardInfo);
-    expect(cards[0].helper).toBe("8 possible adverse cases");
-    expect(cards[2]).toMatchObject({ label: "Approved this week", value: "3" });
-    expect(cards).toHaveLength(4);
+    expect(tiles[0]).toMatchObject({ value: "2", to: "/duplicates" });
+    expect(tiles[1]).toMatchObject({ label: "To be reviewed", value: "8" });
+    // Excluded cases have no list to open (ADR 0023).
+    expect(tiles[4].to).toBeUndefined();
   });
 });
 
-describe("the work queue query", () => {
-  it("asks for the open statuses by priority when the address says nothing", () => {
-    expect(listQuery(new URLSearchParams(), "event", QUEUE_DEFAULTS)).toBe(
-      "status=to_be_reviewed&status=in_progress&sort=priority&dir=asc&page=1&page_size=25",
+describe("the work queue", () => {
+  it("asks for the open statuses by priority", () => {
+    expect(QUEUE_QUERY).toBe(
+      "status=to_be_reviewed&status=in_progress&sort=priority&dir=asc&page_size=10",
     );
   });
 
-  it("lets the address choose one status and another order", () => {
-    const params = new URLSearchParams(
-      "status=in_progress&sort=day_zero&dir=desc&q=a",
-    );
-    expect(listQuery(params, "event", QUEUE_DEFAULTS)).toBe(
-      "q=a&status=in_progress&sort=day_zero&dir=desc&page=1&page_size=25",
-    );
+  it("counts whole days since day zero", () => {
+    expect(daysSince("2026-11-26", new Date("2026-11-29T23:00:00Z"))).toBe(3);
+    expect(daysSince("2026-11-30", new Date("2026-11-29T00:00:00Z"))).toBe(0);
   });
 });

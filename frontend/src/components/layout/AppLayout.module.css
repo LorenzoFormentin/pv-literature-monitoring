@@ -1,7 +1,6 @@
-/* The sidebar takes what its content needs; the page takes the rest. */
 .shell {
   display: grid;
-  grid-template-columns: minmax(max-content, 17%) minmax(0, 1fr);
+  grid-template-columns: 15rem minmax(0, 1fr);
   min-height: 100dvh;
 }
 
@@ -14,6 +13,32 @@
 .content {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-5) var(--space-6) var(--space-6);
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 87.5rem;
+  padding: var(--space-5) var(--space-6) var(--space-7);
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  border: 0;
+  background: var(--bg-overlay);
+}
+
+@media (max-width: 63.9375rem) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .content {
+    padding: var(--space-5) var(--space-4) var(--space-7);
+  }
+}
+
+@media (min-width: 64rem) {
+  .scrim {
+    display: none;
+  }
 }

@@ -2,27 +2,15 @@ import { useEffect, useState } from "react";
 import { Toolbar } from "../../components/ui/Toolbar";
 import { useDebounced } from "../../components/useDebounced";
 import { PRIORITY_LABELS, SERIOUSNESS_LABELS } from "../../lib/caseList";
-import { STATUS_LABELS, TYPE_LABELS } from "../../lib/cases";
+import { TYPE_LABELS } from "../../lib/cases";
 import styles from "./cases.module.css";
 import { useListParams } from "./useListParams";
-
-const OPEN_STATUSES = {
-  to_be_reviewed: STATUS_LABELS.to_be_reviewed,
-  in_progress: STATUS_LABELS.in_progress,
-};
 
 const options = (labels: Record<string, string>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
 
 /** Search, filters and the day zero range of the three lists; each change goes to the address. */
-/** `withStatus` adds the Status filter (the dashboard queue; the Adverse events page has tabs). */
-export function ListToolbar({
-  placeholder,
-  withStatus = false,
-}: {
-  placeholder: string;
-  withStatus?: boolean;
-}) {
+export function ListToolbar({ placeholder }: { placeholder: string }) {
   const { params, change } = useListParams();
   const [text, setText] = useState(params.get("q") ?? "");
   const typed = useDebounced(text);
@@ -59,7 +47,6 @@ export function ListToolbar({
       search={{ value: text, placeholder, onChange: setText }}
       filters={[
         filter("type", "Type", TYPE_LABELS),
-        ...(withStatus ? [filter("status", "Status", OPEN_STATUSES)] : []),
         filter("priority", "Priority", PRIORITY_LABELS),
         filter("seriousness", "Seriousness", SERIOUSNESS_LABELS),
       ]}
@@ -74,7 +61,6 @@ export function ListToolbar({
         change({
           q: null,
           type: null,
-          ...(withStatus ? { status: null } : {}),
           priority: null,
           seriousness: null,
           day_zero_from: null,

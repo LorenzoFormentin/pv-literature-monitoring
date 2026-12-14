@@ -1,23 +1,69 @@
+import { useCallback } from "react";
 import { api } from "../../api/client";
-import { DataTable } from "../../components/ui/DataTable";
+import { ButtonLink } from "../../components/ui/Button";
+import { RowLink, TwoLine } from "../../components/ui/Cells";
+import { DataTable, type Column } from "../../components/ui/DataTable";
 import layout from "../../components/ui/Layout.module.css";
-import { QUEUE_DEFAULTS } from "../../lib/dashboard";
-import { EVENT_COLUMNS } from "../cases/eventColumns";
+import { useResource } from "../../components/useResource";
+import { caseLink, caseNumber, type EventRow } from "../../lib/caseList";
+import { daysSince, QUEUE_QUERY } from "../../lib/dashboard";
+import { formatDay } from "../../lib/format";
+import { ListPriority, ListSeriousness, StatusBadge } from "../cases/badges";
 import { ListStatus } from "../cases/ListStatus";
-import { ListToolbar } from "../cases/ListToolbar";
-import { useCaseList } from "../cases/useCaseList";
 
-/** The open cases, highest priority first: the event list of T17 with open statuses (ADR 0018). */
+const COLUMNS: Column<EventRow>[] = [
+  {
+    header: "Case and status",
+    cell: (r) => (
+      <>
+        <TwoLine to={caseLink(r)} main={caseNumber(r.id)} sub="" />
+        <StatusBadge status={r.status} />
+      </>
+    ),
+  },
+  {
+    header: "Substance and event",
+    cell: (r) => (
+      <TwoLine
+        main={r.substance ?? "Not extracted"}
+        sub={[r.event, r.type === "possible_duplicate" && "possible duplicate"]
+          .filter(Boolean)
+          .join(" · ")}
+      />
+    ),
+  },
+  { header: "Priority", cell: (r) => <ListPriority value={r.priority} /> },
+  {
+    header: "Seriousness",
+    cell: (r) => <ListSeriousness value={r.seriousness} />,
+  },
+  {
+    header: "Day zero",
+    cell: (r) => (
+      <TwoLine
+        main={formatDay(r.day_zero)}
+        sub={`${daysSince(r.day_zero)} d ago`}
+      />
+    ),
+  },
+  {
+    header: "",
+    cell: (r) => (
+      <RowLink to={caseLink(r)} label={`Open ${caseNumber(r.id)}`} />
+    ),
+  },
+];
+
+/** The first open cases, highest priority first (ADR 0018). Filters live in Adverse events. */
 export function WorkQueue() {
-  const { data, error, server, reload } = useCaseList(
-    "event",
-    api.caseEvents,
-    QUEUE_DEFAULTS,
-  );
+  const load = useCallback(() => api.caseEvents(QUEUE_QUERY), []);
+  const { data, error, reload } = useResource(load);
   return (
     <section className={layout.stack}>
-      <h2>Work queue</h2>
-      <ListToolbar placeholder="Search the queue…" withStatus />
+      <div className={layout.actions}>
+        <h2 style={{ marginInlineEnd: "auto" }}>Work queue</h2>
+        <ButtonLink to="/adverse-events?view=event">All open cases</ButtonLink>
+      </div>
       <ListStatus
         loaded={Boolean(data)}
         error={error}
@@ -25,12 +71,11 @@ export function WorkQueue() {
       />
       {data && (
         <DataTable
-          columns={EVENT_COLUMNS}
+          columns={COLUMNS}
           rows={data.items}
           rowKey={(r) => String(r.id)}
-          summary={`Showing ${data.items.length} of ${data.total} open events`}
-          empty="No open events."
-          server={server}
+          summary={`Showing ${data.items.length} of ${data.total} open cases`}
+          empty="The queue is clear: no case is waiting for a decision."
         />
       )}
     </section>

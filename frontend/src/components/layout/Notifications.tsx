@@ -39,7 +39,9 @@ function NotificationPanel({ role }: { role: SessionInfo["role"] }) {
         trigger={
           <span className={styles.bell}>
             <Icon name="bell" />
-            {Boolean(feed.count) && <span className={styles.dot} />}
+            {Boolean(feed.count) && (
+              <span className={styles.count}>{feed.count}</span>
+            )}
           </span>
         }
       >
@@ -104,7 +106,10 @@ function NotificationPanel({ role }: { role: SessionInfo["role"] }) {
               const display = notificationDisplay(item);
               const path = notificationPath(item.destination);
               return (
-                <li key={item.id} className={styles.item}>
+                <li
+                  key={item.id}
+                  className={`${styles.item} ${isRead(item) ? "" : styles.unread}`}
+                >
                   <Icon name={display.icon} />
                   <div className={styles.content}>
                     {path ? (

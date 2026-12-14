@@ -61,28 +61,29 @@ export function AdverseEventsPage() {
         description={description}
         actions={
           <>
-            <Segmented
-              value={key}
-              onChange={(view) =>
-                change({
-                  view,
-                  journal_id: null,
-                  article_id: null,
-                  sort: null,
-                  dir: null,
-                  page: null,
-                })
-              }
-              options={Object.entries(VIEWS).map(([value, v]) => ({
-                value,
-                label: v.label,
-              }))}
-            />
             <PendingButton icon="download">Export</PendingButton>
           </>
         }
       />
       <Tabs
+        value={key}
+        onChange={(view) =>
+          change({
+            view,
+            journal_id: null,
+            article_id: null,
+            sort: null,
+            dir: null,
+            page: null,
+          })
+        }
+        options={Object.entries(VIEWS).map(([value, v]) => ({
+          value,
+          label: v.label,
+        }))}
+      />
+      <Segmented
+        label="Status"
         options={tabs}
         value={status}
         onChange={(value) => change({ status: value || null })}

@@ -18,25 +18,45 @@
 .passage {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-soft);
   border-radius: var(--radius-md);
-  background: var(--bg-highlight);
 }
 
 .passage blockquote {
   margin: 0;
+  max-width: 75ch;
+  color: var(--text-strong);
+  font-size: var(--font-reading);
 }
 
+/* Where the text comes from: page and position, styled as the design source chip. */
 .passageLabel {
-  color: var(--text-warning);
-  font-size: var(--font-caption);
+  align-self: flex-start;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--border-info);
+  border-radius: var(--radius-sm);
+  background: var(--bg-info);
+  color: var(--text-info);
+  font-weight: 500;
+}
+
+.draftForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .section {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
   gap: var(--space-4);
   margin: 0;
   padding: 0;
@@ -46,9 +66,9 @@
 .legend {
   margin-bottom: var(--space-3);
   padding: 0;
-  color: var(--text-muted);
-  font-size: var(--font-caption);
-  text-transform: uppercase;
+  color: var(--text-strong);
+  font-size: var(--font-reading);
+  font-weight: 600;
 }
 
 .wide {
@@ -70,15 +90,18 @@
 }
 
 .day input {
-  padding: var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: none;
+  min-height: var(--control-height-sm);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
   color: var(--text-primary);
 }
 
 .passage:target {
-  outline: 0.125rem solid var(--text-warning);
+  border-color: var(--border-primary);
+  background: var(--bg-highlight);
+  box-shadow: var(--shadow-primary-md);
 }
 
 .refs {
@@ -97,4 +120,49 @@
 
 .dataSection {
   margin-top: var(--space-4);
+}
+
+.high {
+  color: var(--priority-high);
+}
+
+.medium {
+  color: var(--priority-medium);
+}
+
+.low {
+  color: var(--priority-low);
+}
+
+.check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  accent-color: var(--primary-100);
+}
+
+.strong {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.preset {
+  min-height: var(--control-height-sm);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-strong);
+  font: inherit;
+  cursor: pointer;
+}
+
+.preset:hover {
+  background: var(--primary-200-wash);
 }

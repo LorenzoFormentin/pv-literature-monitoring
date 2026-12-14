@@ -1,7 +1,10 @@
 .box {
+  min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .scroll {
@@ -16,18 +19,29 @@
 
 .table th,
 .table td {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-default);
+  padding: 0.625rem var(--space-3);
+  border-bottom: 1px solid var(--border-soft);
   vertical-align: middle;
 }
 
 .table th {
+  height: 2.5rem;
+  border-bottom-color: var(--border-default);
   background: var(--bg-subtle);
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: var(--font-label);
   font-weight: 500;
   text-align: left;
   white-space: nowrap;
+}
+
+.table th[aria-sort] {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.table tbody tr:hover td {
+  background: var(--primary-200-wash);
 }
 
 .table tbody tr:last-child td {
@@ -38,17 +52,35 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 0;
+  padding: var(--space-1) 0;
   border: 0;
   background: none;
   font-weight: inherit;
   cursor: pointer;
 }
 
+.sort:hover {
+  color: var(--text-strong);
+}
+
 .empty {
-  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-7) var(--space-5);
   color: var(--text-muted);
   text-align: center;
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+  background: var(--bg-accent);
+  color: var(--text-strong);
 }
 
 .footer {
@@ -58,10 +90,92 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--border-default);
+  border-top: 1px solid var(--border-soft);
 }
 
 .pages {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
+}
+
+/* Below a small laptop each row becomes a stacked record, labelled by its column. */
+@media (max-width: 79.9375rem) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+  }
+
+  .table thead {
+    display: block;
+    border-bottom: 1px solid var(--border-default);
+    background: var(--bg-subtle);
+  }
+
+  .table thead:not(:has(button)) {
+    display: none;
+  }
+
+  .table thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
+    padding: 0 var(--space-4);
+  }
+
+  .table th {
+    display: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .table th:has(button) {
+    display: flex;
+    align-items: center;
+  }
+
+  .table tbody tr {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border-default);
+  }
+
+  .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table td {
+    display: grid;
+    grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: 0.1875rem 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+  }
+
+  .table td > * {
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .table td[data-label=""] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .table td[data-label=""]::before {
+    display: none;
+  }
+
+  .table tbody tr:hover td {
+    background: transparent;
+  }
 }

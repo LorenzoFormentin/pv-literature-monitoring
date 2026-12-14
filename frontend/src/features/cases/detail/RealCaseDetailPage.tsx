@@ -1,80 +1,28 @@
-import { Badge } from "../../../components/ui/Badge";
-import { ButtonLink } from "../../../components/ui/Button";
+import { Button } from "../../../components/ui/Button";
+import { Card } from "../../../components/ui/Card";
 import { ErrorText } from "../../../components/ui/ErrorText";
-import layout from "../../../components/ui/Layout.module.css";
-import { Notice } from "../../../components/ui/Notice";
-import { PageHeader } from "../../../components/ui/PageHeader";
-import { TYPE_LABELS } from "../../../lib/cases";
+import { ExternalLink } from "../../../components/ui/Cells";
+import { Loading } from "../../../components/ui/Loading";
 import { caseNumber } from "../../../lib/caseList";
+import { caseTitle, safeLink } from "../../../lib/caseDetail";
 import { NotFoundPage } from "../../NotFoundPage";
-import { ListPriority, ListSeriousness, StatusBadge } from "../badges";
 import { RejectDialog } from "../RejectDialog";
-import { ReportDownload } from "../ReportDownload";
 import { ArticleCard } from "./ArticleCard";
-import { CaseDataCard } from "./CaseDataCard";
+import { CaseActions } from "./CaseActions";
+import { CaseBanner } from "./CaseBanner";
+import { CaseHeader } from "./CaseHeader";
+import styles from "./detail.module.css";
 import { PassagesList } from "./PassagesList";
 import { RecordCard } from "./RecordCard";
-import { ScreeningCard, SourceCard } from "./SidebarCards";
+import { SeriousnessControl } from "./SeriousnessControl";
+import { ScreeningCard } from "./SidebarCards";
 import { useCaseDetail } from "./useCaseDetail";
-import { Button } from "../../../components/ui/Button";
+import { useReject } from "./useReject";
 
 /** The operational detail and entry points for an authenticated clinical review. */
 export function RealCaseDetailPage({ id }: { id: number }) {
   const { data, error, reload } = useCaseDetail(id);
-  const navigate = useNavigate();
-  const [dialog, setDialog] = useState<{
-    version: number;
-    key: string;
-    reason?: string;
-  }>();
-  const [busy, setBusy] = useState(false);
-  const [rejectError, setRejectError] = useState("");
-  const active = useRef(false);
-  const submitting = useRef(false);
-
-  useLayoutEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-
-  async function openReject() {
-    setBusy(true);
-    setRejectError("");
-    try {
-      const current = await api.caseDraft(String(id));
-      setDialog({ version: current.version, key: crypto.randomUUID() });
-    } catch (failure) {
-      setRejectError(describe(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function reject(reason: string) {
-    if (!dialog || submitting.current) return;
-    submitting.current = true;
-    const key =
-      dialog.reason === undefined || dialog.reason === reason
-        ? dialog.key
-        : crypto.randomUUID();
-    setDialog({ ...dialog, key, reason });
-    setBusy(true);
-    setRejectError("");
-    try {
-      await api.rejectCase(id, key, {
-        expected_version: dialog.version,
-        reason,
-      });
-      if (active.current) navigate("/adverse-events?view=event");
-    } catch (failure) {
-      setRejectError(describe(failure));
-    } finally {
-      submitting.current = false;
-      setBusy(false);
-    }
-  }
+  const rejection = useReject(id);
   if (data === null) return <NotFoundPage what="This case" />;
   if (error)
     return (
@@ -83,100 +31,68 @@ export function RealCaseDetailPage({ id }: { id: number }) {
         <Button onClick={() => void reload()}>Retry</Button>
       </>
     );
-  if (!data) return <p className="muted">Loading…</p>;
-  const record = data.case;
-  const open =
-    record.status === "to_be_reviewed" || record.status === "in_progress";
-  const substance =
-    data.fields.find((f) => f.key === "active_substance")?.value ?? null;
+  if (!data) return <Loading />;
+  const { detail, draft } = data;
+  const record = detail.case;
+  const value = (key: string) =>
+    detail.fields.find((f) => f.key === key)?.value ?? null;
+  const link = safeLink(detail.article.url);
   return (
     <>
-      <PageHeader
+      <CaseHeader
+        record={record}
         back={{ to: "/adverse-events?view=event", label: "Adverse events" }}
-        title={data.article.title}
-        badges={
-          <>
-            <StatusBadge status={record.status} />
-            <Badge dot={false}>{TYPE_LABELS[record.type]}</Badge>
-            {record.priority && (
-              <ListPriority value={record.priority} suffix=" priority" />
-            )}
-            <ListSeriousness value={record.seriousness} />
-          </>
-        }
+        title={caseTitle(
+          value("active_substance"),
+          value("meddra_preferred_term") ?? value("reported_term"),
+          detail.article.title,
+        )}
         actions={
-          open ? (
-            <>
-              <Button
-                icon="x"
-                disabled={busy}
-                onClick={() => void openReject()}
-              >
-                Reject
-              </Button>
-              <ButtonLink
-                to={`/adverse-events/${id}/approve`}
-                variant="primary"
-                icon="pen-line"
-              >
-                Open draft
-              </ButtonLink>
-            </>
-          ) : record.status === "approved" ? (
-            <>
-              <ButtonLink
-                to={`/adverse-events/${id}/approved`}
-                icon="file-text"
-              >
-                Approved report
-              </ButtonLink>
-              {record.report_id && (
-                <ReportDownload
-                  caseId={String(id)}
-                  reportId={record.report_id}
-                />
-              )}
-            </>
-          ) : null
+          <CaseActions
+            record={record}
+            canApprove={Boolean(draft?.can_approve)}
+            busy={rejection.busy}
+            onReject={() => void rejection.open()}
+          />
         }
       />
-      {dialog ? (
+      {rejection.isOpen ? (
         <RejectDialog
           id={caseNumber(id)}
-          busy={busy}
-          error={rejectError}
-          onCancel={() => {
-            setDialog(undefined);
-            setRejectError("");
-          }}
-          onReject={(reason) => void reject(reason)}
+          busy={rejection.busy}
+          error={rejection.error}
+          onCancel={rejection.cancel}
+          onReject={(reason) => void rejection.reject(reason)}
         />
       ) : (
-        rejectError && <ErrorText>{rejectError}</ErrorText>
+        <ErrorText>{rejection.error}</ErrorText>
       )}
-      {record.type === "possible_duplicate" && (
-        <Notice title="Possible duplicate">
-          <ButtonLink to={`/duplicates/${id}`}>
-            Open duplicate review
-          </ButtonLink>
-        </Notice>
-      )}
-      <div className={layout.split}>
-        <div className={layout.stack}>
-          <ArticleCard article={data.article}>
-            <PassagesList detail={data} />
-          </ArticleCard>
-          <CaseDataCard fields={data.fields} />
+      <CaseBanner record={record} />
+      <div className={styles.grid}>
+        <div className={styles.column}>
+          <PassagesList detail={detail} />
+          <ArticleCard article={detail.article} />
+          <Card title="Abstract">
+            {/* TODO(info-mancante): the abstract is not stored anywhere yet (ADR 0017). */}
+            <p className="muted">Abstract not available.</p>
+          </Card>
         </div>
-        <div className={layout.stack}>
-          <RecordCard record={record} substance={substance} />
-          <ScreeningCard screening={data.screening} />
-          <SourceCard url={data.article.url} />
-        </div>
+        <aside className={styles.column} aria-label="Case record">
+          <RecordCard record={record} substance={value("active_substance")}>
+            {draft && (
+              <SeriousnessControl
+                key={draft.version}
+                id={id}
+                draft={draft}
+                blocked={record.type === "possible_duplicate"}
+                onSaved={reload}
+              />
+            )}
+          </RecordCard>
+          <ScreeningCard screening={detail.screening} />
+          {link && <ExternalLink href={link}>Open source article</ExternalLink>}
+        </aside>
       </div>
     </>
   );
 }
-import { useLayoutEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
-import { api, describe } from "../../../api/client";

@@ -1,3 +1,4 @@
+import { Loading } from "../../components/ui/Loading";
 import { Button } from "../../components/ui/Button";
 import { ErrorText } from "../../components/ui/ErrorText";
 
@@ -15,7 +16,7 @@ export function ListStatus({
     <>
       <ErrorText>{error}</ErrorText>
       {error && <Button onClick={onRetry}>Retry</Button>}
-      {!loaded && !error && <p className="muted">Loading…</p>}
+      {!loaded && !error && <Loading />}
     </>
   );
 }

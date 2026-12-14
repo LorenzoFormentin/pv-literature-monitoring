@@ -292,6 +292,21 @@ def test_activity_endpoints(
                 )
                 == 1
             )
+            # The summary of the page: search runs and operator interventions only (ADR 0034).
+            for client in (user, administrator):
+                listed = client.get(
+                    "/activity-log", params={"summary": True, "start": moment.isoformat()}
+                ).json()
+                assert {row["actor_type"] for row in listed["items"] if row["kind"] == "event"} <= {
+                    "user"
+                }
+                assert {row["category"] for row in listed["items"]} <= {
+                    "search",
+                    "clinical",
+                    "duplicate",
+                    "configuration",
+                }
+                assert {row["id"] for row in listed["runs"]} == {run.id for run in runs}
             assert not user.get(
                 "/activity-log",
                 params={

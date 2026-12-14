@@ -1,17 +1,10 @@
 import type { components } from "../api/schema";
 import type { Stat } from "../components/ui/StatCard";
-import type { ListDefaults } from "./caseList";
 
 type Schemas = components["schemas"];
 export type DashboardInfo = Schemas["DashboardInfo"];
 export type Notice = Schemas["Notice"];
 export type LastSearch = NonNullable<DashboardInfo["last_search"]>;
-
-/** The work queue: the open cases, the highest priority first (ADR 0018). */
-export const QUEUE_DEFAULTS: ListDefaults = {
-  status: ["to_be_reviewed", "in_progress"],
-  order: { sort: "priority", dir: "asc" },
-};
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -85,28 +78,55 @@ export function lastSearchStat(last: LastSearch | null): Stat {
   return { label, value: timeOf(last.started_at), helper: parts.join(" · ") };
 }
 
-export function statCards(info: DashboardInfo): Stat[] {
-  const reviewed = info.to_be_reviewed;
+const eventsList = "/adverse-events?view=event";
+
+/** The tiles of the design: one per state, each opening its list when there is one. */
+export function statusTiles(info: DashboardInfo): Stat[] {
+  const tile = (
+    label: string,
+    value: number,
+    icon: Stat["icon"],
+    to?: string,
+  ): Stat => ({ label, value: String(value), icon, to });
   return [
     {
-      label: "To be reviewed",
-      value: String(reviewed),
-      helper: plural(
-        reviewed,
-        "possible adverse case",
-        "possible adverse cases",
+      ...tile(
+        "Duplicates to verify",
+        info.duplicates.pending,
+        "git-compare",
+        "/duplicates",
       ),
+      accent: true,
     },
-    {
-      label: "In progress",
-      value: String(info.in_progress),
-      helper: "Draft reports saved, not yet confirmed",
-    },
-    {
-      label: "Approved this week",
-      value: String(info.approved_this_week),
-      helper: "Since Monday · UTC",
-    },
-    lastSearchStat(info.last_search),
+    tile(
+      "To be reviewed",
+      info.to_be_reviewed,
+      "circle",
+      `${eventsList}&status=to_be_reviewed`,
+    ),
+    tile(
+      "In progress",
+      info.in_progress,
+      "half",
+      `${eventsList}&status=in_progress`,
+    ),
+    tile(
+      "Approved this week",
+      info.approved_this_week,
+      "check-circle",
+      `${eventsList}&status=approved`,
+    ),
+    // Excluded cases leave the operational lists (ADR 0023): a number, no list to open.
+    tile("Excluded · duplicate", info.cases_excluded_duplicate, "x-circle"),
   ];
 }
+
+/** Whole days since day zero, counted on UTC dates. */
+export function daysSince(day: string, now = new Date()): number {
+  const today = now.toISOString().slice(0, 10);
+  return Math.max(0, Math.round((Date.parse(today) - Date.parse(day)) / 864e5));
+}
+
+/** The work queue: the open cases, the highest priority first (ADR 0018). */
+export const QUEUE_QUERY =
+  "status=to_be_reviewed&status=in_progress&sort=priority&dir=asc&page_size=10";

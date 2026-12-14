@@ -1,27 +1,36 @@
 .guides {
+  display: grid;
+  gap: var(--space-2);
   list-style: none;
   padding: 0;
   margin: 0;
 }
 
-.guide + .guide {
-  border-top: 1px solid var(--border-default);
+.guide {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
 }
 
 .guideButton {
   display: flex;
   width: 100%;
+  min-height: 3rem;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
   border: 0;
+  border-radius: var(--radius-md);
   background: none;
-  color: var(--text-primary);
-  padding: var(--space-3) 0;
+  color: var(--text-strong);
+  padding: var(--space-3) var(--space-4);
   font: inherit;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   text-align: left;
+}
+
+.guideButton:hover {
+  background: var(--primary-200-wash);
 }
 
 .summary {
@@ -33,7 +42,8 @@
 }
 
 .steps {
-  padding: 0 0 var(--space-3) var(--space-5);
+  padding: 0 var(--space-4) var(--space-3) var(--space-7);
+  margin: 0;
   color: var(--text-secondary);
 }
 

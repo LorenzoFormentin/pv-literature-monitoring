@@ -1,6 +1,6 @@
 import { Card } from "../../../components/ui/Card";
-import { ExternalLink } from "../../../components/ui/Cells";
-import { safeLink, type CaseDetail } from "../../../lib/caseDetail";
+import { DefinitionList } from "../../../components/ui/DefinitionList";
+import { shortVersion, type CaseDetail } from "../../../lib/caseDetail";
 
 export function ScreeningCard({
   screening,
@@ -11,32 +11,20 @@ export function ScreeningCard({
     <Card title="Why it was flagged">
       {screening ? (
         <>
-          <p className="muted">{screening.reason}</p>
-          <p className="caption">
-            Criteria {screening.criteria_version} · prompt{" "}
-            {screening.prompt_version} · {screening.model}
-          </p>
+          <p>{screening.reason}</p>
+          <DefinitionList
+            items={[
+              ["Model", screening.model],
+              [
+                "Criteria",
+                `Version ${shortVersion(screening.criteria_version)}`,
+              ],
+              ["Prompt", shortVersion(screening.prompt_version)],
+            ]}
+          />
         </>
       ) : (
         <p className="muted">No screening result recorded.</p>
-      )}
-    </Card>
-  );
-}
-
-export function SourceCard({ url }: { url: string | null }) {
-  const link = safeLink(url);
-  return (
-    <Card title="Source">
-      {link ? (
-        <>
-          <p className="muted">
-            Read the full article on the publisher’s site.
-          </p>
-          <ExternalLink href={link}>Open source article</ExternalLink>
-        </>
-      ) : (
-        <p className="muted">No link to the source article was recorded.</p>
       )}
     </Card>
   );

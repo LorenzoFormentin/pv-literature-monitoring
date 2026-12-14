@@ -1,5 +1,5 @@
 import { Toolbar } from "../../components/ui/Toolbar";
-import { actionLabel } from "./ActivityRows";
+import { actionLabel } from "../../lib/activity";
 import styles from "./Activity.module.css";
 
 const choices = {

@@ -117,6 +117,19 @@ class PairDetail(BaseModel):
     exclusion_options: list[int]
     related_candidate_ids: list[int]
     related_other_level_ids: list[int]
+    # Same figure as the list: see PairRow.similarity.
+    similarity: float | None = None
+
+
+def _similarity(pair: Candidate, evidence: list[Evidence]) -> float | None:
+    if isinstance(pair, CaseDuplicateCandidate) and pair.field_similarity is not None:
+        return pair.field_similarity
+    method = "case_weighted" if isinstance(pair, CaseDuplicateCandidate) else "article_semantic"
+    for item in evidence:
+        score = item.details.get("score")
+        if item.method == method and isinstance(score, int | float):
+            return float(score)
+    return None
 
 
 def candidate_model(level: Level):  # noqa: ANN201
@@ -430,6 +443,7 @@ def view(db: Session, level: Level, pair: Candidate) -> PairDetail:
         ]
     )
     return PairDetail(
+        similarity=_similarity(pair, evidence),
         level=level,
         id=pair.id,
         origin_id=origin_id,

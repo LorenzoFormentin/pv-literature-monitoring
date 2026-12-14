@@ -27,6 +27,28 @@ from app.config import Settings
 from app.db import get_session
 from app.models import SearchRun
 
+# The summary list of the Activity log page: one row per search run and one per operator
+# intervention (ADR 0034). The whole trail stays in the run page, in the default list and in
+# the Word export of a date range.
+OPERATOR_ACTIONS = (
+    Action.CASE_DRAFT_SAVED,
+    Action.CASE_CLINICALLY_APPROVED,
+    Action.CASE_APPROVED,
+    Action.CASE_CLINICALLY_REJECTED,
+    Action.CASE_REJECTED,
+    Action.DUPLICATE_DECIDED,
+    Action.ARTICLE_DUPLICATE_CONFIRMED,
+    Action.ARTICLE_DUPLICATE_DISMISSED,
+    Action.CASE_DUPLICATE_CONFIRMED,
+    Action.CASE_DUPLICATE_DISMISSED,
+    Action.SOURCE_CREATED,
+    Action.SOURCE_UPDATED,
+    Action.PRODUCT_CREATED,
+    Action.PRODUCT_UPDATED,
+    Action.PRODUCT_DELETED,
+    Action.SETTINGS_UPDATED,
+)
+
 router = APIRouter(prefix="/activity-log", tags=["activity log"])
 Reader = Annotated[SessionInfo, Depends(require_user)]
 RunId = Annotated[int, Field(gt=0, le=2**63 - 1)]
@@ -46,6 +68,10 @@ class Filters(BaseModel):
     q: Annotated[str, Field(max_length=100)] | None = None
     limit: Annotated[int, Field(ge=1, le=100)] = 25
     cursor: Annotated[str, Field(max_length=1024)] | None = None
+
+
+class ListFilters(Filters):
+    summary: bool = False
 
 
 class TechnicalRelease(BaseModel):
@@ -104,9 +130,16 @@ def _technical_releases(row) -> dict:
     return result
 
 
+class RunSummary(BaseModel):
+    id: int
+    counts: dict[str, int]
+
+
 class ActivityPage(BaseModel):
     items: list[ActivityRow]
     next_cursor: str | None
+    # Closing counts of the runs on this page, to describe them. Not part of an export.
+    runs: list[RunSummary] = Field(default_factory=list)
 
 
 class RunDetail(BaseModel):
@@ -147,6 +180,14 @@ _CLOSING_COUNTS = frozenset(
         "not_judged",
     }
 )
+
+
+def _closing_counts(counts: dict | None) -> dict[str, int]:
+    return {
+        key: value
+        for key, value in (counts or {}).items()
+        if key in _CLOSING_COUNTS and type(value) is int and value >= 0
+    }
 
 
 def _key(purpose: str) -> bytes:
@@ -191,6 +232,7 @@ def activity_page(
     if filters.resource_id is not None and filters.resource is None:
         raise HTTPException(422, "Activity resource type is required")
     scope, boundary = _boundary(filters, reader, run_id)
+    summary = isinstance(filters, ListFilters) and filters.summary
     events = projected_events(reader.role, channel)
     e = events.c
     relation = event_relations(events)
@@ -236,7 +278,7 @@ def activity_page(
         e.pair_level,
         e.pending_pair_id if channel == "activity" else literal(None).label("pending_pair_id"),
         e.current_report_state,
-        e.result,
+        (func.coalesce(e.result, "succeeded").label("result") if summary else e.result),
         e.motivation_recorded,
         relations.label("relations"),
         e.criteria_release,
@@ -254,9 +296,13 @@ def activity_page(
             .exists()
         )
     if run_id is None and channel == "activity":
-        rows = rows.where(
-            e.category != "search",
-            or_(e.execution_run_id.is_(None), e.category == "source", e.result == "failed"),
+        rows = (
+            rows.where(e.actor_type == "user", e.action.in_(OPERATOR_ACTIONS))
+            if summary
+            else rows.where(
+                e.category != "search",
+                or_(e.execution_run_id.is_(None), e.category == "source", e.result == "failed"),
+            )
         )
         run = SearchRun
         run_rows = select(
@@ -265,7 +311,11 @@ def activity_page(
             run.started_at,
             literal("search_run"),
             literal("search"),
-            case((run.requested_by.is_(None), "system"), else_="user"),
+            (
+                literal("agent")
+                if summary
+                else case((run.requested_by.is_(None), "system"), else_="user")
+            ),
             run.requested_by,
             run.id,
             literal(None),
@@ -347,6 +397,13 @@ def activity_page(
             .mappings()
             .all()
         )
+        summaries = []
+        if summary and run_id is None:
+            shown = [row["run_id"] for row in matches[: filters.limit] if row["kind"] == "run"]
+            summaries = [
+                RunSummary(id=run.id, counts=_closing_counts(run.counts))
+                for run in db.scalars(select(SearchRun).where(SearchRun.id.in_(shown)))
+            ]
     items = [
         ActivityRow.model_validate(
             dict(row)
@@ -364,12 +421,12 @@ def activity_page(
         cursor = jwt.encode(
             {"scope": scope, "boundary": data.model_dump(mode="json")}, _key("cursor")
         )
-    return ActivityPage(items=items, next_cursor=cursor)
+    return ActivityPage(items=items, next_cursor=cursor, runs=summaries)
 
 
 @router.get("")
 def activity(
-    reader: Reader, filters: Annotated[Filters, Query()], response: Response
+    reader: Reader, filters: Annotated[ListFilters, Query()], response: Response
 ) -> ActivityPage:
     response.headers["Cache-Control"] = "private, no-store"
     return activity_page(reader, filters)
@@ -423,9 +480,5 @@ def activity_run_detail(
             "the selected source population.",
             "Event time records insertion. It does not establish visibility at run closure.",
         ],
-        closing_counts={
-            key: value
-            for key, value in (run.counts or {}).items()
-            if key in _CLOSING_COUNTS and type(value) is int and value >= 0
-        },
+        closing_counts=_closing_counts(run.counts),
     )

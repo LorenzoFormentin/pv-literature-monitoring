@@ -1,10 +1,17 @@
 import { Navigate, useLocation } from "react-router";
 import { useAuth } from "../../auth/context";
-import { Logo } from "../../components/layout/Brand";
+import { Brand } from "../../components/layout/Brand";
 import { Card } from "../../components/ui/Card";
+import { Icon } from "../../components/ui/Icon";
 import { returnPath } from "../../lib/access";
 import { SignInForm } from "./SignInForm";
 import styles from "./SignInPage.module.css";
+
+const PROMISES = [
+  ["search", "The agent searches and reads local journals"],
+  ["link", "Each extracted value shows page and passage"],
+  ["shield", "A person approves or rejects every case"],
+] as const;
 
 export function SignInPage() {
   const { session } = useAuth();
@@ -12,21 +19,39 @@ export function SignInPage() {
   if (session)
     return <Navigate to={returnPath(location.state?.from)} replace />;
   return (
-    <main className={styles.page}>
-      <div className={styles.column}>
-        <Card>
-          <div>
-            <Logo />
-          </div>
-          <h1>Sign in to Literature Monitoring</h1>
-          <p className="muted">
-            Monitoring of local medical literature for pharmacovigilance.
+    <div className={styles.page}>
+      <div className={styles.aside}>
+        <Brand />
+        <div className={styles.pitch}>
+          <p className={styles.headline}>
+            Every safety signal, traced to its sentence.
           </p>
-          <SignInForm />
-          <p className="caption">You only see the areas your role allows.</p>
-        </Card>
-        <p className="caption">Demo environment</p>
+          <ul className={styles.promises}>
+            {PROMISES.map(([icon, text]) => (
+              <li key={icon}>
+                <Icon name={icon} />
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className={styles.foot}>
+          Internal pharmacovigilance tool. Demo environment.
+        </p>
       </div>
-    </main>
+      <main className={styles.main}>
+        <div className={styles.column}>
+          <Card>
+            <div>
+              <h1>Sign in</h1>
+              <p className="muted">
+                Enter the team passphrase and choose a role.
+              </p>
+            </div>
+            <SignInForm />
+          </Card>
+        </div>
+      </main>
+    </div>
   );
 }

@@ -1,36 +1,54 @@
+import { useEffect, useRef } from "react";
 import { NavLink } from "react-router";
 import { Icon, type IconName } from "../ui/Icon";
 import { Brand } from "./Brand";
 import styles from "./Sidebar.module.css";
 
-const SECTIONS: { to: string; label: string; icon: IconName }[] = [
+type Section = { to: string; label: string; icon: IconName };
+
+const SECTIONS: Section[] = [
   { to: "/", label: "Dashboard", icon: "dashboard" },
-  { to: "/adverse-events", label: "Adverse events", icon: "activity" },
+  { to: "/adverse-events", label: "Adverse events", icon: "alert" },
   { to: "/duplicates", label: "Duplicates", icon: "git-compare" },
-  { to: "/activity-log", label: "Activity log", icon: "history" },
+  { to: "/activity-log", label: "Activity log", icon: "activity" },
+];
+const SUPPORT: Section[] = [
   { to: "/settings", label: "Settings", icon: "settings" },
+  { to: "/help", label: "Help", icon: "help" },
 ];
 
-function Item({ to, label, icon }: (typeof SECTIONS)[number]) {
-  return (
-    <NavLink to={to} end={to === "/"} className={styles.item}>
+export function Sidebar({
+  open,
+  onNavigate,
+}: {
+  open: boolean;
+  onNavigate: () => void;
+}) {
+  const aside = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open) aside.current?.querySelector("a")?.focus();
+  }, [open]);
+  const item = ({ to, label, icon }: Section) => (
+    <NavLink
+      key={to}
+      to={to}
+      end={to === "/"}
+      className={styles.item}
+      onClick={onNavigate}
+    >
       <Icon name={icon} /> {label}
     </NavLink>
   );
-}
-
-export function Sidebar() {
   return (
-    <aside className={styles.sidebar}>
+    <aside
+      ref={aside}
+      id="sidebar"
+      className={`${styles.sidebar} ${open ? styles.open : ""}`}
+    >
       <Brand />
       <nav className={styles.nav} aria-label="Main">
-        <p className="caption">Workspace</p>
-        {SECTIONS.map((section) => (
-          <Item key={section.to} {...section} />
-        ))}
-        <div className={styles.bottom}>
-          <Item to="/help" label="Help" icon="help" />
-        </div>
+        {SECTIONS.map(item)}
+        <div className={styles.bottom}>{SUPPORT.map(item)}</div>
       </nav>
     </aside>
   );

@@ -25,7 +25,7 @@ from uuid import uuid4
 import httpx
 from sqlalchemy import func, select
 
-from agent.article_dedup import fingerprint
+from agent.article_dedup import fingerprint, save_candidate
 from agent.case_dedup import new_pair_similarities, persist, snapshot
 from agent.case_schema import load_fields
 from agent.case_similarity import compare, input_identity, load_policy
@@ -53,6 +53,7 @@ from app.search_runs import create_run
 from demo.data import (
     APPROVED,
     ARTICLE_DECISIONS,
+    ARTICLE_SIMILARITY,
     ARTICLES,
     BASE,
     CASE_PAIRS,
@@ -159,13 +160,23 @@ def _cosine(left: list[float], right: list[float]) -> float:
     return dot / norms if norms else 0.0
 
 
-def _write_pair(session, origin_id: int, peer_id: int, dimensions: int, fail: bool) -> None:  # noqa: ANN001
+def _write_pair(
+    session,  # noqa: ANN001
+    origin_id: int,
+    peer_id: int,
+    dimensions: int,
+    invented: float | None,
+) -> None:
     """A T22 pair with its immutable evidence, as process_comparison writes a match."""
     policy = load_policy()  # the shipped policy, inactive and unchanged
     policy_hash = fingerprint(policy.model_dump())
     similarity = new_pair_similarities(
-        session, origin_id, [peer_id], DemoEmbeddings(dimensions, fail=fail)
+        session, origin_id, [peer_id], DemoEmbeddings(dimensions)
     ).get(peer_id)
+    if invented is not None:
+        with session() as db:
+            total = len(load_fields(db).fields)
+        similarity = (invented, total, total)
     started = datetime.now(UTC)
     with session() as db:
         cases, catalog = snapshot(db, origin_id)
@@ -291,8 +302,20 @@ def load(
                     DuplicateCandidate.article_high_id == max(articles[k] for k in keys),
                 )
             )
-            for keys in ARTICLE_DECISIONS
+            for keys in ARTICLE_SIMILARITY
         }
+    with session() as db:
+        for keys, score in ARTICLE_SIMILARITY.items():
+            pair = db.get_one(DuplicateCandidate, article_pairs[keys])
+            origin = pair.origin_article_id
+            peer = pair.article_high_id if origin == pair.article_low_id else pair.article_low_id
+            evidence = {
+                "origin_article_id": origin,
+                "score": score,
+                "recorded_at": datetime.now(UTC).isoformat(),
+            }
+            save_candidate(db, origin, peer, pair.search_run_id, {"semantic:demo": evidence})
+        db.commit()
 
     # The operator, through the API: an article pair decided, drafts, a rejection, an approval.
     for keys, outcome in ARTICLE_DECISIONS.items():
@@ -329,7 +352,9 @@ def load(
         raise Refused(f"{pending} cases could not be indexed: is Qdrant up?")
 
     for pair in CASE_PAIRS:
-        _write_pair(session, cases[pair["origin"]], cases[pair["peer"]], dimensions, pair["fail"])
+        _write_pair(
+            session, cases[pair["origin"]], cases[pair["peer"]], dimensions, pair["invented"]
+        )
     with session() as db:
         for pair in CASE_PAIRS:
             if pair["decision"]:

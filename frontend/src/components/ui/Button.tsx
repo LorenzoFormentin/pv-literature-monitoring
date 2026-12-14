@@ -4,7 +4,7 @@ import styles from "./Button.module.css";
 import { Icon, type IconName } from "./Icon";
 
 type Look = {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "dangerSolid";
   icon?: IconName;
 };
 

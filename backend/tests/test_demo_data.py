@@ -76,16 +76,6 @@ def prepare(admin: TestClient) -> None:
             db.commit()
 
 
-def similarity_state(row: dict) -> str:
-    if row["level"] == "article":
-        return "—"
-    if row["case_fields_compared"] is None:
-        return "Not computed"
-    if row["case_fields_compared"] == 0:
-        return "No fields to compare"
-    return "value"
-
-
 def test_the_demo_fills_every_screen_once(stack: Path) -> None:
     admin, user = signed_in("superadmin"), signed_in("user")
     prepare(admin)
@@ -126,14 +116,11 @@ def test_the_demo_fills_every_screen_once(stack: Path) -> None:
     assert dashboard["last_search"]["new_articles"] == 3
 
     rows = user.get("/duplicates", params={"page_size": 100}).json()["items"]
-    assert Counter(similarity_state(row) for row in rows) == {
-        "—": 1,
-        "value": 1,
-        "No fields to compare": 1,
-        "Not computed": 1,
-    }
-    [pending] = [row for row in rows if similarity_state(row) == "value"]
-    assert pending["case_field_similarity"] > 0.9  # the same patient, in two languages
+    # Every pair of the demo shows a percentage, computed or invented.
+    assert len(rows) == 4
+    assert all(0 < row["similarity"] <= 1 for row in rows)
+    # The same patient, in two languages: computed, not invented.
+    assert max(row["case_field_similarity"] or 0 for row in rows) > 0.9
     [decided] = set(similarity) - {row["id"] for row in rows if row["level"] == "case"}
     assert similarity[decided] < 0.5  # different patients, dismissed by the operator
 

@@ -1,7 +1,7 @@
 """Read and review duplicate candidates with both authenticated operator roles."""
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query
 from sqlalchemy import func, select
@@ -45,6 +45,7 @@ def list_duplicates(
     day_zero_from: date | None = None,
     day_zero_to: date | None = None,
     late: bool | None = None,
+    state: Literal["pending", "confirmed", "dismissed"] = "pending",
 ) -> PairPage:
     if any("\x00" in value for value in (q, source) if value is not None):
         raise HTTPException(422, "Duplicate filters cannot contain null characters")
@@ -63,6 +64,7 @@ def list_duplicates(
         day_zero_from=day_zero_from,
         day_zero_to=day_zero_to,
         late=late,
+        state=state,
     )
     with get_session() as db:
         total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
