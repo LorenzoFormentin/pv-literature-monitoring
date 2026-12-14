@@ -284,7 +284,7 @@ ARTICLES = [
             "Letter: comments on the management of steroid-induced hyperglycaemia with "
             "prednisone in hospital wards.",
         ],
-        screening="fail",
+        screening=_screen("not_relevant", "A letter without any individual patient.", 0),
     ),
     DemoArticle(
         key="overdose",

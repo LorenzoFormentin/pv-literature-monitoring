@@ -36,7 +36,6 @@ function NotificationPanel({ role }: { role: SessionInfo["role"] }) {
         label={label}
         onOpenChange={feed.setOpen}
         panelClassName={styles.panel}
-        drawer
         trigger={
           <span className={styles.bell}>
             <Icon name="bell" />
@@ -48,16 +47,6 @@ function NotificationPanel({ role }: { role: SessionInfo["role"] }) {
       >
         <div className={styles.header}>
           <h2>Notifications</h2>
-          <button
-            type="button"
-            className={styles.close}
-            aria-label="Close notifications"
-            onClick={(event) =>
-              event.currentTarget.closest("details")?.removeAttribute("open")
-            }
-          >
-            <Icon name="x" />
-          </button>
           <button
             type="button"
             className={styles.action}

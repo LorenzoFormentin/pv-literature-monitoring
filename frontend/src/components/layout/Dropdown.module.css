@@ -30,10 +30,3 @@
   background: var(--bg-surface);
   box-shadow: var(--shadow-md);
 }
-
-/* A full-screen layer behind a drawer, so that a click outside only closes it. */
-.drawer[open]::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-}

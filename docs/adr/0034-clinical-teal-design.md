@@ -35,3 +35,4 @@ frontend, graphics only.
 - Colors live only in `frontend/src/styles/tokens.css`; token names were kept so existing styles follow the new values.
 - A developer without the design folder can read the result in the code, but cannot compare with the prototype.
 - Not verified: Windows, Safari and Firefox, a screen reader, and screens with large volumes of real data.
+- The notification panel stays a dropdown under the bell, as before T34 (requester's request), not a side drawer; `Dropdown` has no drawer mode.
